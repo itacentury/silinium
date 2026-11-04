@@ -1553,10 +1553,10 @@ static void append_info_part(char* line, int size, int* length, const char* part
         snprintf(line + *length, size - *length, "%s%s", *length ? " - " : "", part);
 }
 
-// The info line "host - map - gametype" into line, leaving out empty parts, the host's
-// clan tag into tag (drawn apart, so its ^7 doesn't recolor the rest). The host name
-// loses its color codes, they would recolor map and gametype. Returns the width of both
-// together.
+// The info line "host - map - gametype - mod" into line, leaving out empty parts, the
+// host's clan tag into tag (drawn apart, so its ^7 doesn't recolor the rest). The host
+// name loses its color codes, they would recolor map and gametype. Returns the width of
+// both together.
 static float build_info_line(bool inGame, char* tag, char* line, int size) {
     const char* host = dvar_string("party_hostname");
     tag[0] = 0;
@@ -1575,6 +1575,17 @@ static float build_info_line(bool inGame, char* tag, char* line, int size) {
         line, size, &length,
         lookup_name(gametypeNames, sizeof(gametypeNames) / sizeof(*gametypeNames),
                     session_gametype(inGame)));
+
+    // The mod resolved at the last load, shown without the ".mod" extension.
+    char mod[64];
+    snprintf(mod, sizeof(mod), "%s", loader.currentModName);
+    size_t len = strlen(mod);
+    if (len > 4) {
+        mod[len - 4] = 0;
+    }
+    char modPart[72];
+    snprintf(modPart, sizeof(modPart), "Mod: %s", *mod ? mod : "None");
+    append_info_part(line, size, &length, modPart);
     return (*tag ? small_text_width(tag, SMALL_TEXT_PX) : 0) +
            small_text_width(line, SMALL_TEXT_PX);
 }
@@ -2364,7 +2375,7 @@ static void draw_panel(float lineGrow, float expand) {
                  cursor_row(boxMenu, inGame) + 1, visible_option_count(boxMenu, inGame));
     }
     char tag[CLAN_TAG_MAX];
-    char info[128];
+    char info[192];
     float infoWidth = build_info_line(inGame, tag, info, sizeof(info));
     float footerWidth = small_text_width(controls, SMALL_TEXT_PX) + PANEL_PADDING +
                         small_text_width(position, SMALL_TEXT_PX);
