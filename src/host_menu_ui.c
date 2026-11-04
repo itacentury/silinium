@@ -1161,7 +1161,7 @@ static void host_clan_tag(bool inGame, const char* host, char* out) {
     }
 }
 
-// Host, map and gametype, one box each below the controls box.
+// Host, map, gametype and mod, one box each below the controls box.
 static void draw_session_info(bool inGame) {
     const char* map = inGame ? "" : dvar_string("ui_mapname");
     const char* gametype = inGame ? "" : dvar_string("ui_gametype");
@@ -1179,16 +1179,25 @@ static void draw_session_info(bool inGame) {
     }
     char hostLine[CLAN_TAG_MAX + 64];
     snprintf(hostLine, sizeof(hostLine), "Host: %s%s", tag, *host ? host : "-");
-    char lines[2][64];
+    char lines[3][64];
     snprintf(lines[0], sizeof(lines[0]), "Map: %s",
              lookup_name(mapNames, sizeof(mapNames) / sizeof(*mapNames), map));
     snprintf(lines[1], sizeof(lines[1]), "Gametype: %s",
              lookup_name(gametypeNames, sizeof(gametypeNames) / sizeof(*gametypeNames),
                          gametype));
 
+    // The mod resolved at the last load, shown without the ".mod" extension.
+    char mod[64];
+    snprintf(mod, sizeof(mod), "%s", loader.currentModName);
+    size_t len = strlen(mod);
+    if (len > 4) {
+        mod[len - 4] = 0;
+    }
+    snprintf(lines[2], sizeof(lines[2]), "Mod: %s", *mod ? mod : "None");
+
     float step = R_TextHeight(font) * 0.5f + 10;
     draw_text_box(hostLine, 10, 20 + step, 0.5f);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         draw_text_box(lines[i], 10, 20 + (i + 2) * step, 0.5f);
     }
 }
