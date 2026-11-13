@@ -415,8 +415,13 @@ static void stats_keyboard_callback(int localClientNum, const char16* text, int 
 
     stats_file_sanitize_name(entered, hostMenu.saveStatsName);
     host_menu_read_profile_names(&hostMenu.saveStatsProfile);
-    // Name, clan tag and class names have to be visible before the flag that marks them
-    // ready.
+    // The real gamertag, also while Change Name shows another name.
+    const char* gamertag =
+        hostMenu.originalName[0] ? hostMenu.originalName : (char*)T5_PlayerName2;
+    snprintf(hostMenu.saveStatsGamertag, sizeof(hostMenu.saveStatsGamertag), "%s",
+             gamertag);
+    // Name, gamertag, clan tag and class names have to be visible before the flag that
+    // marks them ready.
     __lwsync();
     hostMenu.saveStatsPending = true;
 }

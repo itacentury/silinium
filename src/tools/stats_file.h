@@ -12,6 +12,7 @@
 #define STATS_FILE_CLASS_COUNT 10        ///< customclass1-5, prestigeclass1-5
 /** Class name buffer, NUL included, as in the profile. */
 #define STATS_FILE_CLASS_NAME_MAX 16
+#define STATS_FILE_GAMERTAG_MAX 32  ///< gamertag buffer, NUL included (PSN IDs have 16)
 /**
  * flags, only returned by stats_file_load: an Inphect file, which holds neither profile
  * names nor the Prestige Unlocks state.
@@ -34,7 +35,7 @@ typedef struct StatsFileProfile {
 
 // Errors besides the negative CellFsErrno codes.
 #define STATS_FILE_ERROR_INVALID_NAME -1
-/** Neither an intact stats file of this version nor an Inphect file of its size. */
+/** Neither an intact stats file of a known version nor an Inphect file of its size. */
 #define STATS_FILE_ERROR_FORMAT -2
 #define STATS_FILE_ERROR_FOREIGN -3  ///< Inphect's own file, which is not deleted
 
@@ -43,11 +44,16 @@ typedef struct StatsFileProfile {
  * STATS_FILE_NAME_MAX characters. out must hold STATS_FILE_NAME_MAX + 1 bytes.
  */
 void stats_file_sanitize_name(const char* text, char* out);
-/** Writes the stats buffer with the profile names and flags. 0 or an error. */
-int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t flags);
 /**
- * Reads and checks a file without touching the stats buffer yet. The profile names are
- * only returned. Also reads the raw dumps of the Inphect Package (STATS_FILE_NO_PROFILE).
+ * Writes the stats buffer with the profile names, the saver's gamertag and flags. 0 or an
+ * error.
+ */
+int stats_file_save(const char* name, const StatsFileProfile* profile,
+                    const char* gamertag, uint32_t flags);
+/**
+ * Reads and checks a file of any supported version without touching the stats buffer yet.
+ * The profile names are only returned, the gamertag is not. Also reads the raw dumps of
+ * the Inphect Package (STATS_FILE_NO_PROFILE).
  *
  * @return 0 or an error, *profile and *flags are set on success
  */
