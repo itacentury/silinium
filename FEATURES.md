@@ -122,6 +122,8 @@ The friends menu asks PSN for the presence of every friend in every frame, which
 
 In multiplayer Silinium also shows a "Silinium loaded" notification through webMAN once it is ready. While the network isn't up yet it retries for up to 15 seconds; without webMAN only a warning is logged. Zombies has no notifications.
 
+In multiplayer, Silinium also writes the contract definitions the game downloads with its online data to `/dev_hdd0/tmp/Silinium/contracts.info` (the stats only store contract indices; the names come from this file).
+
 ## Anti-Freeze
 In multiplayer the loader blocks what the "Freeze PS3" options of RTM tools send to other consoles ([src/protection/anti_freeze.c](src/protection/anti_freeze.c)). It is always on and not available in zombies.
 

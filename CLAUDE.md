@@ -52,7 +52,8 @@ All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpe
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
 anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
 (variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
-(performance, stats_file). Includes across folders use the path relative to `src/`.
+(performance, stats_file, contracts_dump). Includes across folders use the path relative to
+`src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
   main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
@@ -97,6 +98,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
+- `contracts_dump.c`: MP-only hook on the contracts.info parser; writes the text the
+  game fetched in the online WAD to `/dev_hdd0/tmp/Silinium/contracts.info` (source of
+  the contract names).
 - `offsets.h`: all game addresses (`T5_<Name>` / `T5_<Name>_ZM`).
 - `defines.h`: the `t5nd` / `t5nhd` / `t5ni` / `t5nmi` declaration macros and game
   structs.
@@ -150,5 +154,6 @@ it has its own copy of the file header layout from `stats_file.c` and of bo1-re'
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
+  3 pages and the contracts dump the text segment to 3, so about 116 kB should be free now
+  (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
