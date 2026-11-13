@@ -333,8 +333,9 @@ bool host_menu_open_combo(uint16_t digital1, uint16_t digital2) {
            digital2 == (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_TRIANGLE);
 }
 
-// L1 / R1 held at the last pad sample.
-static uint16_t lastPadShoulders;
+// L1 / R1 held at the last pad sample, per port: the game polls every connected port, and
+// a shared value would turn a held button into a new press after each other port.
+static uint16_t lastPadShoulders[CELL_PAD_MAX_PORT_NUM];
 
 int PadGetData_Hook(uint32_t port, CellPadData* data) {
     int res = PadGetData_Trampoline(port, data);
@@ -358,12 +359,14 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
         }
 
         // Only while open, so the L1 of the open combo never counts as a tab switch.
-        uint16_t shoulders = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] &
-                             (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_R1);
-        uint16_t pressed = shoulders & ~lastPadShoulders;
-        lastPadShoulders = shoulders;
-        if (hostMenu.open && pressed) {
-            cellAtomicOr32(&hostMenu.shoulderTaps, pressed);
+        if (port < CELL_PAD_MAX_PORT_NUM) {
+            uint16_t shoulders = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] &
+                                 (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_R1);
+            uint16_t pressed = shoulders & ~lastPadShoulders[port];
+            lastPadShoulders[port] = shoulders;
+            if (hostMenu.open && pressed) {
+                cellAtomicOr32(&hostMenu.shoulderTaps, pressed);
+            }
         }
 
         // Hide all buttons except Select from the game while the menu is open (sticks
