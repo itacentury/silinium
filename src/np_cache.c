@@ -29,8 +29,9 @@ static NpCacheEntry* find_entry(const SceNpId* npId, bool* found) {
     NpCacheEntry* oldest = &entries[0];
     for (int i = 0; i < NP_CACHE_MAX_ENTRIES; i++) {
         NpCacheEntry* entry = &entries[i];
-        if (entry->time &&
-            !memcmp(&entry->handle, &npId->handle, sizeof(entry->handle))) {
+        // Only the id itself: callers need not zero the term and dummy padding.
+        if (entry->time && strncmp(entry->handle.data, npId->handle.data,
+                                   sizeof(entry->handle.data)) == 0) {
             *found = true;
             return entry;
         }
