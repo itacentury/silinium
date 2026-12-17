@@ -21,11 +21,14 @@ static const PerformanceDvar performanceDvars[] = {
     {"phys_debugExpensivePushout", 0},
     // Dynamic lights of explosions and muzzle flashes, default 4.
     {"r_dlightLimit", 1},
-    {"ragdoll_max_simulating", 6},  // default 16
     // Dynamic entities one explosion pushes, default 20.
     {"dynEnt_explodeMaxEnts", 6},
-    // The rest default to on: decals on entities and static models, shell casings,
-    // depth of field, blur, heat and explosion distortion, water simulation.
+    // The rest default to on: ragdolls, decals on entities and static models, shell
+    // casings, depth of field, blur, heat and explosion distortion, water simulation.
+    // Without ragdolls the per-frame ragdoll update (0x553200) returns early and the CG
+    // entity code (0x111C50) no longer treats corpses as ragdolls (entity types 12-14,
+    // likely the corpse types, unverified): bodies only play their death animation.
+    {"ragdoll_enable", 0},
     {"fx_marks_ents", 0},
     {"fx_marks_smodels", 0},
     {"cg_brass", 0},
