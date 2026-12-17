@@ -16,10 +16,9 @@
 
 t5nhd(int, CG_IsPartyMember, (int localClientNum, int clientNum));
 
-// Resolves the friend imports and installs the hook. Returns the negative hook error, the
-// feature only disables itself if the imports aren't resolved.
+// Installs the hook. Returns the negative hook error.
 int friend_party_init();
-// Rereads the friends list and matches it against the clients' names, at most every
+// Matches the clients' xuids against the game's friends list, at most every
 // FRIEND_PARTY_REFRESH_US. Main thread, every frame.
 void friend_party_refresh(bool inGame);
 

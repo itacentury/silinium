@@ -371,9 +371,20 @@
 // overhead / crosshair name colors (0xF7CF8, 0xF95F8) use it to pick the party color. The array is filled by 0x163418
 // from the local xuids and the party members only, the friends list is not checked (static, unverified).
 #define T5_CG_IsPartyMember 0x111D20
-// Import stubs of the game's sceNpBasic friend functions (data/mp/imports.csv in bo1-re), resolved like the sys_net ones.
-#define T5_Np_GetFriendListEntryCount 0x8C7898
-#define T5_Np_GetFriendPresenceByIndex2 0x8C7630
+// The game's friends list of local client 0 (the next local client follows at + 0x6728), rebuilt by 0x673798 on the
+// main thread from sceNpBasic and sorted. The friends menu feeders (0x674608, 0x674278) read it. Entry: +0x0 kind (2 =
+// PSN friend, 0 / 1 likely pending requests), +0x4 SceNpId, +0x28 xuid (0x673C28 looks entries up by it for
+// xshowgamercard), +0x30 online id. Static, unverified.
+#define T5_FriendList 0x1F60AB0
+#define T5_FriendListCount 0x1F671D0 // uint32_t
+#define T5_FriendListMax 100 // 0x6720 bytes of entries before the count
+#define T5_FriendEntrySize 0x108
+#define T5_FriendEntryXuidOffset 0x28 // uint64_t
+// The session's client table, indexed by client number: +0x0 active byte, +0x8 xuid. 0x163418 fills the party flags
+// that CG_IsPartyMember reads from it (static, unverified).
+#define T5_SessionClients 0x2023558
+#define T5_SessionClientSize 0x30
+#define T5_SessionClientXuidOffset 0x8 // uint64_t
 
 // Anti-Freeze (MP only)
 // (localClientNum, serverCommandNumber), tokenizes the reliable server command and returns 0 if CG_ServerCommand

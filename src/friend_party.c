@@ -1,6 +1,5 @@
 #include "friend_party.h"
 
-#include <np.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/sys_time.h>
@@ -9,25 +8,23 @@
 #include "host_menu.h"
 #include "host_menu_ui.h"
 #include "offsets.h"
-#include "utils.h"
 
-#define FRIEND_PARTY_REFRESH_US 2000000
-#define FRIEND_PARTY_MAX_FRIENDS 100  // PSN friends list limit
+#define FRIEND_PARTY_REFRESH_US 250000
 
-// The game's sceNpBasic imports, named apart from the SDK's declarations. Point to the
-// resolved functions, not to the game's stubs (see resolve_import).
-t5nd(int, Np_GetFriendListEntryCount, (uint32_t* count));
-t5nd(int, Np_GetFriendPresenceByIndex2,
-     (uint32_t index, SceNpUserInfo* user, SceNpBasicPresenceDetails2* presence,
-      uint32_t options));
+// The game's own friends list (filled from sceNpBasic on the main thread) and the
+// session's client table. Field meanings are unverified, see offsets.h.
+#define FRIEND_LIST_COUNT (*(uint32_t*)T5_FriendListCount)
+#define FRIEND_ENTRY(i) (T5_FriendList + (i) * T5_FriendEntrySize)
+#define FRIEND_ENTRY_XUID(i) (*(uint64_t*)(FRIEND_ENTRY(i) + T5_FriendEntryXuidOffset))
+#define SESSION_CLIENT(i) (T5_SessionClients + (i) * T5_SessionClientSize)
+#define SESSION_CLIENT_ACTIVE(i) (*(char*)SESSION_CLIENT(i))
+#define SESSION_CLIENT_XUID(i) \
+    (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 
-static bool importsResolved;
-// Written on the main thread, read by the hook while drawing; a stale byte only colors
-// one frame wrong.
+// Written and read on the main thread.
 static bool friendFlags[FRIEND_PARTY_MAX_CLIENTS];
-static char friendNames[FRIEND_PARTY_MAX_FRIENDS][SCE_NET_NP_ONLINEID_MAX_LENGTH + 1];
-static uint32_t friendCount;
 static system_time_t lastRefresh;
+static int lastMatches = -1;
 
 int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
     if (CG_IsPartyMember_Trampoline(localClientNum, clientNum)) {
@@ -40,62 +37,42 @@ int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
     return friendFlags[clientNum];
 }
 
-static void read_friend_names() {
-    uint32_t count = 0;
-    if (Np_GetFriendListEntryCount(&count) < 0) {
-        friendCount = 0;
-        return;
+static bool is_friend_xuid(uint64_t xuid) {
+    uint32_t count = FRIEND_LIST_COUNT;
+    if (count > T5_FriendListMax) {
+        count = T5_FriendListMax;
     }
-    if (count > FRIEND_PARTY_MAX_FRIENDS) {
-        count = FRIEND_PARTY_MAX_FRIENDS;
-    }
-
-    uint32_t stored = 0;
     for (uint32_t i = 0; i < count; i++) {
-        SceNpUserInfo user;
-        SceNpBasicPresenceDetails2 presence;
-        memset(&user, 0, sizeof(user));
-        memset(&presence, 0, sizeof(presence));
-        presence.struct_size = sizeof(presence);
-        if (Np_GetFriendPresenceByIndex2(i, &user, &presence, 0) < 0) {
-            continue;
-        }
-        // The online id isn't terminated when it uses all 16 characters.
-        memcpy(friendNames[stored], user.userId.handle.data,
-               SCE_NET_NP_ONLINEID_MAX_LENGTH);
-        friendNames[stored][SCE_NET_NP_ONLINEID_MAX_LENGTH] = 0;
-        if (friendNames[stored][0]) {
-            stored++;
-        }
-    }
-    friendCount = stored;
-}
-
-static bool is_friend_name(const char* name) {
-    for (uint32_t i = 0; i < friendCount; i++) {
-        if (!strcmp(friendNames[i], name)) {
+        if (FRIEND_ENTRY_XUID(i) == xuid) {
             return true;
         }
     }
     return false;
 }
 
-// Matched by name: the in-game name is the PSN online id unless it was changed (e.g. with
-// Change Name), a mapping of the NpId to the game's xuid is not reverse engineered.
+// Matched by xuid against the list the game keeps anyway: no blocking sceNpBasic call on
+// the main thread, and a changed in-game name doesn't matter.
 static void update_friend_flags() {
+    int matches = 0;
     for (int i = 0; i < FRIEND_PARTY_MAX_CLIENTS; i++) {
-        const char* name = CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
-        friendFlags[i] = *name && is_friend_name(name);
+        uint64_t xuid = SESSION_CLIENT_ACTIVE(i) ? SESSION_CLIENT_XUID(i) : 0;
+        friendFlags[i] = xuid && is_friend_xuid(xuid);
+        matches += friendFlags[i];
+    }
+    // The offsets are unverified, the log shows on the console whether they match.
+    if (matches != lastMatches) {
+        lastMatches = matches;
+        printf(T5INFO
+               "Friends As Party: %d friends in the match, %u in the friends list.",
+               matches, FRIEND_LIST_COUNT);
     }
 }
 
 void friend_party_refresh(bool inGame) {
-    if (!importsResolved) {
-        return;
-    }
     if (!inGame || !hostMenu.friendsAsParty) {
         memset(friendFlags, 0, sizeof(friendFlags));
         lastRefresh = 0;
+        lastMatches = -1;
         return;
     }
 
@@ -104,22 +81,10 @@ void friend_party_refresh(bool inGame) {
         return;
     }
     lastRefresh = now;
-    read_friend_names();
     update_friend_flags();
 }
 
 int friend_party_init() {
-    Np_GetFriendListEntryCount =
-        (Np_GetFriendListEntryCount_t)resolve_import(T5_Np_GetFriendListEntryCount);
-    Np_GetFriendPresenceByIndex2 =
-        (Np_GetFriendPresenceByIndex2_t)resolve_import(T5_Np_GetFriendPresenceByIndex2);
-    importsResolved = Np_GetFriendListEntryCount && Np_GetFriendPresenceByIndex2;
-    if (!importsResolved) {
-        printf(T5WARNING
-               "sceNpBasic imports not resolved, Friends As Party is disabled.");
-        return 0;
-    }
-
     t5nmhi(CG_IsPartyMember);
     return cs_hook_install(CG_IsPartyMember, CS_HOOK_TYPE_CTR);
 }
