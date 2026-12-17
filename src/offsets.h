@@ -243,6 +243,8 @@
 #define T5_CgClientRankOffset 0x5DB30 // int, rankId (level - 1) at clientinfo + 0x38, copied from clientState + 0x64 at
                                       // 0x16982C, the server's gclient + 0x282C that setRank writes
 #define T5_CgClientPrestigeOffset 0x5DB34 // int, clientinfo + 0x3C, from clientState + 0x68 (gclient + 0x2830)
+#define T5_CgClientTeamOffset 0x5DB24 // int, clientinfo + 0x2C, compared with the local client's by the name color
+                                      // 0xF95F8. 0 = free (FFA), 3 = spectator (values inferred, unverified)
 #define T5_CgClientNumOffset 0x0 // cg_t.clientNum, the local player's server client slot. 0x116D30 compares it in each of the
                                  // 4 local cg_t (stride 0x6B100), 0x155F7C indexes the 0x5D0 client info array with it
 #define T5_LobbyParty 0xD53910 // party struct (id 0 at +0x57B8), checked by Party_IsHost (0x698490) (static, unverified),
@@ -369,7 +371,9 @@
 // (localClientNum, clientNum), returns the client's byte in the party flag array at 0xD25EFC (localClientNum is not
 // used). The compass (0xE9C68, compassping_squad_mp vs compassping_friendly_mp), the compass vehicles (0xE5F68) and the
 // overhead / crosshair name colors (0xF7CF8, 0xF95F8) use it to pick the party color. The array is filled by 0x163418
-// from the local xuids and the party members only, the friends list is not checked (static, unverified).
+// from the local xuids and the party members only, the friends list is not checked (static, unverified). The name
+// colors only ask for teammates: 0xF95F8 after comparing the client's team with the local one (never for team 0),
+// 0xF7CF8 only in its friendly-target branch (playerState flag 0x8, enemies are 0x10). The compass is not checked yet.
 #define T5_CG_IsPartyMember 0x111D20
 // The game's friends list of local client 0 (the next local client follows at + 0x6728), rebuilt by 0x673798 on the
 // main thread from sceNpBasic and sorted. The friends menu feeders (0x674608, 0x674278) read it. Entry: +0x0 kind (2 =

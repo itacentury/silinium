@@ -20,6 +20,9 @@
 #define SESSION_CLIENT_ACTIVE(i) (*(char*)SESSION_CLIENT(i))
 #define SESSION_CLIENT_XUID(i) \
     (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
+#define CG_CLIENT_TEAM(i) \
+    (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientTeamOffset))
+#define TEAM_FREE 0
 
 // Written and read on the main thread.
 static bool friendFlags[FRIEND_PARTY_MAX_CLIENTS];
@@ -53,10 +56,14 @@ static bool is_friend_xuid(uint64_t xuid) {
 // Matched by xuid against the list the game keeps anyway: no blocking sceNpBasic call on
 // the main thread, and a changed in-game name doesn't matter.
 static void update_friend_flags() {
+    // Teammates only: a friend on the enemy team must not look like a teammate. The name
+    // colors check the team themselves, the compass is not verified to.
+    int localTeam = CG_CLIENT_TEAM(CG_CLIENTNUM);
     int matches = 0;
     for (int i = 0; i < FRIEND_PARTY_MAX_CLIENTS; i++) {
         uint64_t xuid = SESSION_CLIENT_ACTIVE(i) ? SESSION_CLIENT_XUID(i) : 0;
-        friendFlags[i] = xuid && is_friend_xuid(xuid);
+        friendFlags[i] = xuid && localTeam != TEAM_FREE &&
+                         CG_CLIENT_TEAM(i) == localTeam && is_friend_xuid(xuid);
         matches += friendFlags[i];
     }
     // The offsets are unverified, the log shows on the console whether they match.
