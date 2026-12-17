@@ -96,13 +96,22 @@ static void set_value(dvar_s* dvar, int value) {
     dvar->modified = true;
 }
 
+static bool has_value(const dvar_s* dvar, int value) {
+    if (dvar->type == DVAR_TYPE_BOOL) {
+        return dvar->current.enabled == (value != 0);
+    }
+    return dvar->current.integer == value;
+}
+
+// Only writes values that differ, so modified is set only on a real change.
 static void apply() {
     if (!saved) {
         save_values();
     }
     for (int i = 0; i < PERFORMANCE_DVAR_COUNT; i++) {
-        if (savedDvars[i]) {
-            set_value(savedDvars[i], performanceDvars[i].value);
+        dvar_s* dvar = savedDvars[i];
+        if (dvar && !has_value(dvar, performanceDvars[i].value)) {
+            set_value(dvar, performanceDvars[i].value);
         }
     }
 }
@@ -125,6 +134,15 @@ static void restore() {
 void performance_mode_update(bool inGame) {
     bool matchStarted = inGame && !wasInGame;
     wasInGame = inGame;
+    // Cheat dvars (flag 0x80: dynEnt_explodeMaxEnts, cg_overheadNamesTagUpdateInterval)
+    // are reset to their default by 0x4C9120. G_InitGame calls it (0x2EF628, likely also
+    // on round restarts, unverified) and so does the client when the systeminfo has
+    // sv_cheats 0 (0x1D86F0), possibly while cl_ingame stays set. So the values are
+    // kept every frame.
+    if (!hostMenu.performanceModePending && hostMenu.performanceMode && inGame && saved) {
+        apply();
+        return;
+    }
     if (!hostMenu.performanceModePending && !(matchStarted && hostMenu.performanceMode)) {
         return;
     }
