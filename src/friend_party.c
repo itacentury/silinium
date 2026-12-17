@@ -10,10 +10,15 @@
 #include "offsets.h"
 
 #define FRIEND_PARTY_REFRESH_US 250000
+// After boot or a PSN sign-in sceNpBasic may still be loading the friends list at match
+// start. An empty list can't be told apart from an account without friends, so the
+// rebuild is only retried for a while.
+#define FRIEND_PARTY_REBUILD_WINDOW_US 30000000
 
 // The game's own friends list (filled from sceNpBasic on the main thread, rebuilt here
-// once per match because the game only does it while a friends menu is open) and the
-// session's client table. Field meanings are unverified, see offsets.h.
+// at match start and while it is still empty, because the game only does it while a
+// friends menu is open) and the session's client table. Field meanings are unverified,
+// see offsets.h.
 #define FRIEND_LIST_COUNT (*(uint32_t*)T5_FriendListCount)
 #define FRIEND_ENTRY(i) (T5_FriendList + (i) * T5_FriendEntrySize)
 #define FRIEND_ENTRY_XUID(i) (*(uint64_t*)(FRIEND_ENTRY(i) + T5_FriendEntryXuidOffset))
@@ -28,6 +33,7 @@
 // Written and read on the main thread.
 static bool friendFlags[FRIEND_PARTY_MAX_CLIENTS];
 static system_time_t lastRefresh;
+static system_time_t matchStart;
 static int lastMatches = -1;
 
 int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
@@ -103,6 +109,10 @@ void friend_party_refresh(bool inGame) {
         return;
     }
     if (!lastRefresh) {
+        matchStart = now;
+    }
+    if (!lastRefresh ||
+        (FRIEND_LIST_COUNT == 0 && now - matchStart < FRIEND_PARTY_REBUILD_WINDOW_US)) {
         LiveFriends_Rebuild(0);
     }
     lastRefresh = now;
