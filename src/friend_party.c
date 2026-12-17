@@ -35,6 +35,7 @@ static bool friendFlags[FRIEND_PARTY_MAX_CLIENTS];
 static system_time_t lastRefresh;
 static system_time_t matchStart;
 static int lastMatches = -1;
+static uint32_t lastListCount = UINT32_MAX;
 
 int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
     if (CG_IsPartyMember_Trampoline(localClientNum, clientNum)) {
@@ -89,11 +90,13 @@ static void update_friend_flags() {
         matches += friendFlags[i];
     }
     // The offsets are unverified, the log shows on the console whether they match.
-    if (matches != lastMatches) {
+    uint32_t listCount = FRIEND_LIST_COUNT;
+    if (matches != lastMatches || listCount != lastListCount) {
         lastMatches = matches;
+        lastListCount = listCount;
         printf(T5INFO
                "Friends As Party: %d friends in the match, %u in the friends list.",
-               matches, FRIEND_LIST_COUNT);
+               matches, listCount);
     }
 }
 
@@ -102,6 +105,7 @@ void friend_party_refresh(bool inGame) {
         clear_friend_flags();
         lastRefresh = 0;
         lastMatches = -1;
+        lastListCount = UINT32_MAX;
         return;
     }
 
