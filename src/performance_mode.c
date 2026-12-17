@@ -42,6 +42,11 @@ static const PerformanceDvar performanceDvars[] = {
     // (0x1B7C88), so at 60 fps only every second frame's input. A loopback or local
     // netchan skips that check, so it changes nothing for the host's own client.
     {"cl_maxpackets", 100},
+    // Only matters while hosting. 0x3F3158 caps each client's rate (default 20000) with
+    // it and holds the next snapshot back while the bytes sent in the last second exceed
+    // it. The default 5000 allows ~450 bytes per snapshot at 10 snapshots/s, which big
+    // fights exceed. Whether online play keeps the default 5000 is unverified.
+    {"sv_maxRate", 25000},
 };
 
 #define PERFORMANCE_DVAR_COUNT (sizeof(performanceDvars) / sizeof(*performanceDvars))
