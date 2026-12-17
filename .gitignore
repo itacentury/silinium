@@ -4,3 +4,5 @@ objs/*
 *.local.code-workspace
 # scetool key folder (keys must never be committed)
 /data/
+# Save Stats dumps hold a player's online ID and stats, never commit them
+*.bin
