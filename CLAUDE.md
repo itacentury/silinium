@@ -47,6 +47,10 @@ All sources are in `src/`.
 - `host_menu.c`: host menu logic and its hooks (`PadGetData`, `ClientCommand`,
   `VM_Notify`, ...), installed by `host_menu_init()`. `host_menu_ui.c`: drawing
   and the menu options.
+- `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
+  friends menu calls per friend per frame (it stalled the host's server). `profiler.c`:
+  Frame Profiler, frame and server wait times via the `SV_WakeServer` / `SV_WaitServer`
+  hooks. `performance_mode.c`: Performance Mode dvars (all MP only).
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
