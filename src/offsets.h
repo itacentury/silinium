@@ -574,6 +574,13 @@
 #define T5_SL_TransferToCanonicalString 0x5A9178
 #define T5_SL_ConvertToString 0x5B6D10 // (sv, inst) -> string
 
+// Host performance (MP only)
+// Import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
+// calls it per friend for every feeder query: count 0x674608, item 0x674278, item xuid 0x674050, lookup by xuid
+// 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798). Those only read
+// the presence state; 0x684600, 0x690D98 (sessinfo) and 0x691E90 call it too (static).
+#define T5_Np_GetFriendPresenceByNpId 0x8C7C18
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_B(from, to) (0x48000000 | (((to) - (from)) & 0x03FFFFFC)) // b to (relative, no link)

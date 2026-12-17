@@ -14,6 +14,7 @@
 #include "cshook.h"
 #include "friend_party.h"
 #include "host_menu_ui.h"
+#include "np_cache.h"
 #include "party_map.h"
 #include "t5.h"
 #include "utils.h"
@@ -1122,6 +1123,10 @@ int host_menu_init() {
 
     if ((res = init_host_menu_hooks()) < 0) {
         return res;
+    }
+    // Optional, the menu works without it.
+    if ((res = np_cache_init()) < 0) {
+        printf(T5ERROR "Friend presence cache init failed (0x%08X).", res);
     }
     // Optional protection, the menu works without it.
     if ((res = anti_god_class_init()) < 0) {
