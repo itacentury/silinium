@@ -4,12 +4,11 @@
 
 #include "host_menu.h"
 #include "host_menu_ui.h"
-
-#define PERFORMANCE_MODE_VALUE_MAX 32
+#include "t5.h"
 
 typedef struct PerformanceDvar {
     const char* name;
-    const char* value;
+    int value;
 } PerformanceDvar;
 
 // The values are a starting point, to be tuned with the profiler. Every dvar listed is
@@ -18,39 +17,54 @@ static const PerformanceDvar performanceDvars[] = {
     // Both default to 1 in retail. Each "dangerous" rigid body (likely grenades) takes a
     // global spin lock to queue a debug line (0x53F1A8, 0x53F690) that 0xF9330 drops
     // unless a debug buffer exists (0xD24DE4, static, unverified).
-    {"phys_debugDangerousRigidBodies", "0"},
-    {"phys_debugExpensivePushout", "0"},
+    {"phys_debugDangerousRigidBodies", 0},
+    {"phys_debugExpensivePushout", 0},
     // Dynamic lights of explosions and muzzle flashes, default 4.
-    {"r_dlightLimit", "1"},
-    {"ragdoll_max_simulating", "6"},  // default 16
+    {"r_dlightLimit", 1},
+    {"ragdoll_max_simulating", 6},  // default 16
     // Dynamic entities one explosion pushes, default 20.
-    {"dynEnt_explodeMaxEnts", "6"},
+    {"dynEnt_explodeMaxEnts", 6},
     // The rest default to on: decals on entities and static models, shell casings,
     // depth of field, blur, heat and explosion distortion, water simulation.
-    {"fx_marks_ents", "0"},
-    {"fx_marks_smodels", "0"},
-    {"cg_brass", "0"},
-    {"r_dof_enable", "0"},
-    {"r_blur_allowed", "0"},
-    {"r_distortion", "0"},
-    {"r_watersim_enabled", "0"},
+    {"fx_marks_ents", 0},
+    {"fx_marks_smodels", 0},
+    {"cg_brass", 0},
+    {"r_dof_enable", 0},
+    {"r_blur_allowed", 0},
+    {"r_distortion", 0},
+    {"r_watersim_enabled", 0},
 };
 
 #define PERFORMANCE_DVAR_COUNT (sizeof(performanceDvars) / sizeof(*performanceDvars))
 
-// The values from before the mode was turned on, valid while saved is set.
-static char savedValues[PERFORMANCE_DVAR_COUNT][PERFORMANCE_MODE_VALUE_MAX];
-static bool savedFound[PERFORMANCE_DVAR_COUNT];
+// The dvars and their values from before the mode was turned on, valid while saved is
+// set. A dvar this build doesn't register, or with another type, stays 0 and is skipped.
+static dvar_s* savedDvars[PERFORMANCE_DVAR_COUNT];
+static DvarValue savedValues[PERFORMANCE_DVAR_COUNT];
 static bool saved;
 static bool wasInGame;
 
 static void save_values() {
     for (int i = 0; i < PERFORMANCE_DVAR_COUNT; i++) {
-        const char* value = Dvar_GetString(performanceDvars[i].name);
-        savedFound[i] = value != 0;
-        snprintf(savedValues[i], sizeof(savedValues[i]), "%s", value ? value : "");
+        dvar_s* dvar = Dvar_FindVar(performanceDvars[i].name);
+        if (dvar && dvar->type != DVAR_TYPE_BOOL && dvar->type != DVAR_TYPE_INT) {
+            printf(T5WARNING "Performance Mode: %s is not a bool or int dvar, skipped.",
+                   dvar->name);
+            dvar = 0;
+        }
+        savedDvars[i] = dvar;
+        if (dvar) {
+            savedValues[i] = dvar->current;
+        }
     }
     saved = true;
+}
+
+// Only for bool and int dvars, which store their value in current, not as a string.
+static void set_value(dvar_s* dvar, int value) {
+    char buffer[16];
+    snprintf(buffer, sizeof(buffer), "%i", value);
+    Dvar_SetStringByName(dvar->name, buffer);
 }
 
 static void apply() {
@@ -58,9 +72,8 @@ static void apply() {
         save_values();
     }
     for (int i = 0; i < PERFORMANCE_DVAR_COUNT; i++) {
-        // A dvar this build doesn't register would only be created, unused.
-        if (savedFound[i]) {
-            Dvar_SetStringByName(performanceDvars[i].name, performanceDvars[i].value);
+        if (savedDvars[i]) {
+            set_value(savedDvars[i], performanceDvars[i].value);
         }
     }
 }
@@ -70,9 +83,12 @@ static void restore() {
         return;
     }
     for (int i = 0; i < PERFORMANCE_DVAR_COUNT; i++) {
-        if (savedFound[i]) {
-            Dvar_SetStringByName(performanceDvars[i].name, savedValues[i]);
+        dvar_s* dvar = savedDvars[i];
+        if (!dvar) {
+            continue;
         }
+        set_value(dvar, dvar->type == DVAR_TYPE_BOOL ? savedValues[i].enabled
+                                                     : savedValues[i].integer);
     }
     saved = false;
 }
