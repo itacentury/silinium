@@ -374,6 +374,8 @@
 // from the local xuids and the party members only, the friends list is not checked (static, unverified). The name
 // colors only ask for teammates: 0xF95F8 after comparing the client's team with the local one (never for team 0),
 // 0xF7CF8 only in its friendly-target branch (playerState flag 0x8, enemies are 0x10). The compass is not checked yet.
+// 7 instructions up to its blr (addi, lis, extsw, addi, add, lbz), the first 4 are not PC-relative, so the 16 bytes
+// the CTR hook replaces and its trampoline replays stay inside the function.
 #define T5_CG_IsPartyMember 0x111D20
 // The game's friends list of local client 0 (the next local client follows at + 0x6728), rebuilt by 0x673798 on the
 // main thread from sceNpBasic and sorted. The friends menu feeders (0x674608, 0x674278) read it. Entry: +0x0 kind (2 =
