@@ -63,8 +63,9 @@ static bool is_friend_xuid(uint64_t xuid) {
     return false;
 }
 
-// Matched by xuid against the list the game keeps anyway: no blocking sceNpBasic call on
-// the main thread, and a changed in-game name doesn't matter.
+// Matched by xuid against the list the game keeps anyway: the only sceNpBasic access is
+// the game's own rebuild, which reads sceNpBasic's local cache, and a changed in-game
+// name doesn't matter.
 static void update_friend_flags() {
     // cl_ingame turns true during the loading screen, before the cg client info is set.
     if (!CG_CLIENTINFO_BASE) {
