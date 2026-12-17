@@ -1079,6 +1079,7 @@ int host_menu_ui_init() {
     hostMenu.showControls = true;
     hostMenu.antiGodClasses = true;
     hostMenu.friendsAsParty = true;
+    hostMenu.disableTheaterRecording = true;
     hostMenu.playersToStart = 4;
     hostMenu.maxPlayers = 12;
     hostMenu.profiler = true;
@@ -1108,6 +1109,8 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_PATCHES, "PATCHES");
     add_option(HOST_MENU_PATCHES, "Performance Mode", HOST_MENU_TYPE_BOOL,
                &hostMenu.performanceMode, 0, 0, performance_mode);
+    add_option(HOST_MENU_PATCHES, "Disable Theater Recording", HOST_MENU_TYPE_BOOL,
+               &hostMenu.disableTheaterRecording, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
                &hostMenu.depatchBounces, 0, 0, depatch_bounces);
     add_option(HOST_MENU_PATCHES, "Disable DLC", HOST_MENU_TYPE_BOOL,
