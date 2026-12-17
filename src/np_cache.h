@@ -16,7 +16,8 @@
 t5nhd(int, Np_GetFriendPresenceByNpId,
       (const SceNpId* npId, SceNpBasicPresenceDetails* presence, uint32_t options));
 
-// Installs the import hook. Returns the negative hook error.
-int np_cache_init();
+// Installs the import hook once the game has loaded the NP library. Called every frame on
+// the main thread.
+void np_cache_update();
 
 #endif /* NP_CACHE_H */

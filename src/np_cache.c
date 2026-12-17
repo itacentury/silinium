@@ -1,5 +1,6 @@
 #include "np_cache.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <sys/sys_time.h>
 
@@ -7,6 +8,7 @@
 #include "host_menu.h"
 #include "offsets.h"
 #include "profiler.h"
+#include "utils.h"
 
 #define NP_CACHE_MAX_ENTRIES 100  // PSN friends list limit
 #define NP_CACHE_TTL_US 1000000
@@ -69,7 +71,20 @@ int Np_GetFriendPresenceByNpId_Hook(const SceNpId* npId,
     return result;
 }
 
-int np_cache_init() {
+// The launcher runs before the game loads the NP library, the import slot is still 0
+// then, so the hook waits until it is resolved. Installed on the main thread, which is
+// also where the friends menu calls the stub; another thread calling it while the two
+// stub instructions are rewritten could only collide in that one frame (unverified).
+void np_cache_update() {
+    static bool done;
+    if (done || !resolve_import_stub(T5_Np_GetFriendPresenceByNpId)) {
+        return;
+    }
+    // A failed install still registers the hook, a retry would not try again.
+    done = true;
     t5nmhi(Np_GetFriendPresenceByNpId);
-    return cs_hook_install(Np_GetFriendPresenceByNpId, CS_HOOK_TYPE_IMPORT);
+    int res = cs_hook_install(Np_GetFriendPresenceByNpId, CS_HOOK_TYPE_IMPORT);
+    if (res < 0) {
+        printf(T5ERROR "Friend presence cache init failed (0x%08X).", res);
+    }
 }

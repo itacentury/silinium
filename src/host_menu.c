@@ -775,6 +775,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         hostMenu.statsLoadPending = false;
     }
 
+    np_cache_update();
     bool inGame = Dvar_GetBool("cl_ingame");
     performance_mode_update(inGame);
     theater_recording_update(inGame);
@@ -1129,10 +1130,7 @@ int host_menu_init() {
     if ((res = init_host_menu_hooks()) < 0) {
         return res;
     }
-    // Optional, the menu works without them.
-    if ((res = np_cache_init()) < 0) {
-        printf(T5ERROR "Friend presence cache init failed (0x%08X).", res);
-    }
+    // Optional, the menu works without it.
     if ((res = profiler_init()) < 0) {
         hostMenu.profiler = false;
         printf(T5ERROR "Profiler init failed (0x%08X), turned it off.", res);

@@ -110,6 +110,10 @@ int cs_hook_resolve_import_opd(cs_hook_info* hookInfo) {
     // signed displacement.
     opd32* import_opd = *(opd32**)((hookInfo->opd_import[0] << 16) +
                                    (short)(hookInfo->opd_import[1] & 0xFFFF));
+    // The slot stays 0 until the import's library is loaded.
+    if (!import_opd || !import_opd->function) {
+        return -3;
+    }
     hookInfo->trampoline_opd.function = import_opd->function;
     hookInfo->trampoline_opd.toc = import_opd->toc;
 
