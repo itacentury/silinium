@@ -11,7 +11,8 @@
 
 #define FRIEND_PARTY_REFRESH_US 250000
 
-// The game's own friends list (filled from sceNpBasic on the main thread) and the
+// The game's own friends list (filled from sceNpBasic on the main thread, rebuilt here
+// once per match because the game only does it while a friends menu is open) and the
 // session's client table. Field meanings are unverified, see offsets.h.
 #define FRIEND_LIST_COUNT (*(uint32_t*)T5_FriendListCount)
 #define FRIEND_ENTRY(i) (T5_FriendList + (i) * T5_FriendEntrySize)
@@ -101,11 +102,15 @@ void friend_party_refresh(bool inGame) {
     if (lastRefresh && now - lastRefresh < FRIEND_PARTY_REFRESH_US) {
         return;
     }
+    if (!lastRefresh) {
+        LiveFriends_Rebuild(0);
+    }
     lastRefresh = now;
     update_friend_flags();
 }
 
 int friend_party_init() {
     t5nmhi(CG_IsPartyMember);
+    t5nmi(LiveFriends_Rebuild);
     return cs_hook_install(CG_IsPartyMember, CS_HOOK_TYPE_CTR);
 }

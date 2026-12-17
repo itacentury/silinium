@@ -15,6 +15,7 @@
 #define FRIEND_PARTY_MAX_CLIENTS 18
 
 t5nhd(int, CG_IsPartyMember, (int localClientNum, int clientNum));
+t5nd(void, LiveFriends_Rebuild, (int localClientNum));
 
 // Installs the hook. Returns the negative hook error.
 int friend_party_init();

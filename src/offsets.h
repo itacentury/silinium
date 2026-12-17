@@ -383,6 +383,10 @@
 // sceNpBasicGetFriendPresenceByIndex2 (0 offline, 1 out of context, 2 in context), +0x4 SceNpId, +0x28 xuid (0x673C28
 // looks entries up by it for xshowgamercard), +0x30 online id. Static, unverified.
 #define T5_FriendList 0x1F60AB0
+// (localClientNum) Rebuilds T5_FriendList. The game calls it every frame from 0x695940 (Com_Frame) only while
+// menu_friends, menu_players, menu_xboxLiveParty or menu_playercard is open (0x699750), otherwise only from one case of
+// the state machine at 0x2002788, so the list may be empty in a match (name inferred, static, unverified).
+#define T5_LiveFriends_Rebuild 0x673798
 #define T5_FriendListCount 0x1F671D0 // uint32_t
 #define T5_FriendListMax 100 // 0x6720 bytes of entries before the count
 #define T5_FriendEntrySize 0x108
