@@ -576,9 +576,10 @@
 
 // Host performance (MP only)
 // Import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
-// calls it per friend for every feeder query: count 0x674608, item 0x674278, item xuid 0x674050, lookup by xuid
-// 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798). Those only read
-// the presence state; 0x684600, 0x690D98 (sessinfo) and 0x691E90 call it too (static).
+// calls it per friend for every feeder query: count 0x674608, item 0x674278, item xuid 0x674050 (roles unverified),
+// lookup by xuid 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798).
+// Those only read the presence state; 0x684600 (friends news), 0x690D98 (game invite) and 0x691E90 (invite handling)
+// call it too, through 0x673C28 (static).
 #define T5_Np_GetFriendPresenceByNpId 0x8C7C18
 // (unknown, msec) -> msec: copies r4 at 0x3F0744 and returns it unchanged while sv_running is off (0x3F0790). Com_Frame
 // calls it once per frame (0x3A43E4) with r29, likely the frame time, and keeps the result; two client functions
