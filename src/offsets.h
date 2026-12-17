@@ -385,7 +385,8 @@
 #define T5_FriendList 0x1F60AB0
 // (localClientNum) Rebuilds T5_FriendList. The game calls it every frame from 0x695940 (Com_Frame) only while
 // menu_friends, menu_players, menu_xboxLiveParty or menu_playercard is open (0x699750), otherwise only from one case of
-// the state machine at 0x2002788, so the list may be empty in a match (name inferred, static, unverified).
+// the state machine at 0x2002788, so the list may be empty in a match; Friends As Party rebuilds it at match start
+// (name inferred, static, unverified).
 #define T5_LiveFriends_Rebuild 0x673798
 #define T5_FriendListCount 0x1F671D0 // uint32_t
 #define T5_FriendListMax 100 // 0x6720 bytes of entries before the count
