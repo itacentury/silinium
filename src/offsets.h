@@ -243,6 +243,8 @@
 #define T5_CgClientRankOffset 0x5DB30 // int, rankId (level - 1) at clientinfo + 0x38, copied from clientState + 0x64 at
                                       // 0x16982C, the server's gclient + 0x282C that setRank writes
 #define T5_CgClientPrestigeOffset 0x5DB34 // int, clientinfo + 0x3C, from clientState + 0x68 (gclient + 0x2830)
+#define T5_CgClientTeamOffset 0x5DB24 // int, clientinfo + 0x2C, compared with the local client's by the name color
+                                      // 0xF95F8. 0 = free (FFA), 3 = spectator (values inferred, unverified)
 #define T5_CgClientNumOffset 0x0 // cg_t.clientNum, the local player's server client slot. 0x116D30 compares it in each of the
                                  // 4 local cg_t (stride 0x6B100), 0x155F7C indexes the 0x5D0 client info array with it
 #define T5_LobbyParty 0xD53910 // party struct (id 0 at +0x57B8), checked by Party_IsHost (0x698490) (static, unverified),
@@ -364,6 +366,37 @@
 #define T5_Net_recv 0x8C7D68
 #define T5_Net_setsockopt 0x8C6210
 #define T5_Net_socketclose 0x8C6168
+
+// Friends As Party (MP only)
+// (localClientNum, clientNum), returns the client's byte in the party flag array at 0xD25EFC (localClientNum is not
+// used). The compass (0xE9C68, compassping_squad_mp vs compassping_friendly_mp), the compass vehicles (0xE5F68) and the
+// overhead / crosshair name colors (0xF7CF8, 0xF95F8) use it to pick the party color. The array is filled by 0x163418
+// from the local xuids and the party members only, the friends list is not checked (static, unverified). The name
+// colors only ask for teammates: 0xF95F8 after comparing the client's team with the local one (never for team 0),
+// 0xF7CF8 only in its friendly-target branch (playerState flag 0x8, enemies are 0x10). The compass is not checked yet.
+// 7 instructions up to its blr (addi, lis, extsw, addi, add, lbz), the first 4 are not PC-relative, so the 16 bytes
+// the CTR hook replaces and its trampoline replays stay inside the function.
+#define T5_CG_IsPartyMember 0x111D20
+// The game's friends list of local client 0 (the next local client follows at + 0x6728), rebuilt by 0x673798 on the
+// main thread from sceNpBasic and sorted. The friends menu feeders (0x674608, 0x674278) read it. It holds friends only
+// (one entry per sceNpBasicGetFriendListEntryCount, no pending requests). Entry: +0x0 presence state from
+// sceNpBasicGetFriendPresenceByIndex2 (0 offline, 1 out of context, 2 in context), +0x4 SceNpId, +0x28 xuid (0x673C28
+// looks entries up by it for xshowgamercard), +0x30 online id. Static, unverified.
+#define T5_FriendList 0x1F60AB0
+// (localClientNum) Rebuilds T5_FriendList. The game calls it every frame from 0x695940 (Com_Frame) only while
+// menu_friends, menu_players, menu_xboxLiveParty or menu_playercard is open (0x699750), otherwise only from one case of
+// the state machine at 0x2002788, so the list may be empty in a match; Friends As Party rebuilds it at match start
+// (name inferred, static, unverified).
+#define T5_LiveFriends_Rebuild 0x673798
+#define T5_FriendListCount 0x1F671D0 // uint32_t
+#define T5_FriendListMax 100 // 0x6720 bytes of entries before the count
+#define T5_FriendEntrySize 0x108
+#define T5_FriendEntryXuidOffset 0x28 // uint64_t
+// The session's client table, indexed by client number: +0x0 active byte, +0x8 xuid. 0x163418 fills the party flags
+// that CG_IsPartyMember reads from it (static, unverified).
+#define T5_SessionClients 0x2023558
+#define T5_SessionClientSize 0x30
+#define T5_SessionClientXuidOffset 0x8 // uint64_t
 
 // Anti-Freeze (MP only)
 // (localClientNum, serverCommandNumber), tokenizes the reliable server command and returns 0 if CG_ServerCommand
