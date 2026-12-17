@@ -60,11 +60,17 @@ static void save_values() {
     saved = true;
 }
 
-// Only for bool and int dvars, which store their value in current, not as a string.
+// Writes only current, so the mode never reaches the player's config: Dvar_SetVariant
+// would also write latched, which the config stores for archive dvars (0x3A7918 via
+// 0x4C4840), and mark the config to be written (0x4C8788). This skips the domain
+// clamp, so the table values must be in range.
 static void set_value(dvar_s* dvar, int value) {
-    char buffer[16];
-    snprintf(buffer, sizeof(buffer), "%i", value);
-    Dvar_SetStringByName(dvar->name, buffer);
+    if (dvar->type == DVAR_TYPE_BOOL) {
+        dvar->current.enabled = value != 0;
+    } else {
+        dvar->current.integer = value;
+    }
+    dvar->modified = true;
 }
 
 static void apply() {

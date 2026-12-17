@@ -5,6 +5,7 @@
     Performance Mode (MP only): lowers effect, physics and post-processing dvars for the
     host's own console. The host's frame also starts the listen server's frame, so a
     faster host helps every client. Turning it off restores the values from before.
+    The values are never written to the config, so they end with the game.
 */
 
 #include <stdbool.h>
