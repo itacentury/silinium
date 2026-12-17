@@ -1,5 +1,6 @@
 #include "performance_mode.h"
 
+#include <ppu_intrinsics.h>
 #include <stdio.h>
 
 #include "host_menu.h"
@@ -146,6 +147,8 @@ void performance_mode_update(bool inGame) {
     if (!hostMenu.performanceModePending && !(matchStarted && hostMenu.performanceMode)) {
         return;
     }
+    // Reads the performanceMode the menu thread wrote before it set the flag.
+    __lwsync();
     hostMenu.performanceModePending = false;
     if (hostMenu.performanceMode) {
         apply();

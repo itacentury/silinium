@@ -398,7 +398,10 @@ int host_menu_get_scorelimit() {
 static void nothing() {}
 
 // Dvars are set on the main thread, the toggle runs in the menu thread.
-static void performance_mode() { hostMenu.performanceModePending = true; }
+static void performance_mode() {
+    __lwsync();
+    hostMenu.performanceModePending = true;
+}
 
 static void force_host() {
     static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
