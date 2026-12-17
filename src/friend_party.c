@@ -40,6 +40,8 @@ int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
     return friendFlags[clientNum];
 }
 
+static void clear_friend_flags() { memset(friendFlags, 0, sizeof(friendFlags)); }
+
 static bool is_friend_xuid(uint64_t xuid) {
     uint32_t count = FRIEND_LIST_COUNT;
     if (count > T5_FriendListMax) {
@@ -56,9 +58,20 @@ static bool is_friend_xuid(uint64_t xuid) {
 // Matched by xuid against the list the game keeps anyway: no blocking sceNpBasic call on
 // the main thread, and a changed in-game name doesn't matter.
 static void update_friend_flags() {
+    // cl_ingame turns true during the loading screen, before the cg client info is set.
+    if (!CG_CLIENTINFO_BASE) {
+        clear_friend_flags();
+        return;
+    }
+    int localClientNum = CG_CLIENTNUM;
+    if (localClientNum < 0 || localClientNum >= FRIEND_PARTY_MAX_CLIENTS) {
+        clear_friend_flags();
+        return;
+    }
+
     // Teammates only: a friend on the enemy team must not look like a teammate. The name
     // colors check the team themselves, the compass is not verified to.
-    int localTeam = CG_CLIENT_TEAM(CG_CLIENTNUM);
+    int localTeam = CG_CLIENT_TEAM(localClientNum);
     int matches = 0;
     for (int i = 0; i < FRIEND_PARTY_MAX_CLIENTS; i++) {
         uint64_t xuid = SESSION_CLIENT_ACTIVE(i) ? SESSION_CLIENT_XUID(i) : 0;
@@ -77,7 +90,7 @@ static void update_friend_flags() {
 
 void friend_party_refresh(bool inGame) {
     if (!inGame || !hostMenu.friendsAsParty) {
-        memset(friendFlags, 0, sizeof(friendFlags));
+        clear_friend_flags();
         lastRefresh = 0;
         lastMatches = -1;
         return;
