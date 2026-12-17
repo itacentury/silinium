@@ -580,6 +580,13 @@
 // 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798). Those only read
 // the presence state; 0x684600, 0x690D98 (sessinfo) and 0x691E90 call it too (static).
 #define T5_Np_GetFriendPresenceByNpId 0x8C7C18
+// (unknown, msec) -> msec, called once per main-thread frame while a server runs; msec is the frame time. For every
+// due server tick (1000 / sv_fps) it waits for the running server frame with SV_WaitServer, then starts the next one
+// on the server thread (wake at 0x3D53D0), so the server runs alongside the main thread. Names from bo1-re.
+#define T5_SV_WakeServer 0x3F0708
+// () waits until the server thread finished its frame. Also called before a server command runs on the main thread
+// (Cmd_ExecuteSingleCommand 0x39C258).
+#define T5_SV_WaitServer 0x3F0650
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020

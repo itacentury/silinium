@@ -16,6 +16,7 @@
 #include "host_menu_ui.h"
 #include "np_cache.h"
 #include "party_map.h"
+#include "profiler.h"
 #include "t5.h"
 #include "utils.h"
 
@@ -1124,9 +1125,13 @@ int host_menu_init() {
     if ((res = init_host_menu_hooks()) < 0) {
         return res;
     }
-    // Optional, the menu works without it.
+    // Optional, the menu works without them.
     if ((res = np_cache_init()) < 0) {
         printf(T5ERROR "Friend presence cache init failed (0x%08X).", res);
+    }
+    if ((res = profiler_init()) < 0) {
+        hostMenu.profiler = false;
+        printf(T5ERROR "Profiler init failed (0x%08X), turned it off.", res);
     }
     // Optional protection, the menu works without it.
     if ((res = anti_god_class_init()) < 0) {

@@ -57,6 +57,7 @@ Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened
 | Option | Effect |
 |---|---|
 | Show Controls | Shows the open hint while the menu is closed. The controls in the footer are always shown. |
+| Frame Profiler | On by default, multiplayer only. While you host, shows one line per second at the bottom left and logs it: frames per second, the average and longest frame, the average and longest time the game waited for the server frame, and the presence lookups that reached PSN (count and time). A long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. |
 | Force Host | Sets the party dvars so the lobby starts with you as host (kept applied in the pregame lobby) and patches the host check. |
 | Players to Start | `party_minplayers` used by Force Host. |
 | Max Players | Appends `party_maxplayers N` to every playlist rule (up to 18 players). Once applied, any player's spawn in team deathmatch also sets `scr_tdm_scorelimit` (3000 below 5 players, 5000 below 7, 7500 below 13, else 10000). |

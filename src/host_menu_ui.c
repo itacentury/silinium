@@ -11,6 +11,7 @@
 #include "anti_god_class.h"
 #include "host_menu.h"
 #include "notify.h"
+#include "profiler.h"
 #include "t5.h"
 #include "utils.h"
 
@@ -1077,10 +1078,13 @@ int host_menu_ui_init() {
     hostMenu.friendsAsParty = true;
     hostMenu.playersToStart = 4;
     hostMenu.maxPlayers = 12;
+    hostMenu.profiler = true;
 
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Show Controls", HOST_MENU_TYPE_BOOL,
                &hostMenu.showControls, 0, 0, nothing);
+    add_option(HOST_MENU_MAIN, "Frame Profiler", HOST_MENU_TYPE_BOOL, &hostMenu.profiler,
+               0, 0, nothing);
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
@@ -2348,6 +2352,14 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
+// Bottom left, open or closed, only while a server runs (see profiler_text).
+static void draw_profiler() {
+    char text[96];
+    if (profiler_text(text, sizeof(text))) {
+        draw_text_box(text, 10, 680, 0.5f);
+    }
+}
+
 void host_menu_ui_draw() {
     if (!font) {
         font = R_RegisterFont(FONT, 0);
@@ -2359,6 +2371,7 @@ void host_menu_ui_draw() {
     if (!arrowMaterial) {
         arrowMaterial = Material_RegisterHandle("ui_arrow_right", 0);
     }
+    draw_profiler();
 
     frameTime = sys_time_get_system_time();
     // closing first: close_menu() clears it only after open, so a finished close can't
