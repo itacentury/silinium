@@ -38,6 +38,10 @@ static const PerformanceDvar performanceDvars[] = {
     {"r_distortion", 0},
     {"r_watersim_enabled", 0},
     {"r_envMapSpecular", 0},
+    // Default 30: the client sends a packet only once 1000 / cl_maxpackets ms have passed
+    // (0x1B7C88), so at 60 fps only every second frame's input. A loopback or local
+    // netchan skips that check, so it changes nothing for the host's own client.
+    {"cl_maxpackets", 100},
 };
 
 #define PERFORMANCE_DVAR_COUNT (sizeof(performanceDvars) / sizeof(*performanceDvars))
