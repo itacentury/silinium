@@ -24,7 +24,8 @@ static const PerformanceDvar performanceDvars[] = {
     // Dynamic entities one explosion pushes, default 20.
     {"dynEnt_explodeMaxEnts", 6},
     // The rest default to on: ragdolls, decals on entities and static models, shell
-    // casings, depth of field, blur, heat and explosion distortion, water simulation.
+    // casings, depth of field, blur, heat and explosion distortion, water simulation,
+    // environment map specular lighting (the gain of the last one on PS3 is unverified).
     // Without ragdolls the per-frame ragdoll update (0x553200) returns early and the CG
     // entity code (0x111C50) no longer treats corpses as ragdolls (entity types 12-14,
     // likely the corpse types, unverified): bodies only play their death animation.
@@ -36,6 +37,7 @@ static const PerformanceDvar performanceDvars[] = {
     {"r_blur_allowed", 0},
     {"r_distortion", 0},
     {"r_watersim_enabled", 0},
+    {"r_envMapSpecular", 0},
 };
 
 #define PERFORMANCE_DVAR_COUNT (sizeof(performanceDvars) / sizeof(*performanceDvars))
