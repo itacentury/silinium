@@ -45,7 +45,8 @@ static void finish_window(system_time_t now) {
 }
 
 int SV_WakeServer_Hook(int unknown, int msec) {
-    if (!hostMenu.profiler) {
+    // msec 0 comes from the client calls outside Com_Frame, not from a frame.
+    if (!hostMenu.profiler || msec <= 0) {
         return SV_WakeServer_Trampoline(unknown, msec);
     }
 
