@@ -41,6 +41,12 @@ static const PerformanceDvar performanceDvars[] = {
     // Default 16. The renderer rebuilds its sampler states once the dvar is modified
     // (0x7906C8 via 0x72D568), so the change applies during a match.
     {"r_texFilterAnisoMax", 4},
+    // Friendly overhead names: at most one visibility trace per frame (0xF5440, a hidden
+    // dev dvar, default 0), and their head tag updated every 10 instead of every 1
+    // (0xF3B38, likely ms like the aim_target_aim_tag_*_update_interval dvars,
+    // unverified).
+    {"cg_oneFriendlyHeadTracePerFrame", 1},
+    {"cg_overheadNamesTagUpdateInterval", 10},
     // Default 30: the client sends a packet only once 1000 / cl_maxpackets ms have passed
     // (0x1B7C88), so at 60 fps only every second frame's input. A loopback or local
     // netchan skips that check, so it changes nothing for the host's own client.
