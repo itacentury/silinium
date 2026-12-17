@@ -378,9 +378,10 @@
 // the CTR hook replaces and its trampoline replays stay inside the function.
 #define T5_CG_IsPartyMember 0x111D20
 // The game's friends list of local client 0 (the next local client follows at + 0x6728), rebuilt by 0x673798 on the
-// main thread from sceNpBasic and sorted. The friends menu feeders (0x674608, 0x674278) read it. Entry: +0x0 kind (2 =
-// PSN friend, 0 / 1 likely pending requests), +0x4 SceNpId, +0x28 xuid (0x673C28 looks entries up by it for
-// xshowgamercard), +0x30 online id. Static, unverified.
+// main thread from sceNpBasic and sorted. The friends menu feeders (0x674608, 0x674278) read it. It holds friends only
+// (one entry per sceNpBasicGetFriendListEntryCount, no pending requests). Entry: +0x0 presence state from
+// sceNpBasicGetFriendPresenceByIndex2 (0 offline, 1 out of context, 2 in context), +0x4 SceNpId, +0x28 xuid (0x673C28
+// looks entries up by it for xshowgamercard), +0x30 online id. Static, unverified.
 #define T5_FriendList 0x1F60AB0
 #define T5_FriendListCount 0x1F671D0 // uint32_t
 #define T5_FriendListMax 100 // 0x6720 bytes of entries before the count

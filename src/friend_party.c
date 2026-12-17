@@ -47,6 +47,7 @@ static bool is_friend_xuid(uint64_t xuid) {
     if (count > T5_FriendListMax) {
         count = T5_FriendListMax;
     }
+    // The presence state is not checked: it may lag behind a friend who is in the match.
     for (uint32_t i = 0; i < count; i++) {
         if (FRIEND_ENTRY_XUID(i) == xuid) {
             return true;
