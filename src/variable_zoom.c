@@ -133,11 +133,12 @@ int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a
 // A new map registers its weapons in another order, so the saved indices only hold
 // within one map. A map_restart (restart != 0, unverified) keeps the map and
 // (unverified) its weapon indices.
-void G_InitGame_Hook(int levelTime, int randomSeed, int restart, int savepersist) {
+void G_InitGame_Hook(int levelTime, int randomSeed, int restart, int savepersist,
+                     int loadGame) {
     if (!restart) {
         memset(clientZooms, 0, sizeof(clientZooms));
     }
-    G_InitGame_Trampoline(levelTime, randomSeed, restart, savepersist);
+    G_InitGame_Trampoline(levelTime, randomSeed, restart, savepersist, loadGame);
 }
 
 int variable_zoom_init() {

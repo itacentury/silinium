@@ -407,7 +407,10 @@
 // (ps, weaponIndex, ?, ?), called by PlayerCmd_giveweapon (0x2D3878), which the loadout GSC uses after each spawn,
 // and by the item pickup paths (0x2E6F58, 0x2E9680)
 #define T5_G_GivePlayerWeapon 0x377208
-// (levelTime, randomSeed, restart, savepersist), likely per bo1-re. That map_restart passes restart != 0 is unverified
+// (levelTime, randomSeed, restart, savepersist, loadGame), first four likely per bo1-re. The only caller (0x3E8AC0)
+// passes a fifth argument in r7: != 0 branches to 0x300DC8, likely the savegame load (name inferred, unverified), so a
+// hook must pass it through or the map start fails with "unable to read game data". That map_restart passes
+// restart != 0 is unverified
 #define T5_G_InitGame 0x2EEC80
 #define T5_LevelClients 0x1213800 // level (confirmed), level.clients at +0x0 is a pointer to gclient_t[] (playerState at +0x0)
 #define T5_GClientSize 0x2A38
