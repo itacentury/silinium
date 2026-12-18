@@ -65,4 +65,13 @@ bool notify_popup(const char* text, NotifyIcon icon, NotifySound sound);
 // expected.
 bool notify_popup_quiet(const char* text, NotifyIcon icon, NotifySound sound);
 
+// Size of the pieces notify_webman_get hands to its reader.
+#define NOTIFY_WEBMAN_CHUNK 512
+// Gets one piece of the answer, headers included; returns whether it wants more.
+typedef bool (*NotifyWebmanReader)(const char* data, int length, void* context);
+// Sends GET path to webMAN on 127.0.0.1 and passes the answer to reader until it
+// returns false or the answer ends. Blocks like notify_popup, per piece. Returns whether
+// the request was sent.
+bool notify_webman_get(const char* path, NotifyWebmanReader reader, void* context);
+
 #endif /* NOTIFY_H */

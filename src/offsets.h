@@ -247,6 +247,10 @@
                                       // 0xF95F8. 0 = free (FFA), 3 = spectator (values inferred, unverified)
 #define T5_CgClientNumOffset 0x0 // cg_t.clientNum, the local player's server client slot. 0x116D30 compares it in each of the
                                  // 4 local cg_t (stride 0x6B100), 0x155F7C indexes the 0x5D0 client info array with it
+#define T5_CgSnapOffset 0x28 // cg_t.snap, pointer to the current snapshot_t (0 before the first one): 0x16B7C8 (likely
+                            // CG_ProcessSnapshots, name guessed) reads snap->serverTime through it, nextSnap is at + 0x2C
+#define T5_SnapPingOffset 0x4 // int, snapshot_t.ping in ms, copied by CL_GetSnapshot (0x1A5A98) from the client snapshot
+                              // + 0x18. Measured by the client per snapshot as in Q3 (unverified for T5)
 #define T5_LobbyParty 0xD53910 // party struct (id 0 at +0x57B8), checked by Party_IsHost (0x698490) (static, unverified),
                                // the pregame lobby (verified in game)
 #define T5_GameParty 0xD5A090 // second party struct Party_IsHost checks (id 1), set up at 0x1E8B38, the private party
@@ -472,7 +476,7 @@
 #define T5_SV_GetUserinfo 0x3EAB20
 #define T5_ClientUserinfoOffset 0x720 // char[], userinfo string in client_t
 // client_t *, the client array (svs.clients, svs 0x1695280 + 0x1C) with stride T5_ClientSize. 0 while no server runs
-// (zeroed at 0x3EAA0C on shutdown).
+// (zeroed at 0x3EAA0C on shutdown), yet set for a non-host in a match too (seen on the console, where is unknown).
 #define T5_SvClients 0x169529C
 #define T5_ClientSize 0x651C8
 // (XZoneInfo* zones, count, sync), XZoneInfo = {name, allocFlags, freeFlags}. Every zone load and unload goes through it:
@@ -504,6 +508,14 @@
 // above 1. The names of the individual states above 1 are unverified.
 #define T5_ClientStateOffset 0x0
 #define T5_ClientStateConnected 2 // lowest state of a connected client
+// The ping calculation (Q3's SV_CalcPings, inlined in SV_Frame 0x3EFD68 at 0x3EFEC4): for clients in state 5 it averages
+// the acked frame times into an int at T5_ClientPingOffset (ms, capped at 999), other clients get 999. The
+// sv_maxHappyPingTime check right after it only counts clients whose address type (int at T5_ClientAddressTypeOffset)
+// is 4. Names inferred from Q3 / CoD4: state 5 = CS_ACTIVE, type 4 = NA_IP (a remote client; unverified).
+#define T5_ClientStateActive 5
+#define T5_ClientPingOffset 0x49CD0
+#define T5_ClientAddressTypeOffset 0x20
+#define T5_NetAddressTypeIp 4
 // 0x9968 bytes, 32 full chunks of 0x4C6 and a partial 33rd. Same layout as T5_Stats_Base, no checksum over the data.
 #define T5_ClientStatsOffset 0x5A4F8
 #define T5_ClientStatsMaskOffset 0x651B8 // uint64_t, received chunks
@@ -573,6 +585,39 @@
 // 0x5A9700) creates a new id instead. Names from CoD4 (unverified).
 #define T5_SL_TransferToCanonicalString 0x5A9178
 #define T5_SL_ConvertToString 0x5B6D10 // (sv, inst) -> string
+
+// Host performance (MP only)
+// Import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
+// calls it per friend for every feeder query: count 0x674608, item 0x674278, item xuid 0x674050 (roles unverified),
+// lookup by xuid 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798).
+// Those only read the first 16 bytes of data (buffer offset 0x100); 0x684600 (friends news), 0x690D98 (game invite)
+// and 0x691E90 (invite handling) call it too, through 0x673C28 (static).
+#define T5_Np_GetFriendPresenceByNpId 0x8C7C18
+// (unknown, msec) -> msec: copies r4 at 0x3F0744 and returns it unchanged while sv_running is off (0x3F0790). Com_Frame
+// calls it once per frame (0x3A43E4) with r29, likely the frame time, and keeps the result; two client functions
+// (0x1CEF40, 0x1D11A0) call it with msec 0. That it waits with SV_WaitServer for every due server tick (1000 / sv_fps) and
+// starts the next one on the server thread (wake at 0x3D53D0) is unverified, as are the names (bo1-re, guess).
+#define T5_SV_WakeServer 0x3F0708
+// () waits until the server thread finished its frame. Also called before a server command runs on the main thread
+// (Cmd_ExecuteSingleCommand 0x39C258).
+#define T5_SV_WaitServer 0x3F0650
+// (localClientNum) -> the scoreboard entry of cg.clientNum (cg + clientNum * 0x5D0 + 0x5DB58, client info + 0x60), NULL
+// while that client info isn't valid. Its first int is the ping the scoreboard's ping graph draws (0x140234). Name and
+// layout inferred (bo1-re). The ping only updates while the scoreboard is open (stays 0 otherwise, seen on console).
+#define T5_CG_GetLocalClientScore 0x13D1D8
+#define T5_ScorePingOffset 0x0
+// Byte, voice off while set. 0x26D218 sets it to sceNpManagerGetChatRestrictionFlag() != 0 (PSN chat restriction).
+// While set, 0x56AA80 (from the receive path 0x1E1780) no longer hands incoming voice to cellVoiceWriteToIPort and
+// 0x56B3F8 no longer reads the microphone (cellVoiceReadFromOPort); 0x56AD20 then returns 0, likely "not talking"
+// (unverified). The game clears it on its own: StartServer (0x4362BC, 0x43636C), 0x435E34, 0x68E4EC and the voice
+// init (0x56AEF8), all through the setter 0x56A450 except the init. The init (0x56ADF0, loads libvoice) runs only once
+// at boot: main 0x565B30 -> 0x3A48D0 -> 0x3A1468 (likely Com_Init, unverified), before the main loop, while the option
+// is still off. So during a match only the setter writes the flag.
+#define T5_Voice_Disabled 0x1B29451
+// (disabled) -> stores the byte to T5_Voice_Disabled. Name inferred, called from all the writers above except the
+// init. Leaf of 4 words (lis, stb, blr, nop): the CTR hook overwrites exactly these, the copied blr returns before the
+// trampoline would jump past them.
+#define T5_Voice_SetDisabled 0x56A450
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020

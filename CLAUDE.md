@@ -47,6 +47,10 @@ All sources are in `src/`.
 - `host_menu.c`: host menu logic and its hooks (`PadGetData`, `ClientCommand`,
   `VM_Notify`, ...), installed by `host_menu_init()`. `host_menu_ui.c`: drawing
   and the menu options.
+- `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
+  friends menu calls per friend per frame (it stalled the host's server).
+  `performance.c`: Show Performance overlay, frame and server wait times via the
+  `SV_WakeServer` / `SV_WaitServer` hooks. `voice_chat.c`: Disable Voice Chat (all MP only).
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
@@ -81,3 +85,6 @@ All sources are in `src/`.
 - Many offsets and game function names are reverse engineered (the
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.
+- The module's segments take memory in 64 KB pages from the game's budget. Avoid
+  large static buffers: one page too many and the game's runtime load of libvoice
+  fails with ENOMEM (`0x80010004` in the log), then it crashes in its voice code.
