@@ -15,7 +15,6 @@
 
 #include "defines.h"
 
-#define VARIABLE_ZOOM_MAX_CLIENTS 18
 #define VARIABLE_ZOOM_MAX_WEAPONS 8
 
 t5nhd(void, PM_UpdateVariableZoom, (void* pm));

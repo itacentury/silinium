@@ -25,7 +25,7 @@ typedef struct ClientZoom {
 } ClientZoom;
 
 // Written and cleared only by the hooks, all on the server thread.
-static ClientZoom clientZooms[VARIABLE_ZOOM_MAX_CLIENTS];
+static ClientZoom clientZooms[HOST_MENU_MAX_CLIENTS];
 
 // The client number if ps is a server client's playerState, -1 for the cgame's
 // predicted one, which runs through PM_UpdateVariableZoom as well.
@@ -36,7 +36,7 @@ static int server_client_num(const void* ps) {
     }
 
     int offset = (int)ps - clients;
-    if (offset < 0 || offset >= VARIABLE_ZOOM_MAX_CLIENTS * T5_GClientSize ||
+    if (offset < 0 || offset >= HOST_MENU_MAX_CLIENTS * T5_GClientSize ||
         offset % T5_GClientSize) {
         return -1;
     }
