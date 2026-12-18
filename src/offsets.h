@@ -610,7 +610,9 @@
 // While set, 0x56AA80 (from the receive path 0x1E1780) no longer hands incoming voice to cellVoiceWriteToIPort and
 // 0x56B3F8 no longer reads the microphone (cellVoiceReadFromOPort); 0x56AD20 then returns 0, likely "not talking"
 // (unverified). The game clears it on its own: StartServer (0x4362BC, 0x43636C), 0x435E34, 0x68E4EC and the voice
-// init (0x56AEF8), all through the setter 0x56A450 except the init.
+// init (0x56AEF8), all through the setter 0x56A450 except the init. The init (0x56ADF0, loads libvoice) runs only once
+// at boot: main 0x565B30 -> 0x3A48D0 -> 0x3A1468 (likely Com_Init, unverified), before the main loop, while the option
+// is still off. So during a match only the setter writes the flag.
 #define T5_Voice_Disabled 0x1B29451
 // (disabled) -> stores the byte to T5_Voice_Disabled. Name inferred, called from all the writers above except the
 // init. Leaf of 4 words (lis, stb, blr, nop): the CTR hook overwrites exactly these, the copied blr returns before the

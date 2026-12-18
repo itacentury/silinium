@@ -14,11 +14,12 @@
 
 t5nhd(void, Voice_SetDisabled, (int disabled));
 
-// Installs the setter hook, which keeps the flag set while the game writes it
-// (StartServer during the load screen). Returns the negative hook error.
+// Installs the setter hook, which keeps the flag set while the game writes it (every
+// writer during a match, e.g. StartServer on the load screen). Returns the negative hook
+// error.
 int voice_chat_init();
 // Applies hostMenu.disableVoiceChat. Main thread, every frame: turns the option on and
-// off, and covers the voice init, which writes the flag without the setter.
+// off.
 void voice_chat_update();
 
 #endif /* VOICE_CHAT_H */
