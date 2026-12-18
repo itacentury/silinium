@@ -2163,7 +2163,10 @@ static void draw_panel(float lineGrow, float expand) {
     drawAlpha = page;
     draw_page_label(&layout, boxMenu);
     draw_list(&layout, &lastPage, shift, inGame);
-    drawAlpha = 1;
+    // On short lists the modal reaches past the panel, so it isn't clipped to the band
+    // but fades with the panel instead.
+    reset_reveal_band();
+    drawAlpha = expand;
     draw_modal_animated(&layout, m, party, inGame);
     drawAlpha = 1;
     reset_reveal_band();
