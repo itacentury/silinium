@@ -111,7 +111,8 @@ static bool scan_temperatures(const char* data, int length, void* context) {
 // Whether the line is drawn: only then are ping and temperatures collected.
 static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
 
-// Written by the host menu thread, -1 while the line isn't shown or webMAN didn't answer.
+// Written by the host menu thread, -1 while the line isn't shown or webMAN hasn't
+// answered yet; a failed read keeps the last value.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
 
@@ -131,8 +132,12 @@ void performance_update() {
     lastRead = now;
     TemperatureScan scan = {.cpu = -1, .rsx = -1};
     notify_webman_get(TEMPERATURE_PATH, scan_temperatures, &scan);
-    cpuTemperature = scan.cpu;
-    rsxTemperature = scan.rsx;
+    if (scan.cpu >= 0) {
+        cpuTemperature = scan.cpu;
+    }
+    if (scan.rsx >= 0) {
+        rsxTemperature = scan.rsx;
+    }
     if ((scan.cpu < 0 || scan.rsx < 0) && !warned) {
         warned = true;
         printf(T5WARNING "No temperatures from webMAN's " TEMPERATURE_PATH ".");
