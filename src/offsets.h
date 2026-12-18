@@ -398,6 +398,31 @@
 #define T5_SessionClientSize 0x30
 #define T5_SessionClientXuidOffset 0x8 // uint64_t
 
+// Variable Zoom (MP only, see bo1-re). The zoom level of a variable zoom weapon lives in the playerState, which the
+// spawn clears. PM_UpdateVariableZoom(pm) runs in Pmove (only caller 0xB7AC0, on the server and for the cgame
+// prediction): ps = *(pm + 0), zoom button bit 0x20000000 in pm + 0x8, 40 ms debounce at ps + 0x5A0 / 0x5A4. With
+// cg_useWeaponBasedVariableZoom (MP default 1) it cycles the current weapon's heldWeapons slot level (0..2), otherwise
+// a counter at ps + 0x59C (not handled). 0xD2FC0 picks adsZoomFov1/2/3 by that level. Names inferred (unverified).
+#define T5_PM_UpdateVariableZoom 0xAD7E0
+// (ps, weaponIndex, ?, ?), called by PlayerCmd_giveweapon (0x2D3878), which the loadout GSC uses after each spawn,
+// and by the item pickup paths (0x2E6F58, 0x2E9680)
+#define T5_G_GivePlayerWeapon 0x377208
+// (levelTime, randomSeed, restart, registerDvars, loadGame), likely per bo1-re (registerDvars != 0 calls G_RegisterDvars). The only caller (0x3E8AC0)
+// passes a fifth argument in r7: != 0 branches to 0x300DC8, likely the savegame load (name inferred, unverified), so a
+// hook must pass it through or the map start fails with "unable to read game data". That map_restart passes
+// restart != 0 is unverified
+#define T5_G_InitGame 0x2EEC80
+#define T5_LevelClients 0x1213800 // level (confirmed), level.clients at +0x0 is a pointer to gclient_t[] (playerState at +0x0)
+#define T5_GClientSize 0x2A38
+#define T5_PsWeaponOffset 0x144 // unsigned short, current weapon index
+#define T5_PsHeldWeaponsOffset 0x1D8
+#define T5_HeldWeaponSize 0x1C
+#define T5_HeldWeaponCount 15
+#define T5_HeldWeaponIndexOffset 0x0 // int
+#define T5_HeldWeaponZoomOffset 0x10 // int, 0..2
+// bg_weaponDefs, WeaponVariantDef*[] by weapon index, BG_GetWeaponDef (0xC0A98) reads [i][2] (likely per bo1-re)
+#define T5_BgWeaponDefs 0xBD877C
+
 // Anti-Freeze (MP only)
 // (localClientNum, serverCommandNumber), tokenizes the reliable server command and returns 0 if CG_ServerCommand
 // (0x164BB8) shouldn't run it. Called by CG_ExecuteNewServerCommands (0x166DF0) for each new command.

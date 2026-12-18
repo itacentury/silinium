@@ -17,15 +17,10 @@
 
 // The game's own friends list (filled from sceNpBasic on the main thread, rebuilt here
 // at match start and while it is still empty, because the game only does it while a
-// friends menu is open) and the session's client table. Field meanings are unverified,
-// see offsets.h.
+// friends menu is open). Field meanings are unverified, see offsets.h.
 #define FRIEND_LIST_COUNT (*(uint32_t*)T5_FriendListCount)
 #define FRIEND_ENTRY(i) (T5_FriendList + (i) * T5_FriendEntrySize)
 #define FRIEND_ENTRY_XUID(i) (*(uint64_t*)(FRIEND_ENTRY(i) + T5_FriendEntryXuidOffset))
-#define SESSION_CLIENT(i) (T5_SessionClients + (i) * T5_SessionClientSize)
-#define SESSION_CLIENT_ACTIVE(i) (*(char*)SESSION_CLIENT(i))
-#define SESSION_CLIENT_XUID(i) \
-    (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 #define CG_CLIENT_TEAM(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientTeamOffset))
 #define TEAM_FREE 0

@@ -14,6 +14,7 @@
 #include "offsets.h"
 #include "string.h"
 #include "utils.h"
+#include "variable_zoom.h"
 
 void init_offsets() {
     // Set native offsets
@@ -169,6 +170,12 @@ int init_game() {
 
         if ((err = friend_party_init()) < 0) {
             printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
+        }
+
+        if ((err = variable_zoom_init()) < 0) {
+            printf(T5ERROR
+                   "Variable Zoom init failed (0x%08X), it may be partially active.",
+                   err);
         }
     }
 
