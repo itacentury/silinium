@@ -1170,7 +1170,8 @@ void host_menu_ui_handle_input() {
         return;
     }
 
-    // Consumed on every poll, so a tap in a sub-menu doesn't switch tabs later.
+    // Consumed on every poll, so a tap while the menu waits for a release doesn't switch
+    // tabs later.
     uint32_t shouldersPressed = cellAtomicStore32(&hostMenu.shoulderTaps, 0);
 
     // The open combo includes D-pad left, which would decrement an INT option while held.
@@ -1194,7 +1195,8 @@ void host_menu_ui_handle_input() {
         option = &hostMenu.options[m][hostMenu.cursor[m]];
     }
 
-    if (shouldersPressed && is_tab(m)) {
+    // Also from a submenu, as the tab bar stays visible there.
+    if (shouldersPressed) {
         switch_tab(m, shouldersPressed & CELL_PAD_CTRL_R1 ? 1 : -1);
     } else if (digital1 & CELL_PAD_CTRL_UP) {
         move_cursor(m, -1, inGame);
@@ -2040,7 +2042,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
                            int size) {
     if (!is_tab(m)) {
-        snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back");
+        snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back  " TAB_HINT);
         return;
     }
     const char* exitHint = "\x02 Exit  " TAB_HINT;
@@ -2097,7 +2099,8 @@ static void draw_list(const PanelLayout* layout, const ListPage* page, float shi
 }
 
 static int page_direction(int from, int to) {
-    if (is_tab(from) && is_tab(to)) {
+    // Between tabs, also from a submenu, the page follows the tab order.
+    if (tab_index(from) != tab_index(to)) {
         int step = (tab_index(to) - tab_index(from) + TAB_COUNT) % TAB_COUNT;
         return step == 1 ? 1 : -1;
     }
