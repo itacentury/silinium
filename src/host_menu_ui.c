@@ -1100,8 +1100,6 @@ int host_menu_ui_init() {
         ->inGameOnly = true;
 
     init_tab(HOST_MENU_PATCHES, "PATCHES");
-    add_option(HOST_MENU_PATCHES, "Disable Theater Recording", HOST_MENU_TYPE_BOOL,
-               &hostMenu.disableTheaterRecording, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Disable Voice Chat", HOST_MENU_TYPE_BOOL,
                &hostMenu.disableVoiceChat, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Voice Chat A/B", HOST_MENU_TYPE_BOOL,

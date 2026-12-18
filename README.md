@@ -68,7 +68,6 @@ Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened
 
 | Option | Effect |
 |---|---|
-| Disable Theater Recording | Off by default, multiplayer only. When you host an online match, it is no longer recorded for Theater, which saves work on the host's server (`demo_enabled`). Changed outside a match only: a toggle during a match applies from the next one. Turning it off restores recording. Not saved to your config. |
 | Disable Voice Chat | Off by default, multiplayer only. Turns voice chat off on your own console, in the lobby and in matches: you hear no one and no one hears you. Uses the switch the game itself sets for a PSN account with chat restriction. Others are not affected. Turning it off restores voice chat. Not saved to your config. |
 | Voice Chat A/B | Off by default, multiplayer only. For measuring: switches Disable Voice Chat on and off every 30 seconds during a match and logs the frames per second of each segment and the total per state. Turning it off logs the totals and applies Disable Voice Chat again. |
 | Depatch Bounces | Restores the bounce exploit and disables fall damage. |

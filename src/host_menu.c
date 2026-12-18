@@ -18,7 +18,6 @@
 #include "party_map.h"
 #include "profiler.h"
 #include "t5.h"
-#include "theater_recording.h"
 #include "utils.h"
 #include "voice_chat.h"
 
@@ -789,7 +788,6 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
 
     np_cache_update();
     bool inGame = Dvar_GetBool("cl_ingame");
-    theater_recording_update(inGame);
     voice_chat_update(inGame);
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
