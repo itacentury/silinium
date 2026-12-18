@@ -334,6 +334,21 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
     if (res == CELL_PAD_OK && data->len > 0) {
         memcpy(&hostMenu.pad, data, sizeof(CellPadData));
 
+        // The Select of the open combo (L1 + Select) would open the scoreboard. It is
+        // hidden until released, since the open menu passes Select through.
+        static bool hideSelect = false;
+        uint16_t digital1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL1];
+        bool select = digital1 & CELL_PAD_CTRL_SELECT;
+        bool l1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] & CELL_PAD_CTRL_L1;
+        if (!select) {
+            hideSelect = false;
+        } else if (!hostMenu.open && l1) {
+            hideSelect = true;
+        }
+        if (hideSelect) {
+            data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] &= ~CELL_PAD_CTRL_SELECT;
+        }
+
         // Hide all buttons except Select from the game while the menu is open (sticks
         // stay active).
         if (hostMenu.open) {
