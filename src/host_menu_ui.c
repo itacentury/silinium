@@ -2359,14 +2359,15 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
-// In the given left column row, the first one or below the open hint, open or closed,
-// only while a server runs (see profiler_text). Eases to a new row like the status.
+// In the given left column row, the first one or below the open hint: always while the
+// menu is open, while it is closed only with the Frame Profiler option (show). Eases to a
+// new row like the status.
 static Tween profilerRow;
 
 // Whether it is on screen, the status then goes below it.
-static bool draw_profiler(int row) {
+static bool draw_profiler(int row, bool show) {
     char text[128];
-    if (!profiler_text(text, sizeof(text))) {
+    if (!show || !profiler_text(text, sizeof(text))) {
         tween_snap(&profilerRow, row);
         return false;
     }
@@ -2417,13 +2418,13 @@ void host_menu_ui_draw() {
                           left_column_y(0), 0.5f);
         }
         int row = showHint ? 1 : 0;
-        if (draw_profiler(row)) {
+        if (draw_profiler(row, hostMenu.profiler)) {
             row++;
         }
         draw_status(row);
         return;
     }
-    draw_status(draw_profiler(0) ? 1 : 0);
+    draw_status(draw_profiler(0, true) ? 1 : 0);
 
     draw_panel_animated(progress);
     snapAnimations = false;

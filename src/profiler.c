@@ -6,7 +6,6 @@
 
 #include "cshook.h"
 #include "host_menu.h"
-#include "host_menu_ui.h"
 #include "offsets.h"
 
 #define PROFILER_WINDOW_US 1000000
@@ -80,12 +79,10 @@ static void finish_window(system_time_t now) {
 
 int SV_WakeServer_Hook(int unknown, int msec) {
     // msec 0 comes from the client calls outside Com_Frame, not from a frame.
-    if (msec > 0) {
-        frameCount++;
-    }
-    if (!hostMenu.profiler || msec <= 0) {
+    if (msec <= 0) {
         return SV_WakeServer_Trampoline(unknown, msec);
     }
+    frameCount++;
 
     system_time_t now = sys_time_get_system_time();
     if (!windowStart) {
@@ -102,7 +99,7 @@ int SV_WakeServer_Hook(int unknown, int msec) {
 }
 
 void SV_WaitServer_Hook() {
-    if (!hostMenu.profiler || !Sys_IsMainThread()) {
+    if (!Sys_IsMainThread()) {
         SV_WaitServer_Trampoline();
         return;
     }
@@ -119,8 +116,7 @@ void SV_WaitServer_Hook() {
 int profiler_frame_count() { return frameCount; }
 
 bool profiler_text(char* out, int size) {
-    if (!hostMenu.profiler || !lastEnd ||
-        sys_time_get_system_time() - lastEnd > PROFILER_STALE_US) {
+    if (!lastEnd || sys_time_get_system_time() - lastEnd > PROFILER_STALE_US) {
         return false;
     }
     int fps = last.frames;
