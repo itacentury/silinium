@@ -1165,6 +1165,18 @@ static void switch_tab(int m, int step) {
     hostMenu.current = tabs[i];
 }
 
+// R1 goes to the next tab, L1 to the previous one. Both in one poll cancel out.
+static int shoulder_tab_step(uint32_t pressed) {
+    int step = 0;
+    if (pressed & CELL_PAD_CTRL_R1) {
+        step++;
+    }
+    if (pressed & CELL_PAD_CTRL_L1) {
+        step--;
+    }
+    return step;
+}
+
 void host_menu_ui_handle_input() {
     uint16_t digital1 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL1];
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
@@ -1184,6 +1196,7 @@ void host_menu_ui_handle_input() {
     // Consumed on every poll, so a tap while the menu waits for a release doesn't switch
     // tabs later.
     uint32_t shouldersPressed = cellAtomicStore32(&hostMenu.shoulderTaps, 0);
+    int tabStep = shoulder_tab_step(shouldersPressed);
 
     // The open combo includes D-pad left, which would decrement an INT option while held.
     if (waitRelease) {
@@ -1207,8 +1220,8 @@ void host_menu_ui_handle_input() {
     }
 
     // Also from a submenu, as the tab bar stays visible there, but not from a modal.
-    if (shouldersPressed && !is_modal(m)) {
-        switch_tab(m, shouldersPressed & CELL_PAD_CTRL_R1 ? 1 : -1);
+    if (tabStep && !is_modal(m)) {
+        switch_tab(m, tabStep);
     } else if (digital1 & CELL_PAD_CTRL_UP) {
         move_cursor(m, -1, inGame);
         sys_timer_usleep(150000);
