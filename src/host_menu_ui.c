@@ -24,6 +24,8 @@ static char playlistRuleBuffer[64][0x100];
 static const float white[4] = {1, 1, 1, 1};
 static const float border[4] = {0.4549f, 0.7765f, 0.9882f, 0.2f};
 static const float modalBackground[4] = {0, 0, 0, 0.85f};
+// Over the panel behind an open modal, so the focus is on the modal (tune on a console).
+static const float modalDim[4] = {0, 0, 0, 0.6f};
 static const float textBoxBackground[4] = {0, 0, 0, 0.2f};
 static const float panelBackground[4] = {0, 0, 0, 0.86f};
 // Selection bar, tab underline, toggle on, modal border.
@@ -1826,21 +1828,14 @@ static void draw_open_line(float centerY, float width, float lineGrow, float exp
     drawAlpha = outerAlpha;
 }
 
-// The options of modalMenu below list row listRow, or above it when they would reach
-// past the bottom of the panel and fit above it within the list, so they never cover the
-// header on short lists. lineGrow and expand open and close it like the panel,
-// barRow is its selection bar.
-static void draw_modal(const PanelLayout* layout, int listRow, int modalMenu,
-                       const char* title, bool inGame, float lineGrow, float expand,
-                       float barRow) {
+// The options of modalMenu in the center of the panel. lineGrow and expand open and close
+// it like the panel, barRow is its selection bar.
+static void draw_modal(const PanelLayout* layout, int modalMenu, const char* title,
+                       bool inGame, float lineGrow, float expand, float barRow) {
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT +
                    visible_option_count(modalMenu, inGame) * ROW_HEIGHT + LIST_PADDING +
                    TOGGLE_BORDER;
-    float rowTop = layout->listTop + listRow * ROW_HEIGHT;
-    float y = rowTop + ROW_HEIGHT;
-    if (y + height > layout->bottom && rowTop - height >= layout->listTop) {
-        y = rowTop - height;
-    }
+    float y = (layout->top + layout->bottom) / 2 - height / 2;
     float left = PANEL_CENTER_X - MODAL_WIDTH / 2;
 
     float centerY = y + height / 2;
@@ -1880,9 +1875,17 @@ static int modalOpenDuration = ANIM_OPEN_US;
 static Tween modalBar;
 // Frozen while the modal fades out: by then a delete may have rebuilt the stats list (and
 // clamped its cursor) or a kick emptied the slot, so the live title would switch to
-// someone or something else and the modal could jump to another row.
+// someone or something else.
 static char modalTitle[32];
-static int modalRow;
+
+// Darkens the panel behind the modal by amount (0..1).
+static void draw_modal_dim(const PanelLayout* layout, float amount) {
+    float outerAlpha = drawAlpha;
+    drawAlpha *= amount;
+    draw_shader(layout->left, layout->top, layout->width, layout->bottom - layout->top,
+                modalDim, whiteMaterial);
+    drawAlpha = outerAlpha;
+}
 
 static void draw_modal_animated(const PanelLayout* layout, int m, int party,
                                 bool inGame) {
@@ -1923,13 +1926,12 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
                               [hostMenu.cursor[HOST_MENU_STATS_LIST]]
                       .text;
         snprintf(modalTitle, sizeof(modalTitle), "%s", title);
-        modalRow = cursor_row(listMenu, inGame);
     }
+    draw_modal_dim(layout, ease_in_out(progress));
     float lineGrow;
     float expand;
     open_phases(progress, &lineGrow, &expand);
-    draw_modal(layout, modalRow, shownModal, modalTitle, inGame, lineGrow, expand,
-               barRow);
+    draw_modal(layout, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
 }
 
 // Drawn in the given left column row: the top row while the menu is open,
