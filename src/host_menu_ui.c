@@ -1620,6 +1620,24 @@ static float bar_overlap(float barRow, int row) {
     return clamp01(1 - (distance < 0 ? -distance : distance));
 }
 
+// Share of the row at rowTop above bottom: below 1 while the panel grows or shrinks
+// past it.
+static float row_reveal(float rowTop, float bottom) {
+    return clamp01((bottom + 0.5f - rowTop) / ROW_HEIGHT);
+}
+
+// The selection bar at barTop, cut off at bottom while the panel resizes.
+static void draw_selection_bar(float left, float barTop, float width, float bottom) {
+    float height = bottom + 0.5f - barTop;
+    if (height > ROW_HEIGHT) {
+        height = ROW_HEIGHT;
+    }
+    if (height <= 0) {
+        return;
+    }
+    draw_shader(left, barTop, width, height, selection, whiteMaterial);
+}
+
 // Row of the cursor among the visible options of menu m.
 static int cursor_row(int m, bool inGame) {
     int row = 0;
@@ -1632,14 +1650,14 @@ static int cursor_row(int m, bool inGame) {
 }
 
 // The visible options of menu m as rows of a list spanning left..left + width, the first
-// row's top at top. The selection bar sits at barRow (fractional while it slides), rows
-// reaching below bottom are left out (the panel is still growing). The row content is
-// moved sideways by shift, the selection bar is not, so it never leaves the list.
+// row's top at top. The selection bar sits at barRow (fractional while it slides). Rows
+// reaching below bottom (the panel is resizing) fade by how much of them is still above
+// it, and the bar is cut off there; text can't be clipped. The row content is moved
+// sideways by shift, the selection bar is not, so it never leaves the list.
 static void draw_options(int m, bool inGame, float left, float width, float shift,
                          float top, float barRow, float bottom) {
-    float barTop = top + barRow * ROW_HEIGHT;
-    if (visible_option_count(m, inGame) && barTop + ROW_HEIGHT <= bottom + 0.5f) {
-        draw_shader(left, barTop, width, ROW_HEIGHT, selection, whiteMaterial);
+    if (visible_option_count(m, inGame)) {
+        draw_selection_bar(left, top + barRow * ROW_HEIGHT, width, bottom);
     }
     left += shift;
     float right = left + width - PANEL_PADDING;
@@ -1651,9 +1669,13 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
 
         float rowTop = top + row * ROW_HEIGHT;
-        if (rowTop + ROW_HEIGHT > bottom + 0.5f) {
+        float reveal = row_reveal(rowTop, bottom);
+        if (reveal <= 0) {
             break;
         }
+        // Squared, so a half revealed row stays faint where it reaches over the footer.
+        float listAlpha = drawAlpha;
+        drawAlpha *= reveal * reveal;
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);
@@ -1688,6 +1710,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
             mix_color(color, valueColor, selectedText, covered);
             draw_text(value, right - text_width(value, ROW_SCALE), y, ROW_SCALE, color);
         }
+        drawAlpha = listAlpha;
         row++;
     }
 }
@@ -1868,11 +1891,8 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
                   white);
         return;
     }
-    float barTop = layout->listTop + barRow * ROW_HEIGHT;
-    if (barTop + ROW_HEIGHT <= bottom + 0.5f) {
-        draw_shader(layout->left, barTop, layout->width, ROW_HEIGHT, selection,
-                    whiteMaterial);
-    }
+    draw_selection_bar(layout->left, layout->listTop + barRow * ROW_HEIGHT, layout->width,
+                       bottom);
     // Tag and name are drawn apart, so the ^7 that ends a colored tag doesn't turn the
     // selected name white. The colored tag crossfades to its plain copy as the bar covers
     // the row: its color codes override the row color, so it wouldn't go dark otherwise.
@@ -1883,9 +1903,12 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
             continue;
         }
         float rowTop = layout->listTop + row * ROW_HEIGHT;
-        if (rowTop + ROW_HEIGHT > bottom + 0.5f) {
+        float reveal = row_reveal(rowTop, bottom);
+        if (reveal <= 0) {
             break;
         }
+        float listAlpha = drawAlpha;
+        drawAlpha *= reveal * reveal;
         float overlap = bar_overlap(barRow, row++);
         float color[4];
         mix_color(color, white, selectedText, overlap);
@@ -1916,6 +1939,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
             x += playerTagWidths[i];
         }
         draw_text(player_name(party, inGame, i), x, y, ROW_SCALE, color);
+        drawAlpha = listAlpha;
     }
 }
 
