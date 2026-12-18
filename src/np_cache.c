@@ -11,20 +11,31 @@
 #include "utils.h"
 
 #define NP_CACHE_MAX_ENTRIES 100  // PSN friends list limit
-#define NP_CACHE_TTL_US 1000000
+#define NP_CACHE_TTL_MS 1000
 
 // The game clears 0x188 bytes before each call, the SDK struct has to match.
 typedef char NpCacheDetailsSizeCheck[sizeof(SceNpBasicPresenceDetails) == 0x188 ? 1 : -1];
 
+// Every caller (see T5_Np_GetFriendPresenceByNpId) reads only the first 16 bytes of
+// data, the game's own presence blob, so only those are kept (from disassembly). The
+// whole struct per entry would add ~40 KB of BSS: the module's segments take memory in
+// 64 KB pages that the game then lacks when it loads libvoice at runtime (ENOMEM), and
+// its voice code crashes on the missing port (0x56B3F8). For the same reason the time
+// is kept in 32 bits.
+#define NP_CACHE_DATA_SIZE 16
+
 typedef struct NpCacheEntry {
-    SceNpOnlineId handle;
-    system_time_t time;  // 0 = unused
+    char handle[SCE_NET_NP_ONLINEID_MAX_LENGTH];
+    uint32_t time;  // ms, 0 = unused
     int result;
-    SceNpBasicPresenceDetails presence;
+    uint8_t data[NP_CACHE_DATA_SIZE];
 } NpCacheEntry;
 
 // Only used on the main thread.
 static NpCacheEntry entries[NP_CACHE_MAX_ENTRIES];
+
+// Wraps after ~49 days, which only makes one eviction pick a newer entry.
+static uint32_t now_ms() { return (uint32_t)(sys_time_get_system_time() / 1000); }
 
 // The entry for the id, or the one to reuse for it: a free one, else the oldest.
 static NpCacheEntry* find_entry(const SceNpId* npId, bool* found) {
@@ -32,8 +43,8 @@ static NpCacheEntry* find_entry(const SceNpId* npId, bool* found) {
     for (int i = 0; i < NP_CACHE_MAX_ENTRIES; i++) {
         NpCacheEntry* entry = &entries[i];
         // Only the id itself: callers need not zero the term and dummy padding.
-        if (entry->time && strncmp(entry->handle.data, npId->handle.data,
-                                   sizeof(entry->handle.data)) == 0) {
+        if (entry->time &&
+            strncmp(entry->handle, npId->handle.data, sizeof(entry->handle)) == 0) {
             *found = true;
             return entry;
         }
@@ -52,22 +63,23 @@ int Np_GetFriendPresenceByNpId_Hook(const SceNpId* npId,
         return Np_GetFriendPresenceByNpId_Trampoline(npId, presence, options);
     }
 
-    system_time_t now = sys_time_get_system_time();
+    system_time_t start = sys_time_get_system_time();
     bool found;
     NpCacheEntry* entry = find_entry(npId, &found);
-    if (found && now - entry->time < NP_CACHE_TTL_US) {
-        memcpy(presence, &entry->presence, sizeof(*presence));
+    if (found && now_ms() - entry->time < NP_CACHE_TTL_MS) {
+        // The game clears the buffer before each call, so the rest stays as it was.
+        memset(presence, 0, sizeof(*presence));
+        memcpy(presence->data, entry->data, sizeof(entry->data));
         return entry->result;
     }
 
     int result = Np_GetFriendPresenceByNpId_Trampoline(npId, presence, options);
-    system_time_t end = sys_time_get_system_time();
-    profiler_add_np_call(end - now);
+    profiler_add_np_call(sys_time_get_system_time() - start);
 
-    memcpy(&entry->handle, &npId->handle, sizeof(entry->handle));
-    entry->time = end;
+    memcpy(entry->handle, npId->handle.data, sizeof(entry->handle));
+    entry->time = now_ms();
     entry->result = result;
-    memcpy(&entry->presence, presence, sizeof(entry->presence));
+    memcpy(entry->data, presence->data, sizeof(entry->data));
     return result;
 }
 
