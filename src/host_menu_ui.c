@@ -128,7 +128,8 @@ static void* arrowMaterial;
 #define ANIM_OPEN_US 160000
 #define ANIM_CLOSE_US 120000
 #define ANIM_SCROLL_US 100000  // below the 150 ms scroll repeat, so it settles in time
-#define ANIM_PAGE_US 140000    // tab switch, submenu in/out, panel resize, tab underline
+#define ANIM_PAGE_US 140000    // tab switch, submenu in/out, tab underline
+#define ANIM_RESIZE_US 200000  // panel width and height
 #define ANIM_MODAL_US 120000
 #define ANIM_TOGGLE_US 100000
 #define ANIM_STATUS_IN_US 150000
@@ -159,6 +160,15 @@ static float ease_out(float t) {
     return 1 - inverse * inverse * inverse;
 }
 
+// Soft start and landing, so a resize doesn't jump in the first frames.
+static float ease_in_out(float t) {
+    if (t < 0.5f) {
+        return 4 * t * t * t;
+    }
+    float inverse = 2 - 2 * t;
+    return 1 - inverse * inverse * inverse / 2;
+}
+
 static float clamp01(float value) {
     if (value < 0) {
         return 0;
@@ -174,10 +184,12 @@ typedef struct Tween {
     float from;
     float to;
     system_time_t start;
+    bool easeInOut;  // ease_in_out instead of ease_out
 } Tween;
 
 static float tween_value(const Tween* tween, int duration) {
-    float t = ease_out(anim_progress(tween->start, duration));
+    float progress = anim_progress(tween->start, duration);
+    float t = tween->easeInOut ? ease_in_out(progress) : ease_out(progress);
     return tween->from + (tween->to - tween->from) * t;
 }
 
@@ -1942,8 +1954,8 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
 static int shownPage = -1;
 static int pageDirection;
 static system_time_t pageTime;
-static Tween panelWidth;
-static Tween panelRows;
+static Tween panelWidth = {.easeInOut = true};
+static Tween panelRows = {.easeInOut = true};
 static Tween listBar;
 
 static int page_direction(int from, int to) {
@@ -2026,8 +2038,8 @@ static void draw_panel(float alpha, float slide) {
     }
     float barRow = tween_follow(&listBar, cursor_row(boxMenu, inGame), ANIM_SCROLL_US);
     PanelLayout layout =
-        panel_layout(tween_follow(&panelWidth, width, ANIM_PAGE_US),
-                     tween_follow(&panelRows, rows, ANIM_PAGE_US), slide);
+        panel_layout(tween_follow(&panelWidth, width, ANIM_RESIZE_US),
+                     tween_follow(&panelRows, rows, ANIM_RESIZE_US), slide);
 
     drawAlpha = alpha;
     draw_shader(layout.left, layout.top, layout.width, layout.bottom - layout.top,
