@@ -1892,8 +1892,10 @@ static void draw_modal(const PanelLayout* layout, int modalMenu, const char* tit
 }
 
 // The modal over the list it was opened from: opens like the panel, and closes like it
-// when it is left while that list is still shown. Its selection bar slides like the
-// list's. The duration is that of the running animation, as for the panel.
+// when it is left while that list is still shown. Left together with its list (Load goes
+// to ACCOUNT), it fades out with that list as the leaving page instead. Its selection bar
+// slides like the list's. The duration is that of the running animation, as for the
+// panel.
 static int shownModal = -1;
 static bool modalClosing;
 static Tween modalOpen = {.linear = true};
@@ -1913,8 +1915,10 @@ static void draw_modal_dim(const PanelLayout* layout, float amount) {
     drawAlpha = outerAlpha;
 }
 
-static void draw_modal_animated(const PanelLayout* layout, int m, int party,
-                                bool inGame) {
+// leavingMenu is the page fading out after a page switch (-1 for none), leavingAlpha its
+// opacity.
+static void draw_modal_animated(const PanelLayout* layout, int m, int party, bool inGame,
+                                int leavingMenu, float leavingAlpha) {
     bool modal = is_modal(m);
     if (modal && (m != shownModal || modalClosing)) {
         // A reopen during the close continues from the state on screen.
@@ -1936,7 +1940,9 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
     }
     int listMenu = hostMenu.parent[shownModal];
     float progress = tween_value(&modalOpen, modalOpenDuration);
-    if (modalClosing && (progress <= 0 || m != listMenu)) {
+    bool listLeft = modalClosing && m != listMenu;
+    bool listGone = listLeft && (leavingMenu != listMenu || leavingAlpha <= 0);
+    if (modalClosing && (progress <= 0 || listGone)) {
         shownModal = -1;
         return;
     }
@@ -1953,11 +1959,16 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
                       .text;
         snprintf(modalTitle, sizeof(modalTitle), "%s", title);
     }
+    float outerAlpha = drawAlpha;
+    if (listLeft) {
+        drawAlpha *= leavingAlpha;
+    }
     draw_modal_dim(layout, ease_in_out(progress));
     float lineGrow;
     float expand;
     open_phases(progress, &lineGrow, &expand);
     draw_modal(layout, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
+    drawAlpha = outerAlpha;
 }
 
 // Drawn in the given left column row: the top row while the menu is open,
@@ -2299,7 +2310,7 @@ static void draw_panel(float lineGrow, float expand) {
         reset_reveal_band();
     }
     drawAlpha = expand;
-    draw_modal_animated(&layout, m, party, inGame);
+    draw_modal_animated(&layout, m, party, inGame, leavingPage.menu, 1 - fadeOut);
     drawAlpha = 1;
     reset_reveal_band();
 }
