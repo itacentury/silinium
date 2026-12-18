@@ -50,7 +50,9 @@
 
 #define G_ENTITY(clientNum) ((void*)(T5_GEntities + (clientNum) * T5_GEntitySize))
 #define G_ENTITY_NUM(ent) (((int)(ent) - T5_GEntities) / T5_GEntitySize)
-#define SV_CLIENTS (*(int*)T5_SvClients)  // 0 while no server runs
+// 0 while no server runs, but not only then: a non-host in a match has it set too (seen
+// on the console). Whether the local machine hosts is sv_running.
+#define SV_CLIENTS (*(int*)T5_SvClients)
 #define SV_CLIENT(i) (SV_CLIENTS + (i) * T5_ClientSize)
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
 #define SV_CLIENT_IN_USE(i) \

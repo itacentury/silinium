@@ -50,17 +50,28 @@ static int sys_game_get_temperature(int sensor, uint32_t* temperature) {
     return_to_user_prog(int);
 }
 
+// Set after the first failure: never read on the console from the game process so far,
+// the error is logged once instead of retried every window.
+static bool temperatureUnavailable;
+
 // Degrees Celsius in the top byte, as webMAN reads it (unverified here), -1 on failure.
 static int read_temperature(int sensor) {
+    if (temperatureUnavailable) {
+        return -1;
+    }
     uint32_t value = 0;
-    if (sys_game_get_temperature(sensor, &value) != 0) {
+    int res = sys_game_get_temperature(sensor, &value);
+    if (res != 0) {
+        temperatureUnavailable = true;
+        printf(T5WARNING "sys_game_get_temperature(%d) failed: 0x%08X.", sensor, res);
         return -1;
     }
     return value >> 24;
 }
 
 static void finish_window(system_time_t now) {
-    current.server = SV_CLIENTS != 0;
+    // Not svs.clients: on the console it isn't 0 for a non-host in a match.
+    current.server = Dvar_GetBool("sv_running");
     current.ping = current.server ? -1 : read_own_ping();
     current.cpuTemperature = read_temperature(0);
     current.rsxTemperature = read_temperature(1);

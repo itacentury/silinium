@@ -472,7 +472,7 @@
 #define T5_SV_GetUserinfo 0x3EAB20
 #define T5_ClientUserinfoOffset 0x720 // char[], userinfo string in client_t
 // client_t *, the client array (svs.clients, svs 0x1695280 + 0x1C) with stride T5_ClientSize. 0 while no server runs
-// (zeroed at 0x3EAA0C on shutdown).
+// (zeroed at 0x3EAA0C on shutdown), yet set for a non-host in a match too (seen on the console, where is unknown).
 #define T5_SvClients 0x169529C
 #define T5_ClientSize 0x651C8
 // (XZoneInfo* zones, count, sync), XZoneInfo = {name, allocFlags, freeFlags}. Every zone load and unload goes through it:
