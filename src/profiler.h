@@ -3,8 +3,8 @@
 
 /*
     Frame profiler (MP only): measures the host's main-thread frame and the time it waits
-    for the server thread, and reads the clients' pings, shown on screen while a server
-    runs. Toggled with hostMenu.profiler.
+    for the server thread, and reads the clients' pings and the CPU and RSX temperatures,
+    shown on screen while a server runs. Toggled with hostMenu.profiler.
 */
 
 #include <stdbool.h>

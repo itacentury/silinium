@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/process.h>
 
 #include "cshook.h"
 #include "host_menu.h"
@@ -21,6 +22,8 @@ typedef struct ProfilerWindow {
     int pingClients;  // remote clients when the window ended
     int pingTotal;
     int pingMax;
+    int cpuTemperature;  // degrees Celsius, -1 if it couldn't be read
+    int rsxTemperature;
 } ProfilerWindow;
 
 // All on the main thread: the server tick, the waits and the drawing run there.
@@ -49,8 +52,26 @@ static void read_pings(ProfilerWindow* window) {
     }
 }
 
+// LV2 syscall 383, sys_game_get_temperature (sensor 0 = Cell, 1 = RSX), as webMAN uses
+// it.
+static int sys_game_get_temperature(int sensor, uint32_t* temperature) {
+    system_call_2(383, sensor, (uintptr_t)temperature);
+    return_to_user_prog(int);
+}
+
+// Degrees Celsius in the top byte, as webMAN reads it (unverified here), -1 on failure.
+static int read_temperature(int sensor) {
+    uint32_t value = 0;
+    if (sys_game_get_temperature(sensor, &value) != 0) {
+        return -1;
+    }
+    return value >> 24;
+}
+
 static void finish_window(system_time_t now) {
     read_pings(&current);
+    current.cpuTemperature = read_temperature(0);
+    current.rsxTemperature = read_temperature(1);
     last = current;
     lastEnd = now;
     memset(&current, 0, sizeof(current));
@@ -108,8 +129,15 @@ bool profiler_text(char* out, int size) {
                           fps ? (int)(last.waitTotal / fps / 1000) : 0,
                           (int)(last.waitMax / 1000));
     if (last.pingClients && length > 0 && length < size) {
-        snprintf(out + length, size - length, " | ping %d/%d ms",
-                 last.pingTotal / last.pingClients, last.pingMax);
+        length += snprintf(out + length, size - length, " | ping %d/%d ms",
+                           last.pingTotal / last.pingClients, last.pingMax);
+    }
+    if (last.cpuTemperature >= 0 && length > 0 && length < size) {
+        length +=
+            snprintf(out + length, size - length, " | cpu %d C", last.cpuTemperature);
+    }
+    if (last.rsxTemperature >= 0 && length > 0 && length < size) {
+        snprintf(out + length, size - length, " | rsx %d C", last.rsxTemperature);
     }
     return true;
 }

@@ -2365,7 +2365,7 @@ static Tween profilerRow;
 
 // Whether it is on screen, the status then goes below it.
 static bool draw_profiler(int row) {
-    char text[96];
+    char text[128];
     if (!profiler_text(text, sizeof(text))) {
         tween_snap(&profilerRow, row);
         return false;
