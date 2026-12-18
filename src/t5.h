@@ -7,9 +7,9 @@
 
 #include "defines.h"
 
-bool isMultiplayer;
+extern bool isMultiplayer;
 
-GSCLoader loader;
+extern GSCLoader loader;
 
 t5nd(dvar_s*, Dvar_FindVar, (const char* name));
 t5nd(int, Scr_GetNumParam, (int scriptInstance));
