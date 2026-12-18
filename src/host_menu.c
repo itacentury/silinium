@@ -16,11 +16,11 @@
 #include "host_menu_ui.h"
 #include "np_cache.h"
 #include "party_map.h"
-#include "performance_mode.h"
 #include "profiler.h"
 #include "t5.h"
 #include "theater_recording.h"
 #include "utils.h"
+#include "voice_chat.h"
 
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
 
@@ -777,8 +777,8 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
 
     np_cache_update();
     bool inGame = Dvar_GetBool("cl_ingame");
-    performance_mode_update(inGame);
     theater_recording_update(inGame);
+    voice_chat_update(inGame);
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
     // Keyboards stay pending until the game's previous one is unloaded.

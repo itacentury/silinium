@@ -589,6 +589,12 @@
 // () waits until the server thread finished its frame. Also called before a server command runs on the main thread
 // (Cmd_ExecuteSingleCommand 0x39C258).
 #define T5_SV_WaitServer 0x3F0650
+// Byte, voice off while set. 0x26D218 sets it to sceNpManagerGetChatRestrictionFlag() != 0 (PSN chat restriction).
+// While set, 0x56AA80 (from the receive path 0x1E1780) no longer hands incoming voice to cellVoiceWriteToIPort and
+// 0x56B3F8 no longer reads the microphone (cellVoiceReadFromOPort); 0x56AD20 then returns 0, likely "not talking"
+// (unverified). The game clears it on its own: StartServer (0x4362BC, 0x43636C), 0x435E34, 0x68E4EC and the voice
+// init (0x56AEF8), all through the setter 0x56A450 except the init.
+#define T5_Voice_Disabled 0x1B29451
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020

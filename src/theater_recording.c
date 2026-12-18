@@ -20,7 +20,7 @@ void theater_recording_update(bool inGame) {
         printf(T5WARNING "Disable Theater Recording: demo_enabled not found, skipped.");
         return;
     }
-    // Only current, like Performance Mode, so the value never reaches the config.
+    // Only current, so the value never reaches the config.
     if (disable) {
         savedEnabled = dvar->current.enabled;
         dvar->current.enabled = false;

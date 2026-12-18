@@ -397,12 +397,6 @@ int host_menu_get_scorelimit() {
 
 static void nothing() {}
 
-// Dvars are set on the main thread, the toggle runs in the menu thread.
-static void performance_mode() {
-    __lwsync();
-    hostMenu.performanceModePending = true;
-}
-
 static void force_host() {
     static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
     if (hostMenu.forceHost) {
@@ -1109,10 +1103,12 @@ int host_menu_ui_init() {
         ->inGameOnly = true;
 
     init_tab(HOST_MENU_PATCHES, "PATCHES");
-    add_option(HOST_MENU_PATCHES, "Performance Mode", HOST_MENU_TYPE_BOOL,
-               &hostMenu.performanceMode, 0, 0, performance_mode);
     add_option(HOST_MENU_PATCHES, "Disable Theater Recording", HOST_MENU_TYPE_BOOL,
                &hostMenu.disableTheaterRecording, 0, 0, nothing);
+    add_option(HOST_MENU_PATCHES, "Disable Voice Chat", HOST_MENU_TYPE_BOOL,
+               &hostMenu.disableVoiceChat, 0, 0, nothing);
+    add_option(HOST_MENU_PATCHES, "Voice Chat A/B", HOST_MENU_TYPE_BOOL,
+               &hostMenu.voiceChatAb, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
                &hostMenu.depatchBounces, 0, 0, depatch_bounces);
     add_option(HOST_MENU_PATCHES, "Disable DLC", HOST_MENU_TYPE_BOOL,

@@ -120,10 +120,10 @@ typedef struct HostMenu {
     StatsFileProfile loadedProfile;
 
     // Host performance.
-    bool profiler;                 // frame profiler overlay and log, see profiler.h
-    bool performanceMode;          // lowered effect dvars, see performance_mode.h
-    bool performanceModePending;   // set by the toggle, run by Menu_PaintAll
+    bool profiler;                 // frame profiler overlay, see profiler.h
     bool disableTheaterRecording;  // see theater_recording.h
+    bool disableVoiceChat;         // see voice_chat.h
+    bool voiceChatAb;  // switches Disable Voice Chat every 30 s in a match to compare
 } HostMenu;
 
 extern HostMenu hostMenu;
