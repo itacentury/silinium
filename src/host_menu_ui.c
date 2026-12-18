@@ -42,6 +42,8 @@ static const float divider[4] = {1, 1, 1, 0.18f};
 // values, only verifiable on a console.
 #define PANEL_CENTER_X 650.0f
 #define PANEL_TOP 200.0f
+// panel_width doesn't measure the option rows (text plus value or toggle), this minimum
+// covers them. Before lowering it, check long stats file names and map value texts.
 #define PANEL_MIN_WIDTH 300
 #define PANEL_MAX_WIDTH 600
 #define PANEL_PADDING 9.0f
