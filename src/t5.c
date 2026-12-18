@@ -78,8 +78,38 @@ int apply_patches() {
     return 0;
 }
 
-void get_or_create_mod_path(char* path) {
+// Read-only, so it can run at any time without changing which mod a load uses.
+int find_mod_file(char* name) {
+    char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
+    sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
+
+    *name = 0;
+
     int fd;
+    CellFsErrno err = cellFsOpendir(pathMods, &fd);
+    if (err != CELL_FS_SUCCEEDED) {
+        return err;
+    }
+
+    uint64_t read = sizeof(CellFsDirent);
+    CellFsDirent ent;
+    while (!cellFsReaddir(fd, &ent, &read)) {
+        if (!read) {
+            break;
+        }
+
+        // Only names ending in ".mod" count, so e.g. "welcome.mod.off" disables a mod.
+        size_t len = strlen(ent.d_name);
+        if (len > 4 && strcmp(ent.d_name + len - 4, ".mod") == 0) {
+            strcpy(name, ent.d_name);
+        }
+    }
+
+    cellFsClosedir(fd);
+    return CELL_FS_SUCCEEDED;
+}
+
+void get_or_create_mod_path(char* path) {
     CellFsErrno err;
     char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
     sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
@@ -100,30 +130,17 @@ void get_or_create_mod_path(char* path) {
         return;
     }
 
-    err = cellFsOpendir(pathMods, &fd);
+    err = find_mod_file(loader.currentModName);
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5ERROR "Cannot open '%s' (0x%08X).", pathMods, err);
         return;
     }
-
-    uint64_t read;
-    CellFsDirent ent;
-    read = sizeof(CellFsDirent);
-    while (!cellFsReaddir(fd, &ent, &read)) {
-        if (!read) {
-            break;
-        }
-
-        // Only names ending in ".mod" count, so e.g. "welcome.mod.off" disables a mod.
-        size_t len = strlen(ent.d_name);
-        if (len > 4 && strcmp(ent.d_name + len - 4, ".mod") == 0) {
-            strcpy(loader.currentModName, ent.d_name);
-            sprintf(path, SCRIPTS_PATH "/%s/%s", isMultiplayer ? "mp" : "zm", ent.d_name);
-            path[strlen(path) - 4] = 0;
-        }
+    if (!*loader.currentModName) {
+        return;
     }
 
-    cellFsClosedir(fd);
+    sprintf(path, "%s/%s", pathMods, loader.currentModName);
+    path[strlen(path) - 4] = 0;
 }
 
 int init_game() {
