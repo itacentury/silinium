@@ -20,8 +20,6 @@ t5nd(void*, CG_GetLocalClientScore, (int localClientNum));
 
 // Installs the hooks. Returns the negative hook error.
 int profiler_init();
-// Frames since start, counted once per Com_Frame (main thread).
-int profiler_frame_count();
 // The last finished window as one line, false if there is none to show.
 bool profiler_text(char* out, int size);
 

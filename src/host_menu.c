@@ -788,7 +788,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
 
     np_cache_update();
     bool inGame = Dvar_GetBool("cl_ingame");
-    voice_chat_update(inGame);
+    voice_chat_update();
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
     // Keyboards stay pending until the game's previous one is unloaded.

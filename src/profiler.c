@@ -29,7 +29,6 @@ static ProfilerWindow current;
 static ProfilerWindow last;
 static system_time_t windowStart;
 static system_time_t lastEnd;
-static int frameCount;
 
 // The ping the scoreboard shows for the local player. As host it would be the loopback.
 static int read_own_ping() {
@@ -77,7 +76,6 @@ int SV_WakeServer_Hook(int unknown, int msec) {
     if (msec <= 0) {
         return SV_WakeServer_Trampoline(unknown, msec);
     }
-    frameCount++;
 
     system_time_t now = sys_time_get_system_time();
     if (!windowStart) {
@@ -107,8 +105,6 @@ void SV_WaitServer_Hook() {
         current.waitMax = duration;
     }
 }
-
-int profiler_frame_count() { return frameCount; }
 
 // Appends to out at length, returns the new length (unchanged once out is full).
 static int append(char* out, int size, int length, const char* format, int value) {
