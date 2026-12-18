@@ -4,6 +4,7 @@
 #include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/synchronization.h>
 #include <sys/sys_time.h>
 #include <sys/timer.h>
 
@@ -649,17 +650,11 @@ static void open_player_modal() {
 // survive the switch. The same slot in the other party is someone else, so it also closes
 // when the shown party changes (one of the two went away), when host rights are lost and
 // when the player leaves (the row it was drawn at is gone).
-static void close_stale_player_modal() {
-    if (hostMenu.current != HOST_MENU_PLAYER) {
-        return;
-    }
-    bool inGame = Dvar_GetBool("cl_ingame");
-    if (inGame != hostMenu.playerModalInGame || !can_manage_players(inGame) ||
-        (!inGame && host_menu_lobby_view_party() != hostMenu.playerModalParty) ||
-        !player_slot_used(hostMenu.playerModalParty, inGame,
-                          hostMenu.cursor[HOST_MENU_PLAYERS])) {
-        hostMenu.current = HOST_MENU_PLAYERS;
-    }
+static bool player_modal_stale(bool inGame) {
+    return inGame != hostMenu.playerModalInGame || !can_manage_players(inGame) ||
+           (!inGame && host_menu_lobby_view_party() != hostMenu.playerModalParty) ||
+           !player_slot_used(hostMenu.playerModalParty, inGame,
+                             hostMenu.cursor[HOST_MENU_PLAYERS]);
 }
 
 static void queue_kick(bool ban) {
@@ -712,20 +707,20 @@ static void ban_selected() {
 
 #define STATUS_DURATION_US (4 * 1000 * 1000)
 
-// Result of the last stats action, shown in the top left for a few seconds.
-// Written by the menu thread and drawn by the UI thread, which copies it bounded, so a
-// text being rewritten can't be read past its end.
+// The last status, shown in the top left for a few seconds. Written by the menu thread
+// (stats results) and the UI thread (party map hints), read by the draw, all under
+// statusMutex.
 static char statusText[64];
-static volatile system_time_t statusTime;
+static system_time_t statusTime;
+static sys_lwmutex_t statusMutex;
 
 static void show_status(const char* text) {
+    sys_lwmutex_lock(&statusMutex, 0);
     snprintf(statusText, sizeof(statusText), "%s", text);
-    __lwsync();
     statusTime = sys_time_get_system_time();
+    sys_lwmutex_unlock(&statusMutex);
 }
 
-// From the UI thread. A menu thread report at the same moment can mix the two texts;
-// the draw copies bounded, so that only shows a garbled line.
 void host_menu_ui_show_status(const char* text) { show_status(text); }
 
 // As a PS3 notification, or in the menu if webMAN didn't take it. Blocks while webMAN is
@@ -829,12 +824,17 @@ static void delete_selected_stats() {
     hostMenu.current = HOST_MENU_STATS_LIST;
 }
 
-// The list and its modal are lobby only like the option that opens them.
-static void close_stale_stats_menu(bool inGame) {
-    if (inGame && (hostMenu.current == HOST_MENU_STATS_LIST ||
-                   hostMenu.current == HOST_MENU_STATS_FILE)) {
-        hostMenu.current = HOST_MENU_ACCOUNT;
+// Menu current, or where it goes back to when it went stale. Only the menu thread writes
+// the result to hostMenu.current; the draw only shows it, so the two never both write it.
+static int fresh_menu(int current, bool inGame) {
+    if (current == HOST_MENU_PLAYER && player_modal_stale(inGame)) {
+        return HOST_MENU_PLAYERS;
     }
+    // The stats list and its modal are lobby only like the option that opens them.
+    if (inGame && (current == HOST_MENU_STATS_LIST || current == HOST_MENU_STATS_FILE)) {
+        return HOST_MENU_ACCOUNT;
+    }
+    return current;
 }
 
 static void run_save_stats() {
@@ -1055,7 +1055,15 @@ static void init_tab(HostMenuId m, const char* label) {
     hostMenu.parent[m] = -1;
 }
 
-void host_menu_ui_init() {
+int host_menu_ui_init() {
+    sys_lwmutex_attribute_t attr;
+    sys_lwmutex_attribute_initialize(attr);
+    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
+    int res;
+    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
+        return res;
+    }
+
     memset(&hostMenu, 0, sizeof(hostMenu));
     hostMenu.current = HOST_MENU_MAIN;
     hostMenu.kickClient = -1;
@@ -1137,6 +1145,7 @@ void host_menu_ui_init() {
                load_selected_stats);
     add_option(HOST_MENU_STATS_FILE, "Delete", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                delete_selected_stats);
+    return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1206,9 +1215,8 @@ void host_menu_ui_handle_input() {
         return;
     }
 
-    close_stale_player_modal();
     bool inGame = Dvar_GetBool("cl_ingame");
-    close_stale_stats_menu(inGame);
+    hostMenu.current = fresh_menu(hostMenu.current, inGame);
     int m = hostMenu.current;
     HostMenuOption* option = &hostMenu.options[m][hostMenu.cursor[m]];
 
@@ -1996,7 +2004,11 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party, boo
 static Tween statusRow;
 
 static void draw_status(int row) {
+    char text[sizeof(statusText)];
+    sys_lwmutex_lock(&statusMutex, 0);
     system_time_t time = statusTime;
+    memcpy(text, statusText, sizeof(text));
+    sys_lwmutex_unlock(&statusMutex);
     system_time_t age = frameTime - time;
     if (!time || age > STATUS_DURATION_US) {
         tween_snap(&statusRow, row);
@@ -2006,12 +2018,6 @@ static void draw_status(int row) {
     // ease.
     tween_to(&statusRow, row, ANIM_PAGE_US);
     float shownRow = tween_value(&statusRow, ANIM_PAGE_US);
-    // Pairs with the one in show_status: the text is read only after the time that marks
-    // it ready.
-    __lwsync();
-    char text[sizeof(statusText)];
-    memcpy(text, statusText, sizeof(text));
-    text[sizeof(text) - 1] = 0;
     float step = fontHeight * 0.5f + 10;
     float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
     float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
@@ -2210,10 +2216,8 @@ static int page_direction(int from, int to) {
 // The open panel while it opens or closes: first a line in its vertical center grows
 // sideways by lineGrow, then the panel opens up and down from it by expand (both 0..1).
 static void draw_panel(float lineGrow, float expand) {
-    close_stale_player_modal();
     bool inGame = Dvar_GetBool("cl_ingame");
-    close_stale_stats_menu(inGame);
-    int m = hostMenu.current;
+    int m = fresh_menu(hostMenu.current, inGame);
     // The player modal is drawn over the player list, so the panel keeps showing the
     // list.
     bool players = m == HOST_MENU_PLAYERS || m == HOST_MENU_PLAYER;

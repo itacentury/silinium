@@ -1112,12 +1112,14 @@ bool host_menu_ready() { return ready; }
 
 int host_menu_init() {
     // The hooks read the menu state, so it has to be ready first.
-    host_menu_ui_init();
+    int res;
+    if ((res = host_menu_ui_init()) != 0) {
+        return res;
+    }
     init_host_menu_offsets();
     party_map_init();
     unfilter_names();
 
-    int res;
     if ((res = init_host_menu_hooks()) < 0) {
         return res;
     }

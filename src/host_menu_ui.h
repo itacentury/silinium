@@ -122,7 +122,8 @@ typedef struct HostMenu {
 
 extern HostMenu hostMenu;
 
-void host_menu_ui_init();
+// 0 on success, else the error of the status mutex creation.
+int host_menu_ui_init();
 void host_menu_ui_handle_input();
 void host_menu_ui_draw();
 void host_menu_ui_open_name_keyboard();
