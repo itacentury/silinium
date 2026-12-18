@@ -38,7 +38,8 @@ char* Scr_LoadRawFile_FastFile_Hook(scriptInstance_t inst, const char* filename,
         modPathResolved = true;
 
         if (*modPath) {
-            printf(T5INFO "Active mod: '%s'.", loader.currentModName);
+            printf(T5INFO "Active mod: '%.*s'.", (int)(strlen(loader.currentModName) - 4),
+                   loader.currentModName);
             // Assumes the first script of a load comes after SV_SpawnServer on the host;
             // a CSC loaded earlier would log this wrongly. Only the log is affected,
             // every file checks sv_running again.
