@@ -597,6 +597,11 @@
 // () waits until the server thread finished its frame. Also called before a server command runs on the main thread
 // (Cmd_ExecuteSingleCommand 0x39C258).
 #define T5_SV_WaitServer 0x3F0650
+// (localClientNum) -> the scoreboard entry of cg.clientNum (cg + clientNum * 0x5D0 + 0x5DB58, client info + 0x60), NULL
+// while that client info isn't valid. Its first int is the ping the scoreboard's ping graph draws (0x140234). Name and
+// layout inferred (bo1-re), whether the ping updates while the scoreboard is closed is unverified.
+#define T5_CG_GetLocalClientScore 0x13D1D8
+#define T5_ScorePingOffset 0x0
 // Byte, voice off while set. 0x26D218 sets it to sceNpManagerGetChatRestrictionFlag() != 0 (PSN chat restriction).
 // While set, 0x56AA80 (from the receive path 0x1E1780) no longer hands incoming voice to cellVoiceWriteToIPort and
 // 0x56B3F8 no longer reads the microphone (cellVoiceReadFromOPort); 0x56AD20 then returns 0, likely "not talking"

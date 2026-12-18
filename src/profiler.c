@@ -9,46 +9,39 @@
 #include "offsets.h"
 
 #define PROFILER_WINDOW_US 1000000
-// A window older than this belongs to a server that is gone, it isn't shown.
+// A window older than this belongs to a session that is gone, it isn't shown.
 #define PROFILER_STALE_US 3000000
 
 typedef struct ProfilerWindow {
     int frames;
     int frameMsTotal;
     int frameMsMax;
+    bool server;  // a server ran when the window ended: the wait is shown, not the ping
     system_time_t waitTotal;
     system_time_t waitMax;
-    int pingClients;  // remote clients when the window ended
-    int pingTotal;
-    int pingMax;
+    int ping;            // local player's ping to the host, -1 if unknown
     int cpuTemperature;  // degrees Celsius, -1 if it couldn't be read
     int rsxTemperature;
 } ProfilerWindow;
 
-// All on the main thread: the server tick, the waits and the drawing run there.
+// All on the main thread: Com_Frame, the waits and the drawing run there.
 static ProfilerWindow current;
 static ProfilerWindow last;
 static system_time_t windowStart;
 static system_time_t lastEnd;
 static int frameCount;
 
-// The pings the server calculated in its last frame, read once per window.
-static void read_pings(ProfilerWindow* window) {
-    if (!SV_CLIENTS) {
-        return;
+// The ping the scoreboard shows for the local player. As host it would be the loopback.
+static int read_own_ping() {
+    if (!Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE) {
+        return -1;
     }
-    int count = host_menu_max_clients();
-    for (int i = 0; i < count; i++) {
-        if (!SV_CLIENT_REMOTE_ACTIVE(i)) {
-            continue;
-        }
-        int ping = SV_CLIENT_PING(i);
-        window->pingClients++;
-        window->pingTotal += ping;
-        if (ping > window->pingMax) {
-            window->pingMax = ping;
-        }
+    int clientNum = CG_CLIENTNUM;
+    if (clientNum < 0 || clientNum >= HOST_MENU_MAX_CLIENTS) {
+        return -1;
     }
+    void* score = CG_GetLocalClientScore(0);
+    return score ? *(int*)((char*)score + T5_ScorePingOffset) : -1;
 }
 
 // LV2 syscall 383, sys_game_get_temperature (sensor 0 = Cell, 1 = RSX), as webMAN uses
@@ -68,7 +61,8 @@ static int read_temperature(int sensor) {
 }
 
 static void finish_window(system_time_t now) {
-    read_pings(&current);
+    current.server = SV_CLIENTS != 0;
+    current.ping = current.server ? -1 : read_own_ping();
     current.cpuTemperature = read_temperature(0);
     current.rsxTemperature = read_temperature(1);
     last = current;
@@ -77,6 +71,7 @@ static void finish_window(system_time_t now) {
     windowStart = now;
 }
 
+// Com_Frame calls it every frame, also while no server runs (see offsets.h).
 int SV_WakeServer_Hook(int unknown, int msec) {
     // msec 0 comes from the client calls outside Com_Frame, not from a frame.
     if (msec <= 0) {
@@ -115,30 +110,40 @@ void SV_WaitServer_Hook() {
 
 int profiler_frame_count() { return frameCount; }
 
+// Appends to out at length, returns the new length (unchanged once out is full).
+static int append(char* out, int size, int length, const char* format, int value) {
+    if (length < 0 || length >= size) {
+        return length;
+    }
+    return length + snprintf(out + length, size - length, format, value);
+}
+
 bool profiler_text(char* out, int size) {
     if (!lastEnd || sys_time_get_system_time() - lastEnd > PROFILER_STALE_US) {
         return false;
     }
     int fps = last.frames;
-    int length = snprintf(out, size, "%d fps | frame %d/%d ms | sv wait %d/%d ms", fps,
-                          fps ? last.frameMsTotal / fps : 0, last.frameMsMax,
-                          fps ? (int)(last.waitTotal / fps / 1000) : 0,
-                          (int)(last.waitMax / 1000));
-    if (last.pingClients && length > 0 && length < size) {
-        length += snprintf(out + length, size - length, " | ping %d/%d ms",
-                           last.pingTotal / last.pingClients, last.pingMax);
+    int length = snprintf(out, size, "%d fps | frame %d/%d ms", fps,
+                          fps ? last.frameMsTotal / fps : 0, last.frameMsMax);
+    if (last.server && length >= 0 && length < size) {
+        length += snprintf(out + length, size - length, " | sv wait %d/%d ms",
+                           fps ? (int)(last.waitTotal / fps / 1000) : 0,
+                           (int)(last.waitMax / 1000));
     }
-    if (last.cpuTemperature >= 0 && length > 0 && length < size) {
-        length +=
-            snprintf(out + length, size - length, " | cpu %d C", last.cpuTemperature);
+    if (last.ping >= 0) {
+        length = append(out, size, length, " | ping %d ms", last.ping);
     }
-    if (last.rsxTemperature >= 0 && length > 0 && length < size) {
-        snprintf(out + length, size - length, " | rsx %d C", last.rsxTemperature);
+    if (last.cpuTemperature >= 0) {
+        length = append(out, size, length, " | cpu %d C", last.cpuTemperature);
+    }
+    if (last.rsxTemperature >= 0) {
+        append(out, size, length, " | rsx %d C", last.rsxTemperature);
     }
     return true;
 }
 
 int profiler_init() {
+    t5nmi(CG_GetLocalClientScore);
     t5nmhi(SV_WakeServer);
     t5nmhi(SV_WaitServer);
 

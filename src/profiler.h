@@ -2,10 +2,11 @@
 #define PROFILER_H
 
 /*
-    Frame profiler (MP only): measures the host's main-thread frame and the time it waits
-    for the server thread, and reads the clients' pings and the CPU and RSX temperatures.
-    Always measures; the host menu shows it while it is open and a server runs,
-    hostMenu.profiler only decides whether it is shown while the menu is closed.
+    Frame profiler (MP only): measures every frame, as host and as client. As host
+    also the time the main thread waits for the server thread, as client the local
+    player's ping to the host, and the CPU and RSX temperatures. The host menu shows it
+    while it is open, hostMenu.profiler only decides whether it is shown while the
+    menu is closed.
 */
 
 #include <stdbool.h>
@@ -15,6 +16,7 @@
 
 t5nhd(int, SV_WakeServer, (int unknown, int msec));
 t5nhd(void, SV_WaitServer, ());
+t5nd(void*, CG_GetLocalClientScore, (int localClientNum));
 
 // Installs the hooks. Returns the negative hook error.
 int profiler_init();
