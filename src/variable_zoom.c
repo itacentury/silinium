@@ -13,9 +13,11 @@
     ((char*)(ps) + T5_PsHeldWeaponsOffset + (i) * T5_HeldWeaponSize)
 #define HELD_WEAPON_INDEX(ps, i) (*(int*)(HELD_WEAPON(ps, i) + T5_HeldWeaponIndexOffset))
 #define HELD_WEAPON_ZOOM(ps, i) ((int*)(HELD_WEAPON(ps, i) + T5_HeldWeaponZoomOffset))
+#define WEAPON_VARIANT_DEF(i) (((void* const*)T5_BgWeaponDefs)[i])
 
 typedef struct SavedZoom {
-    int weaponIndex;  // 0 (no weapon) marks a free entry
+    int weaponIndex;         // 0 (no weapon) marks a free entry
+    const void* variantDef;  // the weapon the index meant when the level was saved
     int level;
 } SavedZoom;
 
@@ -90,6 +92,7 @@ static void save_zoom(ClientZoom* client, int weaponIndex, int level) {
         client->next = (client->next + 1) % VARIABLE_ZOOM_MAX_WEAPONS;
         saved->weaponIndex = weaponIndex;
     }
+    saved->variantDef = WEAPON_VARIANT_DEF(weaponIndex);
     saved->level = level;
 }
 
@@ -124,7 +127,7 @@ int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a
     }
     SavedZoom* saved = find_saved_zoom(client_zoom(clientNum), weaponIndex);
     int* zoom = held_weapon_zoom(ps, weaponIndex);
-    if (saved && zoom) {
+    if (saved && zoom && saved->variantDef == WEAPON_VARIANT_DEF(weaponIndex)) {
         *zoom = saved->level;
     }
     return result;
@@ -132,7 +135,8 @@ int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a
 
 // A new map registers its weapons in another order, so the saved indices only hold
 // within one map. A map_restart (restart != 0, unverified) keeps the map and
-// (unverified) its weapon indices.
+// (unverified) its weapon indices. Should it reorder them, the restore's variant def
+// check drops the levels instead of writing them into another weapon.
 void G_InitGame_Hook(int levelTime, int randomSeed, int restart, int registerDvars,
                      int loadGame) {
     if (!restart) {

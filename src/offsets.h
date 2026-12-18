@@ -420,6 +420,8 @@
 #define T5_HeldWeaponCount 15
 #define T5_HeldWeaponIndexOffset 0x0 // int
 #define T5_HeldWeaponZoomOffset 0x10 // int, 0..2
+// bg_weaponDefs, WeaponVariantDef*[] by weapon index, BG_GetWeaponDef (0xC0A98) reads [i][2] (likely per bo1-re)
+#define T5_BgWeaponDefs 0xBD877C
 
 // Anti-Freeze (MP only)
 // (localClientNum, serverCommandNumber), tokenizes the reliable server command and returns 0 if CG_ServerCommand
