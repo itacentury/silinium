@@ -130,8 +130,8 @@ int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a
 }
 
 // A new map registers its weapons in another order, so the saved indices only hold
-// within one map. A map_restart (restart != 0, unverified) keeps the map and its weapon
-// indices.
+// within one map. A map_restart (restart != 0, unverified) keeps the map and
+// (unverified) its weapon indices.
 void G_InitGame_Hook(int levelTime, int randomSeed, int restart, int savepersist) {
     if (!restart) {
         memset(clientZooms, 0, sizeof(clientZooms));
