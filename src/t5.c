@@ -115,31 +115,36 @@ void get_or_create_mod_path(char* path) {
     sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
 
     *path = 0;
-    *loader.currentModName = 0;
 
     // Check scripts folder existing and create it if necessary
     err = cellFsMkdir(SCRIPTS_PATH, CELL_FS_DEFAULT_CREATE_MODE_1);
     if (err != CELL_FS_SUCCEEDED && err != CELL_FS_EEXIST) {
         printf(T5ERROR "Cannot create the path '%s' (0x%08X).", SCRIPTS_PATH, err);
+        *loader.currentModName = 0;
         return;
     }
 
     err = cellFsMkdir(pathMods, CELL_FS_DEFAULT_CREATE_MODE_1);
     if (err != CELL_FS_SUCCEEDED && err != CELL_FS_EEXIST) {
         printf(T5ERROR "Cannot create the path '%s' (0x%08X).", pathMods, err);
+        *loader.currentModName = 0;
         return;
     }
 
-    err = find_mod_file(loader.currentModName);
+    // Scan into a local buffer, so the menu (drawn during loads too) doesn't see the name
+    // cleared or partly written for the whole directory scan.
+    char name[sizeof(loader.currentModName)];
+    err = find_mod_file(name);
+    strcpy(loader.currentModName, name);
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5ERROR "Cannot open '%s' (0x%08X).", pathMods, err);
         return;
     }
-    if (!*loader.currentModName) {
+    if (!*name) {
         return;
     }
 
-    sprintf(path, "%s/%s", pathMods, loader.currentModName);
+    sprintf(path, "%s/%s", pathMods, name);
     path[strlen(path) - 4] = 0;
 }
 
