@@ -933,6 +933,9 @@ static bool can_unban_all(int m, bool inGame) {
            host_menu_ban_count() > 0;
 }
 
+// Set when the menu opens, cleared once every button is up.
+static bool waitRelease;
+
 void host_menu_ui_handle_input() {
     uint16_t digital1 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL1];
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
@@ -941,7 +944,16 @@ void host_menu_ui_handle_input() {
         if (host_menu_open_combo(digital1, digital2)) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
+            waitRelease = true;
             sys_timer_usleep(200000);
+        }
+        return;
+    }
+
+    // The open combo includes D-pad left, which would decrement an INT option while held.
+    if (waitRelease) {
+        if (digital1 == 0 && digital2 == 0) {
+            waitRelease = false;
         }
         return;
     }
