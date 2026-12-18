@@ -153,12 +153,38 @@ label.check { color: var(--muted); font-size: 12px; display: flex; gap: 6px; ali
 .footnote { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
+/* Compare view (slots A and B) */
+.better { color: var(--good); }
+.worse { color: var(--bad); }
+.same { color: var(--muted); }
+.slot-block { min-width: 0; }
+#out.compare .tiles + *, #out.compare .two + .panel { margin-top: 16px; }
+.slot-block + .slot-block { margin-top: 16px; }
+.two > .slot-block + .slot-block { margin-top: 0; }
+.slot-label { margin: 0 0 8px; font: 600 11px/1 var(--mono); letter-spacing: .12em; color: var(--muted); }
+.slot-label b { color: var(--accent); margin-right: 6px; }
+.heroes .hero { grid-template-columns: auto 1fr; }
+.heroes .hero .figures { grid-column: 1 / -1; justify-content: space-between; text-align: left; gap: 12px; }
+.class dd.changed { color: var(--accent); }
+.arrow { font: 13px/1 var(--sans); }
+select {
+  background: #0b0d10; border: 1px solid var(--line); color: var(--text); padding: 6px 8px;
+  border-radius: 3px; font: 12px var(--mono);
+}
+td.diffbar { width: 24%; padding-right: 16px; }
+td.diffbar div { position: relative; height: 6px; }
+td.diffbar div::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line); }
+td.diffbar span { position: absolute; top: 0; height: 6px; border-radius: 1px; opacity: .85; }
+td.diffbar span.better { background: var(--good); }
+td.diffbar span.worse { background: var(--bad); }
+
 @media (max-width: 760px) {
   header.top { padding: 12px 16px; }
   .hero { grid-template-columns: auto 1fr; }
   .hero .figures { grid-column: 1 / -1; justify-content: space-between; text-align: left; gap: 12px; }
   .two { grid-template-columns: 1fr; }
-  td.barcell { display: none; }
+  .two > .slot-block + .slot-block { margin-top: 16px; }
+  td.barcell, .diffbar { display: none; }
 }
 </style>
 </head>
@@ -1628,8 +1654,9 @@ function section(title, body, note = "") {
 
 const tableShell = (id, extra = "") => `<div class="panel scroll ${extra}"><table id="${id}"><thead></thead><tbody></tbody></table></div>`;
 
-// columns: [{key, label, fmt?, sortBy?, bar?, noBar?}]; a bar column draws the sorted column
-// relative to its maximum, or its own key when that column is not numeric or marked noBar.
+// columns: [{key, label, fmt?, sortBy?, bar?, noBar?, delta?, lower?, noDelta?}]; a bar column draws
+// the sorted column relative to its maximum, or its own key when that column is not numeric or marked
+// noBar. delta, lower and noDelta only matter when comparing two files (see the tile specs).
 const tables = new Map();
 
 function barKeyFor(columns, rows, sortKey) {
@@ -1673,6 +1700,94 @@ function renderTable(id) {
   }).join("") + "</tr>").join("");
 }
 
+const compareTableShell = (id, extra = "") => `<div class="panel">
+  <div class="toolbar">
+    <label class="check">Metric <select id="${id}-metric"></select></label>
+    <label class="check"><input type="checkbox" id="${id}-changed"> changed only</label>
+    <span class="count" id="${id}-count"></span>
+  </div>
+  <div class="scroll ${extra}"><table id="${id}"><thead></thead><tbody></tbody></table></div>
+</div>`;
+
+// Rows are joined by item index or label; a row only one file has counts as all zeros in the
+// other (rows are only left out when they are zero).
+const rowKey = (r) => r.index ?? r.label;
+const zeroRow = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "number" ? 0 : v]));
+
+// Shows one metric (a numeric column of columns) at a time as A, B and Δ = B − A.
+function setupCompareTable(id, columns, rowsA, rowsB, metricKey) {
+  const metrics = columns.filter((c) => !c.bar && c.key !== "label" && c.key !== "type");
+  const hasType = columns.some((c) => c.key === "type");
+  const pairs = new Map(rowsA.map((r) => [rowKey(r), [r, null]]));
+  for (const r of rowsB) {
+    const pair = pairs.get(rowKey(r));
+    if (pair) {
+      pair[1] = r;
+    } else {
+      pairs.set(rowKey(r), [null, r]);
+    }
+  }
+  const joined = [...pairs.values()].map(([a, b]) => [a ?? zeroRow(b), b ?? zeroRow(a)]);
+
+  const el = document.getElementById(id);
+  const select = document.getElementById(id + "-metric");
+  const changedOnly = document.getElementById(id + "-changed");
+  const count = document.getElementById(id + "-count");
+  select.innerHTML = metrics.map((c, i) => `<option value="${i}">${esc(c.label)}</option>`).join("");
+  select.value = String(Math.max(0, metrics.findIndex((c) => (c.sortBy || c.key) === metricKey)));
+  const heads = [["label", columns[0].label], ...(hasType ? [["type", "Type"]] : []), ["a", "A"], ["b", "B"], ["d", "Δ"]];
+  el.tHead.innerHTML = "<tr>" + heads.map(([key, label]) =>
+    `<th class="sortable" data-key="${key}">${esc(label)}</th>`).join("") + `<th class="diffbar"></th></tr>`;
+  let sortKey = "d", descending = true;
+
+  const update = () => {
+    const c = metrics[select.value];
+    const key = c.sortBy || c.key;
+    const show = (r) => c.fmt ? c.fmt(r) : fmt(r[key]);
+    let rows = joined.map(([ra, rb]) => {
+      const a = ra[key], b = rb[key];
+      return { label: ra.label, type: ra.type, a, b, aText: show(ra), bText: show(rb), d: c.noDelta ? null : deltaOf(a, b) };
+    });
+    if (changedOnly.checked) {
+      rows = rows.filter((r) => r.a !== r.b);
+    }
+    rows.sort((x, y) => {
+      const p = x[sortKey], q = y[sortKey];
+      const order = typeof p === "string" ? p.localeCompare(q) : (p ?? 0) - (q ?? 0);
+      // Ties (e.g. every Δ is 0) fall back to B, largest first.
+      return (descending ? -order : order) || (y.b ?? 0) - (x.b ?? 0);
+    });
+    const max = Math.max(0, ...rows.map((r) => Math.abs(r.d ?? 0)));
+    const bar = (d) => {
+      if (!d || !max) {
+        return "";
+      }
+      const side = d > 0 ? "left" : "right";
+      return `<span class="${deltaClass(d, c.lower)}" style="${side}:50%;width:${(50 * Math.abs(d) / max).toFixed(1)}%"></span>`;
+    };
+    el.querySelectorAll("th.sortable").forEach((th) => th.classList.toggle("sorted", th.dataset.key === sortKey));
+    count.textContent = `${fmt(rows.length)} of ${fmt(joined.length)} rows`;
+    el.tBodies[0].innerHTML = rows.map((r) => `<tr><td>${esc(r.label)}</td>
+      ${hasType ? `<td class="mono">${esc(r.type)}</td>` : ""}
+      <td class="mono">${esc(r.aText)}</td><td class="mono">${esc(r.bText)}</td>
+      <td class="mono ${deltaClass(r.d, c.lower)}">${r.d === null ? "–" : esc((c.delta ?? DELTA.count)(r.d))}</td>
+      <td class="diffbar"><div>${bar(r.d)}</div></td></tr>`).join("");
+  };
+
+  el.querySelectorAll("th.sortable").forEach((th) => {
+    th.onclick = () => {
+      const key = th.dataset.key;
+      // Text columns start ascending, numbers descending; a second click reverses.
+      descending = key === sortKey ? !descending : key !== "label" && key !== "type";
+      sortKey = key;
+      update();
+    };
+  });
+  select.onchange = update;
+  changedOnly.onchange = update;
+  update();
+}
+
 function renderHero(name, header, s) {
   const level = s.playerStat("rank") + 1;
   const prestige = s.playerStat("plevel");
@@ -1704,6 +1819,7 @@ const DELTA = {
   count: signedWith(fmt),
   ratio: signedWith((n) => dec(n, 2)),
   points: signedWith((n) => dec(n, 1) + " pp"),
+  fractionPoints: signedWith((n) => dec(100 * n, 1) + " pp"),
   time: signedWith(duration),
 };
 const stat = (label, value, extra = {}) => ({ label, value, text: fmt(value), ...extra });
@@ -1712,6 +1828,34 @@ const share = (label, a, b, extra = {}) =>
   ({ label, value: b ? 100 * a / b : null, text: pct(a, b), delta: DELTA.points, ...extra });
 
 const tiles = (specs) => `<div class="tiles">${specs.map((t) => tile(t.label, t.text, t.sub)).join("")}</div>`;
+
+// The mono font's arrow glyph is tiny.
+const ARROW = `<span class="arrow">→</span>`;
+const deltaOf = (a, b) => a === null || b === null ? null : b - a;
+// better / worse from B's point of view; lower marks stats where less is better.
+const deltaClass = (d, lower) => !d ? "same" : (d > 0) !== Boolean(lower) ? "better" : "worse";
+
+// Tiles of A and B come from the same spec function, so they line up by index; the tile
+// shows the difference big and both values below.
+function compareTiles(specsA, specsB) {
+  return `<div class="tiles">${specsA.map((a, i) => {
+    const b = specsB[i];
+    const d = deltaOf(a.value, b.value);
+    const text = d === null ? "–" : (a.delta ?? DELTA.count)(d);
+    return `<div class="tile"><div class="k">${esc(a.label)}</div>
+      <div class="v ${deltaClass(d, a.lower)}">${esc(text)}</div>
+      <div class="s">${esc(a.text)} ${ARROW} ${esc(b.text)}</div></div>`;
+  }).join("")}</div>`;
+}
+
+function rankTiles(s) {
+  return [
+    stat("Prestige", s.playerStat("plevel")),
+    stat("Level", s.playerStat("rank") + 1),
+    stat("XP", s.playerStat("rankxp")),
+    stat("COD Points", s.playerStat("codpoints")),
+  ];
+}
 
 function overviewTiles(s) {
   const p = (n) => s.playerStat(n);
@@ -1784,8 +1928,8 @@ const WEAPON_COLUMNS = [
   { key: "label", label: "Name" },
   { key: "kills", label: "Kills" },
   { key: "headshots", label: "Headshots" },
-  { key: "deaths", label: "Deaths" },
-  { key: "acc", label: "Accuracy", sortBy: "accValue", fmt: (r) => pct(r.hits, r.shots) },
+  { key: "deaths", label: "Deaths", lower: true },
+  { key: "acc", label: "Accuracy", sortBy: "accValue", fmt: (r) => pct(r.hits, r.shots), delta: DELTA.fractionPoints },
   { key: "shots", label: "Shots" },
   { key: "used", label: "Used" },
   { key: "kills", label: "", bar: true },
@@ -1841,7 +1985,8 @@ function contractRows(s) {
 const CONTRACT_COLUMNS = [
   { key: "label", label: "Contract" },
   { key: "purchased", label: "Times purchased" },
-  { key: "deactivatedText", label: "Last deactivated", sortBy: "deactivated", noBar: true, fmt: (r) => unixDate(r.deactivated) },
+  { key: "deactivatedText", label: "Last deactivated", sortBy: "deactivated", noBar: true, noDelta: true,
+    fmt: (r) => unixDate(r.deactivated) },
   { key: "purchased", label: "", bar: true },
 ];
 
@@ -1876,19 +2021,35 @@ function renderContracts(s) {
     <div>${tableShell("contracts", "tall")}</div></div>`;
 }
 
+const LOADOUT = [["primary", "Primary"], ["secondary", "Secondary"], ["primarygrenade", "Lethal"],
+  ["specialgrenade", "Tactical"], ["equipment", "Equipment"], ["specialty1", "Perk 1"],
+  ["specialty2", "Perk 2"], ["specialty3", "Perk 3"]];
+const classPath = (i) => i < 5 ? `cacloadouts.customclass${i + 1}` : `cacloadouts.prestigeclass${i - 4}`;
+
 function renderClasses(header, s) {
-  const loadout = [["primary", "Primary"], ["secondary", "Secondary"], ["primarygrenade", "Lethal"],
-    ["specialgrenade", "Tactical"], ["equipment", "Equipment"], ["specialty1", "Perk 1"],
-    ["specialty2", "Perk 2"], ["specialty3", "Perk 3"]];
   return `<div class="classes">${header.classes.map((name, i) => {
-    const path = i < 5 ? `cacloadouts.customclass${i + 1}` : `cacloadouts.prestigeclass${i - 4}`;
-    const items = loadout.map(([field, label]) => {
-      const id = s.get(`${path}.${field}`);
+    const items = LOADOUT.map(([field, label]) => {
+      const id = s.get(`${classPath(i)}.${field}`);
       const item = esc(itemName(id));
       return `<dt>${label}</dt><dd title="${item} · statsTable #${id}">${item}</dd>`;
     }).join("");
     return `<div class="class"><div class="slot">${CLASS_SLOTS[i]}</div>
       <div class="name">${esc(name || "—")}</div><dl>${items}</dl></div>`;
+  }).join("")}</div>`;
+}
+
+// One card per class slot; whatever differs between A and B shows as "A → B".
+function renderCompareClasses(a, b) {
+  const pair = (x, y) => x === y ? esc(x) : `${esc(x)} ${ARROW} ${esc(y)}`;
+  const title = (x, y) => esc(x === y ? x : `${x} → ${y}`);
+  return `<div class="classes">${CLASS_SLOTS.map((slot, i) => {
+    const items = LOADOUT.map(([field, label]) => {
+      const x = itemName(a.stats.get(`${classPath(i)}.${field}`));
+      const y = itemName(b.stats.get(`${classPath(i)}.${field}`));
+      return `<dt>${label}</dt><dd class="${x === y ? "" : "changed"}" title="${title(x, y)}">${pair(x, y)}</dd>`;
+    }).join("");
+    return `<div class="class"><div class="slot">${slot}</div>
+      <div class="name">${pair(a.header.classes[i] || "—", b.header.classes[i] || "—")}</div><dl>${items}</dl></div>`;
   }).join("")}</div>`;
 }
 
@@ -1924,46 +2085,86 @@ function renderMatches(s) {
   return `<div class="two"><div>${recent}</div><div>${last}</div></div>`;
 }
 
-function renderSearchList(id, placeholder, withZeroToggle) {
+const cellValue = (v) => typeof v === "string" ? JSON.stringify(v) : fmt(v);
+
+// toggle: {label, checked} for an optional checkbox that the list's keep filter reads.
+function renderSearchList(id, placeholder, toggle = null, heads = null) {
   return `<div class="panel">
     <div class="toolbar">
       <input type="search" id="${id}-q" placeholder="${esc(placeholder)}">
-      ${withZeroToggle ? `<label class="check"><input type="checkbox" id="${id}-zero"> show zeros</label>` : ""}
+      ${toggle ? `<label class="check"><input type="checkbox" id="${id}-toggle"${toggle.checked ? " checked" : ""}> ${esc(toggle.label)}</label>` : ""}
       <span class="count" id="${id}-count"></span>
     </div>
-    <div class="tall"><table><tbody id="${id}-body"></tbody></table></div>
+    <div class="tall"><table>${heads ? `<thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>` : ""}
+      <tbody id="${id}-body"></tbody></table></div>
   </div>`;
 }
 
-// entries: [label, value]; renders at most limit matches to keep the DOM small.
-function bindSearchList(id, entries, limit = 800) {
+// entries: [label, ...values]; keep(entry, toggleChecked) filters, cells(entry) gives the
+// columns. Renders at most limit matches to keep the DOM small.
+function bindSearchList(id, entries, { keep = () => true, cells = ([k, v]) => [k, cellValue(v)], limit = 800 } = {}) {
   const q = document.getElementById(id + "-q");
-  const zero = document.getElementById(id + "-zero");
+  const toggle = document.getElementById(id + "-toggle");
   const body = document.getElementById(id + "-body");
   const count = document.getElementById(id + "-count");
   const update = () => {
     const needle = q.value.trim().toLowerCase();
-    const showZero = !zero || zero.checked;
-    const hits = entries.filter(([k, v]) => (showZero || (v !== 0 && v !== 0n && v !== "")) &&
-      (!needle || k.toLowerCase().includes(needle)));
+    const hits = entries.filter((e) => keep(e, toggle?.checked) && (!needle || e[0].toLowerCase().includes(needle)));
     count.textContent = hits.length > limit ? `${limit} of ${fmt(hits.length)}` : `${fmt(hits.length)} fields`;
-    body.innerHTML = hits.slice(0, limit).map(([k, v]) =>
-      `<tr><td class="mono">${esc(k)}</td><td class="mono">${esc(typeof v === "string" ? JSON.stringify(v) : fmt(v))}</td></tr>`).join("");
+    body.innerHTML = hits.slice(0, limit).map((e) =>
+      `<tr>${cells(e).map((c) => `<td class="mono">${esc(c)}</td>`).join("")}</tr>`).join("");
   };
   q.oninput = update;
-  if (zero) {
-    zero.onchange = update;
+  if (toggle) {
+    toggle.onchange = update;
   }
   update();
 }
 
-function render({ name, header, stats: s }) {
-  const ddl = s.ddl;
+const isEmpty = (v) => v === 0 || v === 0n || v === "";
 
-  const groups = ddl.enums[6].names;
+// Both files use the same DDL, so their entries line up by index.
+function bindCompareList(id, entriesA, entriesB) {
+  const entries = entriesA.map(([k, a], i) => [k, a, entriesB[i][1]]);
+  const delta = (a, b) => typeof a === "number" && typeof b === "number" ? DELTA.count(b - a) : "≠";
+  bindSearchList(id, entries, {
+    keep: ([, a, b], changedOnly) => !changedOnly || a !== b,
+    cells: ([k, a, b]) => [k, cellValue(a), cellValue(b), a === b ? "" : delta(a, b)],
+  });
+}
+
+const playerStatEntries = (s) => [...s.leaves("root.playerstatslist")]
+  .map(([k, v]) => [k.replace(/^playerstatslist\[|\]$/g, ""), v]);
+const rawEntries = (s) => s.ddl.children.get("root").flatMap((path) => [...s.leaves(path)]);
+
+const MODE_COLUMNS = [
+  { key: "label", label: "Mode" },
+  { key: "kills", label: "Kills" },
+  { key: "deaths", label: "Deaths", lower: true },
+  { key: "kdText", label: "K/D", sortBy: "kd", fmt: (r) => ratio(r.kills, r.deaths), delta: DELTA.ratio },
+  { key: "wins", label: "Wins" },
+  { key: "losses", label: "Losses", lower: true },
+  { key: "score", label: "Score" },
+  { key: "timeText", label: "Time", sortBy: "time", fmt: (r) => duration(r.time), delta: DELTA.time },
+  { key: "time", label: "", bar: true },
+];
+
+// The sortable tables of both views; sortKey is the initial sort column (and the initial
+// metric when comparing).
+const TABLES = [
+  { id: "modes", columns: MODE_COLUMNS, sortKey: "time" },
+  { id: "groups", columns: WEAPON_COLUMNS, sortKey: "kills" },
+  { id: "weapons", columns: ITEM_COLUMNS, sortKey: "kills" },
+  { id: "killstreaks", columns: KILLSTREAK_COLUMNS, sortKey: "used" },
+  { id: "contracts", columns: CONTRACT_COLUMNS, sortKey: "purchased" },
+];
+
+// Rows of every table in TABLES, by id.
+function tableRows(s) {
+  const groups = s.ddl.enums[6].names;
   const groupRows = weaponRows(s, "groupstats", groups.length,
     (i) => groupName(groups[i]));
-  const itemRows = weaponRows(s, "itemstats", ddl.fields.get("root.itemstats").array, itemName)
+  const itemRows = weaponRows(s, "itemstats", s.ddl.fields.get("root.itemstats").array, itemName)
     .filter((r) => WEAPON_TYPES.has(itemType(r.index)));
   for (const r of itemRows) {
     r.type = itemType(r.index);
@@ -1971,15 +2172,16 @@ function render({ name, header, stats: s }) {
   for (const r of [...groupRows, ...itemRows]) {
     r.accValue = r.shots ? r.hits / r.shots : 0;
   }
+  return {
+    modes: modeRows(s), groups: groupRows, weapons: itemRows, killstreaks: killstreakRows(s),
+    contracts: contractRows(s),
+  };
+}
 
-  const playerStats = [...s.leaves("root.playerstatslist")]
-    .map(([k, v]) => [k.replace(/^playerstatslist\[|\]$/g, ""), v]);
-  const raw = [];
-  for (const path of ddl.children.get("root")) {
-    raw.push(...s.leaves(path));
-  }
-
-  document.getElementById("out").innerHTML = [
+function render({ name, header, stats: s }) {
+  const out = document.getElementById("out");
+  out.classList.remove("compare");
+  out.innerHTML = [
     renderHero(name, header, s),
     section("Career", tiles(overviewTiles(s))),
     section("Personal bests", tiles(bestTiles(s))),
@@ -1990,29 +2192,56 @@ function render({ name, header, stats: s }) {
     section("Contracts", renderContracts(s), "contract names are not in the file"),
     section("Classes", renderClasses(header, s), "hover an item for its statsTable id"),
     section("Recent matches & last match", renderMatches(s)),
-    section("All player stats", renderSearchList("ps", "Search playerstatslist…", false)),
-    section("Raw DDL", renderSearchList("raw", "Search every field, e.g. emblemstats or L96A1", true),
-      "account and console fields are cleared on save and hidden"),
+    section("All player stats", renderSearchList("ps", "Search playerstatslist…")),
+    section("Raw DDL", renderSearchList("raw", "Search every field, e.g. emblemstats or L96A1",
+      { label: "show zeros", checked: false }), "account and console fields are cleared on save and hidden"),
   ].join("");
 
-  const modeColumns = [
-    { key: "label", label: "Mode" },
-    { key: "kills", label: "Kills" },
-    { key: "deaths", label: "Deaths" },
-    { key: "kdText", label: "K/D", sortBy: "kd", fmt: (r) => ratio(r.kills, r.deaths) },
-    { key: "wins", label: "Wins" },
-    { key: "losses", label: "Losses" },
-    { key: "score", label: "Score" },
-    { key: "timeText", label: "Time", sortBy: "time", fmt: (r) => duration(r.time) },
-    { key: "time", label: "", bar: true },
-  ];
-  setupTable("modes", modeColumns, modeRows(s), "time");
-  setupTable("groups", WEAPON_COLUMNS, groupRows, "kills");
-  setupTable("weapons", ITEM_COLUMNS, itemRows, "kills");
-  setupTable("killstreaks", KILLSTREAK_COLUMNS, killstreakRows(s), "used");
-  setupTable("contracts", CONTRACT_COLUMNS, contractRows(s), "purchased");
-  bindSearchList("ps", playerStats);
-  bindSearchList("raw", raw);
+  const rows = tableRows(s);
+  for (const table of TABLES) {
+    setupTable(table.id, table.columns, rows[table.id], table.sortKey);
+  }
+  bindSearchList("ps", playerStatEntries(s));
+  bindSearchList("raw", rawEntries(s), { keep: ([, v], showZero) => showZero || !isEmpty(v) });
+}
+
+const slotLabel = (file, i) =>
+  `<h4 class="slot-label"><b>${"AB"[i]}</b>${esc(file.header.gamertag || file.name)}</h4>`;
+const slotBlock = (file, i, body) => `<div class="slot-block">${slotLabel(file, i)}${body}</div>`;
+
+function renderCompare(a, b) {
+  const files = [a, b];
+  const both = (part) => files.map((f, i) => slotBlock(f, i, part(f))).join("");
+  const compare = (specs) => compareTiles(specs(a.stats), specs(b.stats));
+  const raw = "account and console fields are cleared on save and hidden";
+  const out = document.getElementById("out");
+  out.classList.add("compare");
+  out.innerHTML = [
+    `<div class="heroes two">${both((f) => renderHero(f.name, f.header, f.stats))}</div>`,
+    section("Rank", compare(rankTiles), "Δ = B − A"),
+    section("Career", compare(overviewTiles)),
+    section("Personal bests", compare(bestTiles)),
+    section("Game modes", compareTableShell("modes")),
+    section("Weapon groups", compareTableShell("groups")),
+    section("Weapons", compareTableShell("weapons", "tall")),
+    section("Killstreaks", compare(killstreakTiles) + compareTableShell("killstreaks")),
+    section("Contracts", compare(contractTiles)
+      + `<div class="two">${both((f) => renderActiveContracts(f.stats))}</div>`
+      + compareTableShell("contracts", "tall"), "contract names are not in the file"),
+    section("Classes", renderCompareClasses(a, b), "items that differ show A → B"),
+    section("Recent matches & last match", both((f) => renderMatches(f.stats))),
+    section("All player stats", renderSearchList("ps", "Search playerstatslist…",
+      { label: "changed only", checked: true }, ["Stat", "A", "B", "Δ"])),
+    section("Raw DDL", renderSearchList("raw", "Search every field, e.g. emblemstats or L96A1",
+      { label: "changed only", checked: true }, ["Field", "A", "B", "Δ"]), raw),
+  ].join("");
+
+  const rowsA = tableRows(a.stats), rowsB = tableRows(b.stats);
+  for (const table of TABLES) {
+    setupCompareTable(table.id, table.columns, rowsA[table.id], rowsB[table.id], table.sortKey);
+  }
+  bindCompareList("ps", playerStatEntries(a.stats), playerStatEntries(b.stats));
+  bindCompareList("raw", rawEntries(a.stats), rawEntries(b.stats));
 }
 
 // --- Loading --------------------------------------------------------------------------
@@ -2054,7 +2283,11 @@ function show() {
     return;
   }
   try {
-    render(loaded[0]);
+    if (loaded.length === 2) {
+      renderCompare(...loaded);
+    } else {
+      render(loaded[0]);
+    }
   } catch (e) {
     out.innerHTML = "";
     showError(e.message);
