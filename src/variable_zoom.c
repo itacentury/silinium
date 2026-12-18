@@ -144,14 +144,16 @@ int variable_zoom_init() {
     t5nmhi(G_GivePlayerWeapon);
     t5nmhi(G_InitGame);
 
+    // G_InitGame goes first: it is the only thing that clears the levels, so after a
+    // partial failure nothing is saved or restored without it.
     int res;
+    if ((res = cs_hook_install(G_InitGame, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
     if ((res = cs_hook_install(PM_UpdateVariableZoom, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     if ((res = cs_hook_install(G_GivePlayerWeapon, CS_HOOK_TYPE_CTR)) < 0) {
-        return res;
-    }
-    if ((res = cs_hook_install(G_InitGame, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     return 0;
