@@ -65,7 +65,8 @@ All sources are in `src/`.
   linked with `-nodefaultlibs`.
 
 `tmp/` holds an example mod for MP and ZM; `docs/` holds this style guide.
-`tools/stats-viewer.html` is a standalone browser viewer for the Save Stats files;
+`tools/stats-viewer.html` is a standalone browser viewer for the Save Stats files
+(one file, or two compared);
 it has its own copy of the file header layout from `stats_file.c` and of bo1-re's
 `data/mp/stats_ddl.txt`.
 

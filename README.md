@@ -99,6 +99,8 @@ In multiplayer Silinium also shows a "Silinium loaded" notification through webM
 
 To look at a saved file on a PC, open [tools/stats-viewer.html](tools/stats-viewer.html) in a browser and drop the `.bin` file on it (the file is only read locally, nothing is uploaded). It shows the gamertag of whoever saved the file (the file name for files saved before it was stored), level, prestige, the clan tag, career and game mode stats, weapons, killstreaks, contracts, the classes with their names, recent matches and the raw DDL values, and whether the file's CRC matches.
 
+To compare two files (for example an older and a newer save, or two players), load one into slot A and one into slot B in the header, or drop both files at once. The viewer then shows both values and the difference B − A for every tile and table, marks class items that changed and can list only the stats that differ.
+
 In multiplayer, Silinium also writes the contract definitions the game downloads with its online data to `/dev_hdd0/tmp/Silinium/contracts.info` (the stats only store contract indices; the names come from this file).
 
 ## Anti-Freeze
