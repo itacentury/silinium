@@ -12,8 +12,6 @@
     G_InitGame with restart != 0 (unverified, only testable on a console).
 */
 
-#include <stdint.h>
-
 #include "defines.h"
 
 #define VARIABLE_ZOOM_MAX_WEAPONS 8

@@ -1,5 +1,6 @@
 #include "variable_zoom.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "cshook.h"
@@ -24,7 +25,7 @@ typedef struct ClientZoom {
     SavedZoom weapons[VARIABLE_ZOOM_MAX_WEAPONS];
 } ClientZoom;
 
-// Written and cleared only by the hooks, all on the server thread.
+// Written and cleared only by the hooks, never while clients think.
 static ClientZoom clientZooms[HOST_MENU_MAX_CLIENTS];
 
 // The client number if ps is a server client's playerState, -1 for the cgame's
