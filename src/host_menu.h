@@ -118,6 +118,8 @@ t5nhd(void, ClanName_Sanitize, ());
 int host_menu_init();
 // The host menu hooks are installed.
 bool host_menu_ready();
+// The buttons are exactly L1 + Select, the combo that opens the menu.
+bool host_menu_open_combo(uint16_t digital1, uint16_t digital2);
 // The party struct is active.
 bool host_menu_party_active(int party);
 // Both party structs are active, so the player list can switch between them.

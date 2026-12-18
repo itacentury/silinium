@@ -938,7 +938,7 @@ void host_menu_ui_handle_input() {
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
 
     if (!hostMenu.open) {
-        if (digital1 == CELL_PAD_CTRL_SELECT && digital2 == CELL_PAD_CTRL_L1) {
+        if (host_menu_open_combo(digital1, digital2)) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
             sys_timer_usleep(200000);

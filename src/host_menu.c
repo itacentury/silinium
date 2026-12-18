@@ -328,21 +328,25 @@ static bool is_gametype_tdm() {
     return dvar && dvar->current.string && strcmp(dvar->current.string, "tdm") == 0;
 }
 
+bool host_menu_open_combo(uint16_t digital1, uint16_t digital2) {
+    return digital1 == CELL_PAD_CTRL_SELECT && digital2 == CELL_PAD_CTRL_L1;
+}
+
 int PadGetData_Hook(uint32_t port, CellPadData* data) {
     int res = PadGetData_Trampoline(port, data);
 
     if (res == CELL_PAD_OK && data->len > 0) {
         memcpy(&hostMenu.pad, data, sizeof(CellPadData));
 
-        // The Select of the open combo (L1 + Select) would open the scoreboard. It is
-        // hidden until released, since the open menu passes Select through.
+        // The Select of the open combo would open the scoreboard. It is hidden until
+        // released, since the open menu passes Select through. Only the exact combo
+        // counts, so Select still reaches the game when it doesn't open the menu.
         static bool hideSelect = false;
         uint16_t digital1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL1];
-        bool select = digital1 & CELL_PAD_CTRL_SELECT;
-        bool l1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] & CELL_PAD_CTRL_L1;
-        if (!select) {
+        uint16_t digital2 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2];
+        if (!(digital1 & CELL_PAD_CTRL_SELECT)) {
             hideSelect = false;
-        } else if (!hostMenu.open && l1) {
+        } else if (!hostMenu.open && host_menu_open_combo(digital1, digital2)) {
             hideSelect = true;
         }
         if (hideSelect) {
