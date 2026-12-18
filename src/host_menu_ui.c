@@ -1873,11 +1873,10 @@ static void draw_modal_footer(float left, float width, float footerTop) {
               mutedColor);
 }
 
-// The options of modalMenu in the center of the panel, with its controls in a footer of
-// its own. lineGrow and expand open and close it like the panel, barRow is its selection
-// bar.
-static void draw_modal(const PanelLayout* layout, int modalMenu, const char* title,
-                       bool inGame, float lineGrow, float expand, float barRow) {
+// The options of modalMenu centered on centerY, with its controls in a footer of its own.
+// lineGrow and expand open and close it like the panel, barRow is its selection bar.
+static void draw_modal(float centerY, int modalMenu, const char* title, bool inGame,
+                       float lineGrow, float expand, float barRow) {
     float listHeight =
         visible_option_count(modalMenu, inGame) * ROW_HEIGHT + LIST_PADDING;
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT + listHeight + 1 + FOOTER_HEIGHT +
@@ -1888,12 +1887,11 @@ static void draw_modal(const PanelLayout* layout, int modalMenu, const char* tit
     if (width < MODAL_WIDTH) {
         width = MODAL_WIDTH;
     }
-    float y = (layout->top + layout->bottom) / 2 - height / 2;
+    float y = centerY - height / 2;
     float left = PANEL_CENTER_X - width / 2;
     float listTop = y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT;
     float footerTop = listTop + listHeight;
 
-    float centerY = y + height / 2;
     draw_open_line(centerY, width, lineGrow, expand);
     if (expand <= 0) {
         return;
@@ -1936,6 +1934,10 @@ static Tween modalBar;
 // clamped its cursor) or a kick emptied the slot, so the live title would switch to
 // someone or something else.
 static char modalTitle[32];
+// The center of the panel, frozen like the title: after Load the panel resizes to ACCOUNT
+// while the modal closes, so a center that follows the panel's bottom would move the
+// collapsing modal with it (a kick can shrink the list too).
+static float modalCenterY;
 
 // Darkens the panel behind the modal by amount (0..1).
 static void draw_modal_dim(const PanelLayout* layout, float amount) {
@@ -1984,12 +1986,13 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
                               [hostMenu.cursor[HOST_MENU_STATS_LIST]]
                       .text;
         snprintf(modalTitle, sizeof(modalTitle), "%s", title);
+        modalCenterY = (layout->top + layout->bottom) / 2;
     }
     draw_modal_dim(layout, ease_in_out(progress));
     float lineGrow;
     float expand;
     open_phases(progress, &lineGrow, &expand);
-    draw_modal(layout, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
+    draw_modal(modalCenterY, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
 }
 
 // Drawn in the given left column row: the top row while the menu is open,
