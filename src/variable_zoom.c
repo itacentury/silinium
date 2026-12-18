@@ -56,10 +56,12 @@ static int* held_weapon_zoom(void* ps, int weaponIndex) {
     return NULL;
 }
 
-// The saved levels of the client, cleared when another player took the slot.
+// The saved levels of the client, cleared when another player took the slot. Relies on
+// the session table being indexed by the server's client number (unverified, only used
+// client-side elsewhere). An inactive entry still holds the previous occupant's xuid.
 static ClientZoom* client_zoom(int clientNum) {
     ClientZoom* client = &clientZooms[clientNum];
-    uint64_t xuid = SESSION_CLIENT_XUID(clientNum);
+    uint64_t xuid = SESSION_CLIENT_ACTIVE(clientNum) ? SESSION_CLIENT_XUID(clientNum) : 0;
     if (client->xuid != xuid) {
         memset(client, 0, sizeof(*client));
         client->xuid = xuid;
