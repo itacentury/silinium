@@ -11,7 +11,7 @@
 #include "anti_god_class.h"
 #include "host_menu.h"
 #include "notify.h"
-#include "profiler.h"
+#include "performance.h"
 #include "t5.h"
 #include "utils.h"
 
@@ -1082,6 +1082,8 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Show Controls", HOST_MENU_TYPE_BOOL,
                &hostMenu.showControls, 0, 0, nothing);
+    add_option(HOST_MENU_MAIN, "Show Performance", HOST_MENU_TYPE_BOOL,
+               &hostMenu.showPerformance, 0, 0, nothing);
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
@@ -1111,8 +1113,6 @@ int host_menu_ui_init() {
         ->visible = anti_god_classes_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
-    add_option(HOST_MENU_PATCHES, "Frame Profiler", HOST_MENU_TYPE_BOOL,
-               &hostMenu.profiler, 0, 0, nothing);
 
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
@@ -1999,12 +1999,12 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
     draw_modal(modalCenterY, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
 }
 
-// Baseline of a row in the top left column (open hint, profiler, status).
+// Baseline of a row in the top left column (open hint, performance, status).
 static float left_column_y(float row) { return 20 + row * (fontHeight * 0.5f + 10); }
 
-// Drawn in the given left column row: below the profiler, and while the menu is closed
-// below the open hint (Save Stats closes it for the keyboard). A status on screen eases
-// to a new row, a new one appears directly in its row.
+// Drawn in the given left column row: below the performance line, and while the menu is
+// closed below the open hint (Save Stats closes it for the keyboard). A status on screen
+// eases to a new row, a new one appears directly in its row.
 static Tween statusRow;
 
 static void draw_status(int row) {
@@ -2356,19 +2356,20 @@ static void draw_panel_animated(float progress) {
 }
 
 // In the given left column row, the first one or below the open hint: always while the
-// menu is open, while it is closed only with the Frame Profiler option (show). Eases to a
-// new row like the status.
-static Tween profilerRow;
+// menu is open, while it is closed only with the Show Performance option (show). Eases to
+// a new row like the status.
+static Tween performanceRow;
 
 // Whether it is on screen, the status then goes below it.
-static bool draw_profiler(int row, bool show) {
+static bool draw_performance(int row, bool show) {
     char text[128];
-    if (!show || !profiler_text(text, sizeof(text))) {
-        tween_snap(&profilerRow, row);
+    if (!show || !performance_text(text, sizeof(text))) {
+        tween_snap(&performanceRow, row);
         return false;
     }
-    tween_to(&profilerRow, row, ANIM_PAGE_US);
-    draw_text_box(text, 10, left_column_y(tween_value(&profilerRow, ANIM_PAGE_US)), 0.5f);
+    tween_to(&performanceRow, row, ANIM_PAGE_US);
+    draw_text_box(text, 10, left_column_y(tween_value(&performanceRow, ANIM_PAGE_US)),
+                  0.5f);
     return true;
 }
 
@@ -2414,13 +2415,13 @@ void host_menu_ui_draw() {
                           left_column_y(0), 0.5f);
         }
         int row = showHint ? 1 : 0;
-        if (draw_profiler(row, hostMenu.profiler)) {
+        if (draw_performance(row, hostMenu.showPerformance)) {
             row++;
         }
         draw_status(row);
         return;
     }
-    draw_status(draw_profiler(0, true) ? 1 : 0);
+    draw_status(draw_performance(0, true) ? 1 : 0);
 
     draw_panel_animated(progress);
     snapAnimations = false;

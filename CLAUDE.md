@@ -48,9 +48,9 @@ All sources are in `src/`.
   `VM_Notify`, ...), installed by `host_menu_init()`. `host_menu_ui.c`: drawing
   and the menu options.
 - `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
-  friends menu calls per friend per frame (it stalled the host's server). `profiler.c`:
-  Frame Profiler, frame and server wait times via the `SV_WakeServer` / `SV_WaitServer`
-  hooks. `voice_chat.c`: Disable Voice Chat (all MP only).
+  friends menu calls per friend per frame (it stalled the host's server).
+  `performance.c`: Show Performance overlay, frame and server wait times via the
+  `SV_WakeServer` / `SV_WaitServer` hooks. `voice_chat.c`: Disable Voice Chat (all MP only).
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).

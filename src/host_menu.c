@@ -16,7 +16,7 @@
 #include "host_menu_ui.h"
 #include "np_cache.h"
 #include "party_map.h"
-#include "profiler.h"
+#include "performance.h"
 #include "t5.h"
 #include "utils.h"
 #include "voice_chat.h"
@@ -1141,9 +1141,9 @@ int host_menu_init() {
         return res;
     }
     // Optional, the menu works without it.
-    if ((res = profiler_init()) < 0) {
-        hostMenu.profiler = false;
-        printf(T5ERROR "Profiler init failed (0x%08X), turned it off.", res);
+    if ((res = performance_init()) < 0) {
+        hostMenu.showPerformance = false;
+        printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
     }
     // Optional protection, the menu works without it.
     if ((res = anti_god_class_init()) < 0) {

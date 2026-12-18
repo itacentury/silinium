@@ -1,4 +1,4 @@
-#include "profiler.h"
+#include "performance.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -8,11 +8,11 @@
 #include "host_menu.h"
 #include "offsets.h"
 
-#define PROFILER_WINDOW_US 1000000
+#define PERFORMANCE_WINDOW_US 1000000
 // A window older than this belongs to a session that is gone, it isn't shown.
-#define PROFILER_STALE_US 3000000
+#define PERFORMANCE_STALE_US 3000000
 
-typedef struct ProfilerWindow {
+typedef struct PerformanceWindow {
     int frames;
     int frameMsTotal;
     int frameMsMax;
@@ -22,11 +22,11 @@ typedef struct ProfilerWindow {
     int ping;            // local player's ping to the host, -1 if unknown
     int cpuTemperature;  // degrees Celsius, -1 if it couldn't be read
     int rsxTemperature;
-} ProfilerWindow;
+} PerformanceWindow;
 
 // All on the main thread: Com_Frame, the waits and the drawing run there.
-static ProfilerWindow current;
-static ProfilerWindow last;
+static PerformanceWindow current;
+static PerformanceWindow last;
 static system_time_t windowStart;
 static system_time_t lastEnd;
 
@@ -80,7 +80,7 @@ int SV_WakeServer_Hook(int unknown, int msec) {
     system_time_t now = sys_time_get_system_time();
     if (!windowStart) {
         windowStart = now;
-    } else if (now - windowStart >= PROFILER_WINDOW_US) {
+    } else if (now - windowStart >= PERFORMANCE_WINDOW_US) {
         finish_window(now);
     }
     current.frames++;
@@ -114,8 +114,8 @@ static int append(char* out, int size, int length, const char* format, int value
     return length + snprintf(out + length, size - length, format, value);
 }
 
-bool profiler_text(char* out, int size) {
-    if (!lastEnd || sys_time_get_system_time() - lastEnd > PROFILER_STALE_US) {
+bool performance_text(char* out, int size) {
+    if (!lastEnd || sys_time_get_system_time() - lastEnd > PERFORMANCE_STALE_US) {
         return false;
     }
     int fps = last.frames;
@@ -138,7 +138,7 @@ bool profiler_text(char* out, int size) {
     return true;
 }
 
-int profiler_init() {
+int performance_init() {
     t5nmi(CG_GetLocalClientScore);
     t5nmhi(SV_WakeServer);
     t5nmhi(SV_WaitServer);
