@@ -46,6 +46,8 @@ static int read_own_ping() {
 // sys_game_get_temperature (syscall 383) fails with ENOSYS in the game process, so the
 // temperatures come from webMAN, which reads them in the VSH.
 #define TEMPERATURE_INTERVAL_US 5000000
+// Also read while hidden, so the values are there as soon as the menu opens.
+#define TEMPERATURE_HIDDEN_INTERVAL_US 30000000
 #define TEMPERATURE_PATH "/cpursx.ps3"
 // Long enough for "CPU: " or "RSX: " and the digits that follow.
 #define TEMPERATURE_CARRY 15
@@ -109,25 +111,27 @@ static bool scan_temperatures(const char* data, int length, void* context) {
     return scan->cpu < 0 || scan->rsx < 0;
 }
 
-// Whether the values are drawn: only then are ping and temperatures collected.
+// Whether the values are drawn: then the temperatures are read more often.
 static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
 
-// Written by the host menu thread, -1 while the values aren't shown or webMAN hasn't
-// answered yet; a failed read keeps the last value.
+// Written by the host menu thread, -1 while webMAN isn't there or hasn't answered yet;
+// a failed read keeps the last value.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
 
 void performance_update() {
     static system_time_t lastRead;
     static bool warned;
-    if (!performance_shown() || !notify_available()) {
+    if (!notify_available()) {
         cpuTemperature = -1;
         rsxTemperature = -1;
         lastRead = 0;
         return;
     }
     system_time_t now = sys_time_get_system_time();
-    if (lastRead && now - lastRead < TEMPERATURE_INTERVAL_US) {
+    system_time_t interval =
+        performance_shown() ? TEMPERATURE_INTERVAL_US : TEMPERATURE_HIDDEN_INTERVAL_US;
+    if (lastRead && now - lastRead < interval) {
         return;
     }
     lastRead = now;
@@ -146,13 +150,13 @@ void performance_update() {
 }
 
 static void finish_window(system_time_t now) {
-    bool shown = performance_shown();
     // Not svs.clients: on the console it isn't 0 for a non-host in a match.
     current.server = Dvar_GetBool("sv_running");
-    current.ping = shown && !current.server ? read_own_ping() : -1;
+    // Also while hidden, so the first window after opening the menu has every value.
+    current.ping = !current.server ? read_own_ping() : -1;
     // The webMAN request stays off this thread: the server is only woken after this hook.
-    current.cpuTemperature = shown ? cpuTemperature : -1;
-    current.rsxTemperature = shown ? rsxTemperature : -1;
+    current.cpuTemperature = cpuTemperature;
+    current.rsxTemperature = rsxTemperature;
     current.duration = now - windowStart;
     last = current;
     lastEnd = now;

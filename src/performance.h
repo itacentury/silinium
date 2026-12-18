@@ -37,7 +37,8 @@ t5nhd(void, SV_WaitServer, ());
 int performance_init();
 // The last finished window, false if there is none to show.
 bool performance_values(PerformanceValues* out);
-// Asks webMAN for the temperatures every 5 seconds while they are shown. Host menu
+// Asks webMAN for the temperatures every 5 seconds while they are shown, every 30
+// seconds otherwise. Host menu
 // thread, so the request never delays the main thread.
 void performance_update();
 
