@@ -86,3 +86,6 @@ All sources are in `src/`.
 - Many offsets and game function names are reverse engineered (the
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.
+- The module's segments take memory in 64 KB pages from the game's budget. Avoid
+  large static buffers: one page too many and the game's runtime load of libvoice
+  fails with ENOMEM (`0x80010004` in the log), then it crashes in its voice code.
