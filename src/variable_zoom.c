@@ -24,7 +24,7 @@ typedef struct ClientZoom {
     SavedZoom weapons[VARIABLE_ZOOM_MAX_WEAPONS];
 } ClientZoom;
 
-// Written by both hooks on the server thread, cleared while no server runs.
+// Written and cleared only by the hooks, all on the server thread.
 static ClientZoom clientZooms[VARIABLE_ZOOM_MAX_CLIENTS];
 
 // The client number if ps is a server client's playerState, -1 for the cgame's
@@ -125,17 +125,29 @@ int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, int a3, int a4) {
     return result;
 }
 
-void variable_zoom_reset() { memset(clientZooms, 0, sizeof(clientZooms)); }
+// A new map registers its weapons in another order, so the saved indices only hold
+// within one map. A map_restart (restart != 0, unverified) keeps the map and its weapon
+// indices.
+void G_InitGame_Hook(int levelTime, int randomSeed, int restart, int savepersist) {
+    if (!restart) {
+        memset(clientZooms, 0, sizeof(clientZooms));
+    }
+    G_InitGame_Trampoline(levelTime, randomSeed, restart, savepersist);
+}
 
 int variable_zoom_init() {
     t5nmhi(PM_UpdateVariableZoom);
     t5nmhi(G_GivePlayerWeapon);
+    t5nmhi(G_InitGame);
 
     int res;
     if ((res = cs_hook_install(PM_UpdateVariableZoom, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     if ((res = cs_hook_install(G_GivePlayerWeapon, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    if ((res = cs_hook_install(G_InitGame, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     return 0;

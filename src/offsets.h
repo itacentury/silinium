@@ -406,6 +406,8 @@
 #define T5_PM_UpdateVariableZoom 0xAD7E0
 // (ps, weaponIndex, ?, ?), called by PlayerCmd_giveweapon (0x2D3878), which the loadout GSC uses after each spawn
 #define T5_G_GivePlayerWeapon 0x377208
+// (levelTime, randomSeed, restart, savepersist), likely per bo1-re. That map_restart passes restart != 0 is unverified
+#define T5_G_InitGame 0x2EEC80
 #define T5_LevelClients 0x1213800 // level.clients, gclient_t[], the playerState is at offset 0
 #define T5_GClientSize 0x2A38
 #define T5_PsWeaponOffset 0x144 // unsigned short, current weapon index

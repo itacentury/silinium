@@ -17,7 +17,6 @@
 #include "party_map.h"
 #include "t5.h"
 #include "utils.h"
-#include "variable_zoom.h"
 
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
 
@@ -943,7 +942,6 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.antiGodClassCheckPending = false;
             hostMenu.endGamePending = false;
             keyboardState = KEYBOARD_IDLE;
-            variable_zoom_reset();
         }
         // Lobby menus and kicks can't happen in game, so don't let them carry over to the
         // next lobby.

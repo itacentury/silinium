@@ -17,10 +17,9 @@
 
 t5nhd(void, PM_UpdateVariableZoom, (void* pm));
 t5nhd(int, G_GivePlayerWeapon, (void* ps, int weaponIndex, int a3, int a4));
+t5nhd(void, G_InitGame, (int levelTime, int randomSeed, int restart, int savepersist));
 
 // Installs the hooks. Returns the negative hook error.
 int variable_zoom_init();
-// Forgets all saved levels. Called when the match ends, while no server runs.
-void variable_zoom_reset();
 
 #endif /* VARIABLE_ZOOM_H */
