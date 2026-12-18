@@ -65,6 +65,7 @@ static const float divider[4] = {1, 1, 1, 0.18f};
 #define MODAL_WIDTH 180.0f
 #define MODAL_TITLE_HEIGHT 20.0f
 #define MODAL_TITLE_SCALE 0.45f
+#define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
 // Share of R_TextHeight above the baseline, used to center text vertically (unverified,
 // tune on a console).
 #define TEXT_CAP_RATIO 0.7f
@@ -1828,18 +1829,36 @@ static void draw_open_line(float centerY, float width, float lineGrow, float exp
     drawAlpha = outerAlpha;
 }
 
-// The options of modalMenu in the center of the panel. lineGrow and expand open and close
-// it like the panel, barRow is its selection bar.
+// The modal's own controls below its options, inside its border.
+static void draw_modal_footer(float left, float width, float footerTop) {
+    draw_shader(left, footerTop, width, 1, divider, whiteMaterial);
+    draw_text(MODAL_CONTROLS, left + PANEL_PADDING,
+              text_baseline(footerTop + 1, FOOTER_HEIGHT, FOOTER_SCALE), FOOTER_SCALE,
+              mutedColor);
+}
+
+// The options of modalMenu in the center of the panel, with its controls in a footer of
+// its own. lineGrow and expand open and close it like the panel, barRow is its selection
+// bar.
 static void draw_modal(const PanelLayout* layout, int modalMenu, const char* title,
                        bool inGame, float lineGrow, float expand, float barRow) {
-    float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT +
-                   visible_option_count(modalMenu, inGame) * ROW_HEIGHT + LIST_PADDING +
+    float listHeight =
+        visible_option_count(modalMenu, inGame) * ROW_HEIGHT + LIST_PADDING;
+    float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT + listHeight + 1 + FOOTER_HEIGHT +
                    TOGGLE_BORDER;
+    // Wide enough for the controls, their glyph widths are only known at runtime.
+    float width =
+        text_width(MODAL_CONTROLS, FOOTER_SCALE) + PANEL_PADDING * 2 + TOGGLE_BORDER * 2;
+    if (width < MODAL_WIDTH) {
+        width = MODAL_WIDTH;
+    }
     float y = (layout->top + layout->bottom) / 2 - height / 2;
-    float left = PANEL_CENTER_X - MODAL_WIDTH / 2;
+    float left = PANEL_CENTER_X - width / 2;
+    float listTop = y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT;
+    float footerTop = listTop + listHeight;
 
     float centerY = y + height / 2;
-    draw_open_line(centerY, MODAL_WIDTH, lineGrow, expand);
+    draw_open_line(centerY, width, lineGrow, expand);
     if (expand <= 0) {
         return;
     }
@@ -1853,14 +1872,17 @@ static void draw_modal(const PanelLayout* layout, int modalMenu, const char* tit
     if (centerY + halfHeight < revealBottom) {
         revealBottom = centerY + halfHeight;
     }
-    draw_shader(left, y, MODAL_WIDTH, height, modalBackground, whiteMaterial);
-    draw_outline(left, y, MODAL_WIDTH, height, TOGGLE_BORDER, selection);
+    draw_shader(left, y, width, height, modalBackground, whiteMaterial);
+    draw_outline(left, y, width, height, TOGGLE_BORDER, selection);
     draw_text(title, PANEL_CENTER_X - text_width(title, MODAL_TITLE_SCALE) / 2,
               text_baseline(y + TOGGLE_BORDER, MODAL_TITLE_HEIGHT, MODAL_TITLE_SCALE),
               MODAL_TITLE_SCALE, white);
     // Inside the border, so the selection bar doesn't cover it.
-    draw_options(modalMenu, inGame, left + TOGGLE_BORDER, MODAL_WIDTH - TOGGLE_BORDER * 2,
-                 0, y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT, barRow, y + height, 0);
+    float innerLeft = left + TOGGLE_BORDER;
+    float innerWidth = width - TOGGLE_BORDER * 2;
+    draw_options(modalMenu, inGame, innerLeft, innerWidth, 0, listTop, barRow,
+                 footerTop - LIST_PADDING, 0);
+    draw_modal_footer(innerLeft, innerWidth, footerTop);
     revealTop = outerTop;
     revealBottom = outerBottom;
 }
@@ -2087,8 +2109,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
                            int size) {
     if (!is_tab(m)) {
-        snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back%s",
-                 is_modal(m) ? "" : "  " TAB_HINT);
+        snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back  " TAB_HINT);
         return;
     }
     const char* exitHint = "\x02 Exit  " TAB_HINT;
@@ -2172,7 +2193,8 @@ static void draw_panel(float lineGrow, float expand) {
     bool viewOnly = players && !notHost && !can_manage_players(inGame);
 
     char controls[128];
-    build_controls(m, inGame, notHost, viewOnly, controls, sizeof(controls));
+    // The list's controls also under a modal, which shows its own.
+    build_controls(boxMenu, inGame, notHost, viewOnly, controls, sizeof(controls));
     // With both parties active the position names the list shown.
     char position[32] = "";
     if (!notHost && visible_option_count(boxMenu, inGame)) {
