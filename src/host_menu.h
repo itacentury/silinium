@@ -55,6 +55,12 @@
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
 #define SV_CLIENT_IN_USE(i) \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+// The session's client table, indexed by client number. Field meanings are unverified,
+// see offsets.h.
+#define SESSION_CLIENT(i) (T5_SessionClients + (i) * T5_SessionClientSize)
+#define SESSION_CLIENT_ACTIVE(i) (*(char*)SESSION_CLIENT(i))
+#define SESSION_CLIENT_XUID(i) \
+    (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 
 #define HOST_MENU_MAX_CLIENTS 18
 
