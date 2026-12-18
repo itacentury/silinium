@@ -1655,11 +1655,9 @@ static float bar_overlap(float barRow, int row) {
     return clamp01(1 - (distance < 0 ? -distance : distance));
 }
 
-// Share of the row at rowTop above bottom: below 1 while the panel grows or shrinks
-// past it.
-static float row_reveal(float rowTop, float bottom) {
-    return clamp01((bottom + 0.5f - rowTop) / ROW_HEIGHT);
-}
+// Whether the row at rowTop starts at or below bottom, so it and every later row
+// are cut off while the panel grows or shrinks past them.
+static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
 
 // Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
 // the baseline reaches it, so text, which can't be clipped, never reaches the footer
@@ -1711,7 +1709,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
 
         float rowTop = top + row * ROW_HEIGHT;
-        if (row_reveal(rowTop, bottom) <= 0) {
+        if (row_hidden(rowTop, bottom)) {
             break;
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
@@ -1945,7 +1943,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
             continue;
         }
         float rowTop = layout->listTop + row * ROW_HEIGHT;
-        if (row_reveal(rowTop, bottom) <= 0) {
+        if (row_hidden(rowTop, bottom)) {
             break;
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
