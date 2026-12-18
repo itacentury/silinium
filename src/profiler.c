@@ -28,24 +28,20 @@ static ProfilerWindow current;
 static ProfilerWindow last;
 static system_time_t windowStart;
 static system_time_t lastEnd;
+static int frameCount;
 
 static void finish_window(system_time_t now) {
     last = current;
     lastEnd = now;
     memset(&current, 0, sizeof(current));
     windowStart = now;
-
-    int fps = last.frames;
-    printf(T5INFO
-           "Profiler: %d fps, frame avg %d max %d ms, server wait avg %d max %d ms, "
-           "np %d calls %d max %d ms",
-           fps, fps ? last.frameMsTotal / fps : 0, last.frameMsMax,
-           fps ? (int)(last.waitTotal / fps / 1000) : 0, (int)(last.waitMax / 1000),
-           last.npCalls, (int)(last.npTotal / 1000), (int)(last.npMax / 1000));
 }
 
 int SV_WakeServer_Hook(int unknown, int msec) {
     // msec 0 comes from the client calls outside Com_Frame, not from a frame.
+    if (msec > 0) {
+        frameCount++;
+    }
     if (!hostMenu.profiler || msec <= 0) {
         return SV_WakeServer_Trampoline(unknown, msec);
     }
@@ -89,6 +85,8 @@ void profiler_add_np_call(system_time_t duration) {
         current.npMax = duration;
     }
 }
+
+int profiler_frame_count() { return frameCount; }
 
 bool profiler_text(char* out, int size) {
     if (!hostMenu.profiler || !lastEnd ||
