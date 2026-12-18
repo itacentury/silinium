@@ -111,6 +111,14 @@ static const DisplayName gametypeNames[] = {
     {"gun", "Gun Game"},        {"shrp", "Sharpshooter"}, {"oic", "One in the Chamber"},
 };
 
+// For the Select Gametype row. Mostly the internal name uppercased, but koth and hlnd
+// don't read as their modes.
+static const DisplayName gametypeShortNames[] = {
+    {"tdm", "TDM"},  {"dm", "DM"},   {"sd", "SD"},     {"dom", "DOM"},
+    {"koth", "HQ"},  {"ctf", "CTF"}, {"sab", "SAB"},   {"dem", "DEM"},
+    {"hlnd", "S&S"}, {"gun", "GUN"}, {"shrp", "SHRP"}, {"oic", "OIC"},
+};
+
 static const char16 keyboardTitle[] = {'C', 'h', 'a', 'n', 'g', 'e',
                                        ' ', 'N', 'a', 'm', 'e', 0};
 static const char16 keyboardPreset[] = {0};
@@ -575,15 +583,11 @@ static void map_value_text(char* out, int size) {
     snprintf(out, size, "%s", *map ? map : "-");
 }
 
-// The internal name uppercased, "tdm" -> "TDM".
 static void gametype_value_text(char* out, int size) {
-    const char* gametype = session_gametype(false);
+    const char* gametype = lookup_name(
+        gametypeShortNames, sizeof(gametypeShortNames) / sizeof(*gametypeShortNames),
+        session_gametype(false));
     snprintf(out, size, "%s", *gametype ? gametype : "-");
-    for (char* c = out; *c; c++) {
-        if (*c >= 'a' && *c <= 'z') {
-            *c -= 'a' - 'A';
-        }
-    }
 }
 
 // Only the host can act on players: in game the host runs the listen server, in the lobby
