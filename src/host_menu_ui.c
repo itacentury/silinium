@@ -116,6 +116,8 @@ static const char16 statsKeyboardTitle[] = {'S', 'a', 'v', 'e', ' ', 'S',
 
 // Registered once on the first draw.
 static void* font;
+// R_TextHeight(font), measured once per frame.
+static float fontHeight;
 static void* whiteMaterial;
 static void* arrowMaterial;
 
@@ -263,7 +265,7 @@ static void draw_shader(float x, float y, float w, float h, const float* color,
 // Whether the ^ color codes in a text keep the alpha passed here is unverified.
 static void draw_text(const char* text, float x, float y, float scale,
                       const float* color) {
-    float height = R_TextHeight(font) * scale;
+    float height = fontHeight * scale;
     float top = y - height > revealTop ? y - height : revealTop;
     float bottom = y < revealBottom ? y : revealBottom;
     float reveal = height > 0 ? clamp01((bottom - top) / height) : 1;
@@ -285,7 +287,7 @@ static void draw_outline(float x, float y, float w, float h, float thickness,
 
 // Text with a 2px border and a translucent black background.
 static void draw_text_box(const char* text, float x, float y, float scale) {
-    float h = R_TextHeight(font) * scale;
+    float h = fontHeight * scale;
     float w = R_TextWidth(text, 0x7FFFFFFF, font) * scale;
     float top = y - h;
 
@@ -301,7 +303,7 @@ static float text_width(const char* text, float scale) {
 
 // Baseline that centers text of the given scale in the band top..top + height.
 static float text_baseline(float top, float height, float scale) {
-    return top + (height + R_TextHeight(font) * scale * TEXT_CAP_RATIO) / 2;
+    return top + (height + fontHeight * scale * TEXT_CAP_RATIO) / 2;
 }
 
 static const char* dvar_string(const char* name) {
@@ -1663,7 +1665,7 @@ static float row_reveal(float rowTop, float bottom) {
 // the baseline reaches it, so text, which can't be clipped, never reaches the footer
 // divider LIST_PADDING below (that descenders fit in that gap is unverified).
 static float row_text_reveal(float y, float bottom) {
-    float fade = (ROW_HEIGHT - R_TextHeight(font) * ROW_SCALE * TEXT_CAP_RATIO) / 2;
+    float fade = (ROW_HEIGHT - fontHeight * ROW_SCALE * TEXT_CAP_RATIO) / 2;
     return fade > 0 ? clamp01((bottom + 0.5f - y) / fade) : 1;
 }
 
@@ -1862,7 +1864,7 @@ static void draw_status(int row) {
     char text[sizeof(statusText)];
     memcpy(text, statusText, sizeof(text));
     text[sizeof(text) - 1] = 0;
-    float step = R_TextHeight(font) * 0.5f + 10;
+    float step = fontHeight * 0.5f + 10;
     float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
     float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
     drawAlpha = fadeIn < fadeOut ? fadeIn : fadeOut;
@@ -2197,6 +2199,7 @@ void host_menu_ui_draw() {
     if (!font) {
         font = R_RegisterFont(FONT, 0);
     }
+    fontHeight = R_TextHeight(font);
     if (!whiteMaterial) {
         whiteMaterial = Material_RegisterHandle("white", 0);
     }
