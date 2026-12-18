@@ -1024,6 +1024,9 @@ static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_A
 
 static bool is_tab(int m) { return hostMenu.parent[m] == -1; }
 
+// Menus drawn as a modal over the list they were opened from.
+static bool is_modal(int m) { return m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE; }
+
 // Index in tabs of the tab menu m belongs to.
 static int tab_index(int m) {
     while (!is_tab(m)) {
@@ -1193,8 +1196,8 @@ void host_menu_ui_handle_input() {
         option = &hostMenu.options[m][hostMenu.cursor[m]];
     }
 
-    // Also from a submenu, as the tab bar stays visible there.
-    if (shouldersPressed) {
+    // Also from a submenu, as the tab bar stays visible there, but not from a modal.
+    if (shouldersPressed && !is_modal(m)) {
         switch_tab(m, shouldersPressed & CELL_PAD_CTRL_R1 ? 1 : -1);
     } else if (digital1 & CELL_PAD_CTRL_UP) {
         move_cursor(m, -1, inGame);
@@ -1883,7 +1886,7 @@ static int modalRow;
 
 static void draw_modal_animated(const PanelLayout* layout, int m, int party,
                                 bool inGame) {
-    bool modal = m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE;
+    bool modal = is_modal(m);
     if (modal && (m != shownModal || modalClosing)) {
         // A reopen during the close continues from the state on screen.
         if (m != shownModal) {
@@ -2082,7 +2085,8 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
                            int size) {
     if (!is_tab(m)) {
-        snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back  " TAB_HINT);
+        snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back%s",
+                 is_modal(m) ? "" : "  " TAB_HINT);
         return;
     }
     const char* exitHint = "\x02 Exit  " TAB_HINT;
