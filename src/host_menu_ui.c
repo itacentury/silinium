@@ -1082,7 +1082,6 @@ int host_menu_ui_init() {
     hostMenu.showControls = true;
     hostMenu.antiGodClasses = true;
     hostMenu.friendsAsParty = true;
-    hostMenu.disableTheaterRecording = true;
     hostMenu.playersToStart = 4;
     hostMenu.maxPlayers = 12;
     hostMenu.profiler = true;
