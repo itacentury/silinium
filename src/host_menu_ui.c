@@ -16,6 +16,9 @@
 #include "utils.h"
 
 #define FONT "fonts/normalFont"
+// Small text (overlay bar, info line, footers): reads better on a 720p TV than normalFont
+// scaled down (font test on a console: smallfont is 27 high, normalFont 33).
+#define SMALL_FONT "fonts/smallfont"
 
 HostMenu hostMenu;
 
@@ -55,8 +58,7 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define TITLE_HEIGHT 24.0f
 #define TITLE_SCALE 0.55f
 #define TITLE_SPACING 2.0f
-#define INFO_HEIGHT 12.0f
-#define INFO_SCALE 0.37f
+#define INFO_HEIGHT 18.0f
 #define TAB_HEIGHT 19.0f
 #define TAB_SCALE 0.42f
 #define TAB_GAP 12.0f
@@ -64,8 +66,9 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define LIST_PADDING 3.5f
 #define ROW_HEIGHT 16.5f
 #define ROW_SCALE 0.5f
-#define FOOTER_HEIGHT 17.5f
-#define FOOTER_SCALE 0.37f
+#define FOOTER_HEIGHT 22.0f
+// Info line, page name and footers, in SMALL_FONT.
+#define SMALL_TEXT_PX 16.0f
 #define TOGGLE_SIZE 12.0f
 #define TOGGLE_BORDER 2.0f
 #define ARROW_SIZE 15.0f
@@ -73,23 +76,23 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define MODAL_TITLE_HEIGHT 20.0f
 #define MODAL_TITLE_SCALE 0.45f
 #define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
-// Overlay bar in screen units, from a 1280x720 mockup (factor ~0.7); start values, only
-// verifiable on a console. The font sizes are text heights (px_scale).
+// Overlay bar in screen units, from a 1280x720 mockup, enlarged after a font test on a
+// console (720p); start values. Text heights are SMALL_FONT px.
 #define BAR_X 16.0f
 #define BAR_Y 16.0f
-#define BAR_HEIGHT 24.0f  // with the accent line
-#define BAR_ACCENT 2.0f
-#define BAR_PADDING 8.0f
-#define BAR_GROUP_GAP 10.0f     // between a group and the divider
-#define BAR_DIVIDER_INSET 4.0f  // free above and below the divider
+#define BAR_HEIGHT 36.0f  // with the accent line
+#define BAR_ACCENT 3.0f
+#define BAR_PADDING 13.0f
+#define BAR_GROUP_GAP 16.0f     // between a group and the divider
+#define BAR_DIVIDER_INSET 6.0f  // free above and below the divider
 #define BAR_STATUS_GAP 8.0f     // between the bar and the status below it
-#define BAR_LABEL_PX 9.0f       // labels and units
-#define BAR_VALUE_PX 12.0f
-#define BAR_LABEL_GAP 3.0f  // between label, value and unit
-#define BAR_SEGMENT_GAP 11.0f
-#define BAR_CONTROLS_PX 11.0f
-#define BAR_CONTROLS_GAP 4.0f
-#define BAR_TITLE_SPACING 1.0f
+#define BAR_LABEL_PX 16.0f      // labels and units
+#define BAR_VALUE_PX 20.0f
+#define BAR_LABEL_GAP 5.0f  // between label, value and unit
+#define BAR_SEGMENT_GAP 18.0f
+#define BAR_CONTROLS_PX 18.0f
+#define BAR_CONTROLS_GAP 6.0f
+#define BAR_TITLE_SPACING 1.5f
 // Share of R_TextHeight above the baseline, used to center text vertically (unverified,
 // tune on a console).
 #define TEXT_CAP_RATIO 0.7f
@@ -152,6 +155,10 @@ static const char16 statsKeyboardTitle[] = {'S', 'a', 'v', 'e', ' ', 'S',
 static void* font;
 // R_TextHeight(font), measured once per frame.
 static float fontHeight;
+// Falls back to font if the game doesn't have it.
+static void* smallFont;
+// R_TextHeight(smallFont), measured once per frame.
+static float smallFontHeight;
 static void* whiteMaterial;
 static void* arrowMaterial;
 
@@ -296,9 +303,9 @@ static void draw_shader(float x, float y, float w, float h, const float* color,
 
 // Text can't be clipped, so it fades by the share of its line inside the reveal band.
 // Whether the ^ color codes in a text keep the alpha passed here is unverified.
-static void draw_text(const char* text, float x, float y, float scale,
-                      const float* color) {
-    float height = fontHeight * scale;
+static void draw_text_font(const char* text, void* textFont, float x, float y,
+                           float scale, const float* color) {
+    float height = R_TextHeight(textFont) * scale;
     float top = y - height > revealTop ? y - height : revealTop;
     float bottom = y < revealBottom ? y : revealBottom;
     float reveal = height > 0 ? clamp01((bottom - top) / height) : 1;
@@ -306,7 +313,12 @@ static void draw_text(const char* text, float x, float y, float scale,
         return;
     }
     float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha * reveal};
-    R_AddCmdDrawText(text, 0x7FFFFFFF, font, x, y, scale, scale, 0, faded, 0);
+    R_AddCmdDrawText(text, 0x7FFFFFFF, textFont, x, y, scale, scale, 0, faded, 0);
+}
+
+static void draw_text(const char* text, float x, float y, float scale,
+                      const float* color) {
+    draw_text_font(text, font, x, y, scale, color);
 }
 
 // Rectangle border, drawn inside x, y, w, h.
@@ -330,13 +342,36 @@ static void draw_text_box(const char* text, float x, float y, float scale) {
     draw_text(text, x + 3, y, scale, white);
 }
 
+static float text_width_font(const char* text, void* textFont, float scale) {
+    return R_TextWidth(text, 0x7FFFFFFF, textFont) * scale;
+}
+
 static float text_width(const char* text, float scale) {
-    return R_TextWidth(text, 0x7FFFFFFF, font) * scale;
+    return text_width_font(text, font, scale);
 }
 
 // Baseline that centers text of the given scale in the band top..top + height.
 static float text_baseline(float top, float height, float scale) {
     return top + (height + fontHeight * scale * TEXT_CAP_RATIO) / 2;
+}
+
+// Small text is sized by its text height in screen units (px) instead of a scale.
+static float small_scale(float px) {
+    return smallFontHeight > 0 ? px / smallFontHeight : 0;
+}
+
+static void draw_small_text(const char* text, float x, float y, float px,
+                            const float* color) {
+    draw_text_font(text, smallFont, x, y, small_scale(px), color);
+}
+
+static float small_text_width(const char* text, float px) {
+    return text_width_font(text, smallFont, small_scale(px));
+}
+
+// Like text_baseline, for small text of the given height.
+static float small_baseline(float top, float height, float px) {
+    return top + (height + px * TEXT_CAP_RATIO) / 2;
 }
 
 static const char* dvar_string(const char* name) {
@@ -1488,7 +1523,8 @@ static float build_info_line(bool inGame, char* tag, char* line, int size) {
         line, size, &length,
         lookup_name(gametypeNames, sizeof(gametypeNames) / sizeof(*gametypeNames),
                     session_gametype(inGame)));
-    return (*tag ? text_width(tag, INFO_SCALE) : 0) + text_width(line, INFO_SCALE);
+    return (*tag ? small_text_width(tag, SMALL_TEXT_PX) : 0) +
+           small_text_width(line, SMALL_TEXT_PX);
 }
 
 // The rankId (level - 1) and prestige like the lobby list and the scoreboard show them,
@@ -1585,13 +1621,13 @@ static int panel_width(float content) {
 }
 
 // Text with extra space between the characters.
-static void draw_spaced_text(const char* text, float x, float y, float scale,
-                             float spacing, const float* color) {
+static void draw_spaced_text(const char* text, void* textFont, float x, float y,
+                             float scale, float spacing, const float* color) {
     char c[2] = {0, 0};
     for (; *text; text++) {
         c[0] = *text;
-        draw_text(c, x, y, scale, color);
-        x += text_width(c, scale) + spacing;
+        draw_text_font(c, textFont, x, y, scale, color);
+        x += text_width_font(c, textFont, scale) + spacing;
     }
 }
 
@@ -1599,16 +1635,17 @@ static void draw_spaced_text(const char* text, float x, float y, float scale,
 static void draw_header(const PanelLayout* layout, const char* tag, const char* info,
                         int activeTab) {
     float x = layout->left + PANEL_PADDING;
-    draw_spaced_text("SILINIUM", x, text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE),
-                     TITLE_SCALE, TITLE_SPACING, white);
+    draw_spaced_text("SILINIUM", font, x,
+                     text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE), TITLE_SCALE,
+                     TITLE_SPACING, white);
 
     float infoX = x;
-    float infoY = text_baseline(layout->top + TITLE_HEIGHT, INFO_HEIGHT, INFO_SCALE);
+    float infoY = small_baseline(layout->top + TITLE_HEIGHT, INFO_HEIGHT, SMALL_TEXT_PX);
     if (*tag) {
-        draw_text(tag, infoX, infoY, INFO_SCALE, valueColor);
-        infoX += text_width(tag, INFO_SCALE);
+        draw_small_text(tag, infoX, infoY, SMALL_TEXT_PX, valueColor);
+        infoX += small_text_width(tag, SMALL_TEXT_PX);
     }
-    draw_text(info, infoX, infoY, INFO_SCALE, valueColor);
+    draw_small_text(info, infoX, infoY, SMALL_TEXT_PX, valueColor);
 
     // Tab positions relative to the panel's left edge, so a resizing panel doesn't make
     // the underline lag behind.
@@ -1654,9 +1691,9 @@ static void draw_page_label(const PanelLayout* layout, int page) {
         return;
     }
     float right = layout->left + layout->width - PANEL_PADDING;
-    draw_text(title, right - text_width(title, INFO_SCALE),
-              text_baseline(layout->top, TITLE_HEIGHT, INFO_SCALE), INFO_SCALE,
-              mutedColor);
+    draw_small_text(title, right - small_text_width(title, SMALL_TEXT_PX),
+                    small_baseline(layout->top, TITLE_HEIGHT, SMALL_TEXT_PX),
+                    SMALL_TEXT_PX, mutedColor);
 }
 
 // Controls on the left, position on the right.
@@ -1664,11 +1701,11 @@ static void draw_footer(const PanelLayout* layout, const char* controls,
                         const char* position) {
     draw_shader(layout->left, layout->footerTop, layout->width, 1, divider,
                 whiteMaterial);
-    float y = text_baseline(layout->footerTop + 1, FOOTER_HEIGHT, FOOTER_SCALE);
-    draw_text(controls, layout->left + PANEL_PADDING, y, FOOTER_SCALE, mutedColor);
+    float y = small_baseline(layout->footerTop + 1, FOOTER_HEIGHT, SMALL_TEXT_PX);
+    draw_small_text(controls, layout->left + PANEL_PADDING, y, SMALL_TEXT_PX, mutedColor);
     float right = layout->left + layout->width - PANEL_PADDING;
-    draw_text(position, right - text_width(position, FOOTER_SCALE), y, FOOTER_SCALE,
-              mutedColor);
+    draw_small_text(position, right - small_text_width(position, SMALL_TEXT_PX), y,
+                    SMALL_TEXT_PX, mutedColor);
 }
 
 // The value each toggle showed last frame and when it last flipped, so a flip eases the
@@ -1894,9 +1931,9 @@ static void draw_open_line(float centerY, float width, float lineGrow, float exp
 // The modal's own controls below its options, inside its border.
 static void draw_modal_footer(float left, float width, float footerTop) {
     draw_shader(left, footerTop, width, 1, divider, whiteMaterial);
-    draw_text(MODAL_CONTROLS, left + PANEL_PADDING,
-              text_baseline(footerTop + 1, FOOTER_HEIGHT, FOOTER_SCALE), FOOTER_SCALE,
-              mutedColor);
+    draw_small_text(MODAL_CONTROLS, left + PANEL_PADDING,
+                    small_baseline(footerTop + 1, FOOTER_HEIGHT, SMALL_TEXT_PX),
+                    SMALL_TEXT_PX, mutedColor);
 }
 
 // The options of modalMenu centered on centerY, with its controls in a footer of its own.
@@ -1908,8 +1945,8 @@ static void draw_modal(float centerY, int modalMenu, const char* title, bool inG
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT + listHeight + 1 + FOOTER_HEIGHT +
                    TOGGLE_BORDER;
     // Wide enough for the controls, their glyph widths are only known at runtime.
-    float width =
-        text_width(MODAL_CONTROLS, FOOTER_SCALE) + PANEL_PADDING * 2 + TOGGLE_BORDER * 2;
+    float width = small_text_width(MODAL_CONTROLS, SMALL_TEXT_PX) + PANEL_PADDING * 2 +
+                  TOGGLE_BORDER * 2;
     if (width < MODAL_WIDTH) {
         width = MODAL_WIDTH;
     }
@@ -2277,8 +2314,8 @@ static void draw_panel(float lineGrow, float expand) {
     char tag[CLAN_TAG_MAX];
     char info[128];
     float infoWidth = build_info_line(inGame, tag, info, sizeof(info));
-    float footerWidth = text_width(controls, FOOTER_SCALE) + PANEL_PADDING +
-                        text_width(position, FOOTER_SCALE);
+    float footerWidth = small_text_width(controls, SMALL_TEXT_PX) + PANEL_PADDING +
+                        small_text_width(position, SMALL_TEXT_PX);
     int width = panel_width((infoWidth > footerWidth ? infoWidth : footerWidth) +
                             PANEL_PADDING * 2);
 
@@ -2384,12 +2421,9 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
-// Scale that draws the font at the given height in screen units.
-static float px_scale(float px) { return fontHeight > 0 ? px / fontHeight : 0; }
-
 // Width of a value with every digit as "0", so a value keeps its place while its digits
 // change (the font's digits aren't all equally wide).
-static float value_slot_width(const char* value, float scale) {
+static float value_slot_width(const char* value, float px) {
     char zeros[16];
     snprintf(zeros, sizeof(zeros), "%s", value);
     for (char* c = zeros; *c; c++) {
@@ -2397,32 +2431,31 @@ static float value_slot_width(const char* value, float scale) {
             *c = '0';
         }
     }
-    return text_width(zeros, scale);
+    return small_text_width(zeros, px);
 }
 
 // One performance segment ("FRAME 17/18 ms") at x, unit may be empty. Returns its width,
 // draws it only with draw.
 static float bar_segment(const char* label, const char* value, const char* unit, float x,
                          float baseline, bool draw) {
-    float labelScale = px_scale(BAR_LABEL_PX);
-    float valueScale = px_scale(BAR_VALUE_PX);
-    float labelWidth = text_width(label, labelScale);
-    float slot = value_slot_width(value, valueScale);
-    float valueWidth = text_width(value, valueScale);
+    float labelWidth = small_text_width(label, BAR_LABEL_PX);
+    float slot = value_slot_width(value, BAR_VALUE_PX);
+    float valueWidth = small_text_width(value, BAR_VALUE_PX);
     if (slot < valueWidth) {
         slot = valueWidth;
     }
     float width = labelWidth + BAR_LABEL_GAP + slot;
     if (draw) {
-        draw_text(label, x, baseline, labelScale, mutedColor);
+        draw_small_text(label, x, baseline, BAR_LABEL_PX, mutedColor);
         // Right-aligned in its slot, so the digits stay put.
-        draw_text(value, x + width - valueWidth, baseline, valueScale, white);
+        draw_small_text(value, x + width - valueWidth, baseline, BAR_VALUE_PX, white);
     }
     if (*unit) {
         if (draw) {
-            draw_text(unit, x + width + BAR_LABEL_GAP, baseline, labelScale, mutedColor);
+            draw_small_text(unit, x + width + BAR_LABEL_GAP, baseline, BAR_LABEL_PX,
+                            mutedColor);
         }
-        width += BAR_LABEL_GAP + text_width(unit, labelScale);
+        width += BAR_LABEL_GAP + small_text_width(unit, BAR_LABEL_PX);
     }
     return width;
 }
@@ -2486,21 +2519,23 @@ static const BarPiece controlsPieces[] = {
 
 // The controls group at x; returns its width, draws it only with draw.
 static float bar_controls(float x, float baseline, bool draw) {
-    float scale = px_scale(BAR_CONTROLS_PX);
     float width = 0;
     for (int i = 0; i < (int)(sizeof(controlsPieces) / sizeof(*controlsPieces)); i++) {
         if (draw) {
-            draw_text(controlsPieces[i].text, x + width, baseline, scale,
-                      controlsPieces[i].color);
+            draw_small_text(controlsPieces[i].text, x + width, baseline, BAR_CONTROLS_PX,
+                            controlsPieces[i].color);
         }
-        width += text_width(controlsPieces[i].text, scale) + BAR_CONTROLS_GAP;
+        width +=
+            small_text_width(controlsPieces[i].text, BAR_CONTROLS_PX) + BAR_CONTROLS_GAP;
     }
     const char* title = "SILINIUM";
     if (draw) {
-        draw_spaced_text(title, x + width, baseline, scale, BAR_TITLE_SPACING, white);
+        draw_spaced_text(title, smallFont, x + width, baseline,
+                         small_scale(BAR_CONTROLS_PX), BAR_TITLE_SPACING, white);
     }
     // draw_spaced_text adds the spacing after every character, the last one included.
-    return width + text_width(title, scale) + (strlen(title) - 1) * BAR_TITLE_SPACING;
+    return width + small_text_width(title, BAR_CONTROLS_PX) +
+           (strlen(title) - 1) * BAR_TITLE_SPACING;
 }
 
 // When the bar last appeared, for its fade in.
@@ -2522,10 +2557,8 @@ static bool draw_overlay_bar(bool showPerformance, bool showControls) {
 
     float contentTop = BAR_Y + BAR_ACCENT;
     float contentHeight = BAR_HEIGHT - BAR_ACCENT;
-    float performanceBaseline =
-        text_baseline(contentTop, contentHeight, px_scale(BAR_VALUE_PX));
-    float controlsBaseline =
-        text_baseline(contentTop, contentHeight, px_scale(BAR_CONTROLS_PX));
+    float performanceBaseline = small_baseline(contentTop, contentHeight, BAR_VALUE_PX);
+    float controlsBaseline = small_baseline(contentTop, contentHeight, BAR_CONTROLS_PX);
     float performanceWidth =
         performance ? bar_performance(&values, 0, performanceBaseline, false) : 0;
     float controlsWidth = showControls ? bar_controls(0, controlsBaseline, false) : 0;
@@ -2559,6 +2592,13 @@ void host_menu_ui_draw() {
         font = R_RegisterFont(FONT, 0);
     }
     fontHeight = R_TextHeight(font);
+    if (!smallFont) {
+        smallFont = R_RegisterFont(SMALL_FONT, 0);
+        if (!smallFont) {
+            smallFont = font;
+        }
+    }
+    smallFontHeight = R_TextHeight(smallFont);
     if (!whiteMaterial) {
         whiteMaterial = Material_RegisterHandle("white", 0);
     }
