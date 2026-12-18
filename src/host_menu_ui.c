@@ -127,9 +127,10 @@ static void* arrowMaterial;
 // a console.
 #define ANIM_OPEN_US 160000
 #define ANIM_CLOSE_US 120000
-#define ANIM_SCROLL_US 100000  // below the 150 ms scroll repeat, so it settles in time
-#define ANIM_PAGE_US 140000    // tab switch, submenu in/out, tab underline
-#define ANIM_RESIZE_US 200000  // panel width and height
+#define ANIM_SCROLL_US 100000   // below the 150 ms scroll repeat, so it settles in time
+#define ANIM_PAGE_US 140000     // tab switch, submenu in/out, tab underline
+#define ANIM_RESIZE_US 200000   // panel width and height
+#define ANIM_PAGE_OUT_US 60000  // the previous page fades out early in a page switch
 #define ANIM_MODAL_US 120000
 #define ANIM_TOGGLE_US 100000
 #define ANIM_STATUS_IN_US 150000
@@ -1982,6 +1983,27 @@ static Tween panelWidth = {.easeInOut = true};
 static Tween panelRows = {.easeInOut = true};
 static Tween listBar;
 
+// A list page as drawn, kept so the previous one can fade out after a switch. menu is -1
+// when there is none.
+typedef struct ListPage {
+    int menu;
+    int party;
+    bool notHost;
+    float barRow;
+} ListPage;
+static ListPage lastPage = {.menu = -1};
+static ListPage leavingPage = {.menu = -1};
+
+static void draw_list(const PanelLayout* layout, const ListPage* page, float shift,
+                      bool inGame) {
+    if (page->menu == HOST_MENU_PLAYERS) {
+        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->barRow);
+        return;
+    }
+    draw_options(page->menu, inGame, layout->left, layout->width, shift, layout->listTop,
+                 page->barRow, layout->footerTop - LIST_PADDING);
+}
+
 static int page_direction(int from, int to) {
     if (is_tab(from) && is_tab(to)) {
         int step = (tab_index(to) - tab_index(from) + TAB_COUNT) % TAB_COUNT;
@@ -2053,6 +2075,10 @@ static void draw_panel(float alpha, float slide) {
         bool slideIn = shownPage != -1 && !snapAnimations;
         pageDirection = slideIn ? page_direction(shownPage, boxMenu) : 0;
         pageTime = slideIn ? frameTime : 0;
+        leavingPage = lastPage;
+        if (!slideIn) {
+            leavingPage.menu = -1;
+        }
         shownPage = boxMenu;
         tween_snap(&listBar, cursor_row(boxMenu, inGame));
     }
@@ -2071,18 +2097,23 @@ static void draw_panel(float alpha, float slide) {
     draw_header(&layout, tag, info, tab_index(m));
     draw_footer(&layout, controls, position);
 
+    // The previous page's rows fade out quickly, sliding the other way, so the panel
+    // doesn't sit empty while it resizes.
+    float fadeOut = ease_out(anim_progress(pageTime, ANIM_PAGE_OUT_US));
+    if (leavingPage.menu != -1 && fadeOut < 1) {
+        drawAlpha = alpha * (1 - fadeOut);
+        draw_list(&layout, &leavingPage, -pageDirection * fadeOut * ANIM_PAGE_SLIDE,
+                  inGame);
+    }
+
     // A new page's rows fade in while their content slides into place. The selection bar
     // only fades, so it stays inside the panel.
     float page = ease_out(anim_progress(pageTime, ANIM_PAGE_US));
     float shift = pageDirection * (1 - page) * ANIM_PAGE_SLIDE;
     drawAlpha = alpha * page;
     draw_page_label(&layout, boxMenu);
-    if (players) {
-        draw_player_list(&layout, shift, party, inGame, notHost, barRow);
-    } else {
-        draw_options(boxMenu, inGame, layout.left, layout.width, shift, layout.listTop,
-                     barRow, layout.footerTop - LIST_PADDING);
-    }
+    lastPage = (ListPage){boxMenu, party, notHost, barRow};
+    draw_list(&layout, &lastPage, shift, inGame);
     drawAlpha = alpha;
     draw_modal_animated(&layout, m, party, inGame);
     drawAlpha = 1;
