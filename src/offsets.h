@@ -404,7 +404,8 @@
 // cg_useWeaponBasedVariableZoom (MP default 1) it cycles the current weapon's heldWeapons slot level (0..2), otherwise
 // a counter at ps + 0x59C (not handled). 0xD2FC0 picks adsZoomFov1/2/3 by that level. Names inferred (unverified).
 #define T5_PM_UpdateVariableZoom 0xAD7E0
-// (ps, weaponIndex, ?, ?), called by PlayerCmd_giveweapon (0x2D3878), which the loadout GSC uses after each spawn
+// (ps, weaponIndex, ?, ?), called by PlayerCmd_giveweapon (0x2D3878), which the loadout GSC uses after each spawn,
+// and by the item pickup paths (0x2E6F58, 0x2E9680)
 #define T5_G_GivePlayerWeapon 0x377208
 // (levelTime, randomSeed, restart, savepersist), likely per bo1-re. That map_restart passes restart != 0 is unverified
 #define T5_G_InitGame 0x2EEC80
