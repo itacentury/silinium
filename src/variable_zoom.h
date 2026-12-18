@@ -5,6 +5,10 @@
     Variable Zoom (MP only): the host remembers each player's last zoom level per
     variable zoom weapon and restores it when the weapon is given again after a death or
     a new round. Only works on the host, for every player of the match.
+
+    The levels are cleared when G_InitGame loads a new map. Keeping them across the
+    rounds of a round-based mode (SnD) assumes that the round's map_restart reaches
+    G_InitGame with restart != 0 (unverified, only testable on a console).
 */
 
 #include <stdbool.h>
