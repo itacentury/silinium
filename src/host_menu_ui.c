@@ -1932,7 +1932,7 @@ static bool modalClosing;
 static Tween modalOpen = {.linear = true};
 static int modalOpenDuration = ANIM_OPEN_US;
 static Tween modalBar;
-// Frozen while the modal fades out: by then a delete may have rebuilt the stats list (and
+// Frozen while the modal closes: by then a delete may have rebuilt the stats list (and
 // clamped its cursor) or a kick emptied the slot, so the live title would switch to
 // someone or something else.
 static char modalTitle[32];
