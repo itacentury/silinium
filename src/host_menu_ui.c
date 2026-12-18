@@ -178,6 +178,8 @@ static void* arrowMaterial;
 #define ANIM_STATUS_IN_US 150000
 #define ANIM_STATUS_OUT_US 300000
 #define ANIM_ROW_FADE_US 220000  // a row the resizing panel uncovers after a page switch
+#define ANIM_BAR_FADE_US 150000  // the overlay bar as a whole
+#define ANIM_BAR_GROUP_FADE_US 120000  // a group of the overlay bar
 // Share of the open animation in which the center line grows sideways; in the rest the
 // panel opens up and down from it.
 #define ANIM_OPEN_LINE_SHARE 0.35f
@@ -2538,8 +2540,92 @@ static float bar_controls(float x, float baseline, bool draw) {
            (strlen(title) - 1) * BAR_TITLE_SPACING;
 }
 
-// When the bar last appeared, for its fade in.
-static system_time_t barShownTime;
+// Groups of the overlay bar, left to right.
+enum { BAR_PERFORMANCE, BAR_CONTROLS, BAR_GROUP_COUNT };
+
+// Width of the bar with the given groups.
+static float bar_layout_width(const bool groups[BAR_GROUP_COUNT], float performanceWidth,
+                              float controlsWidth) {
+    float width = BAR_PADDING * 2;
+    if (groups[BAR_PERFORMANCE]) {
+        width += performanceWidth;
+    }
+    if (groups[BAR_PERFORMANCE] && groups[BAR_CONTROLS]) {
+        width += BAR_GROUP_GAP + 1 + BAR_GROUP_GAP;
+    }
+    if (groups[BAR_CONTROLS]) {
+        width += controlsWidth;
+    }
+    return width;
+}
+
+// The groups in the bar's layout. A group that is no longer wanted fades out in its place
+// before it leaves, a new one joins only then, so nothing moves; only the background
+// eases to the new width, and a new group fades in once it is wide enough.
+static bool barGroups[BAR_GROUP_COUNT];
+static Tween barGroupAlpha[BAR_GROUP_COUNT] = {{.linear = true}, {.linear = true}};
+static Tween barAlpha = {.linear = true};
+static Tween barWidth = {.easeInOut = true};
+// Drawn while the performance group fades out, after its values went stale.
+static PerformanceValues barValues;
+
+// Updates barGroups and the fades towards the wanted groups. Returns whether the groups
+// changed, so the width eases instead of jumping.
+static bool bar_update_groups(const bool wanted[BAR_GROUP_COUNT]) {
+    bool anyWanted = wanted[BAR_PERFORMANCE] || wanted[BAR_CONTROLS];
+    bool anyShown = barGroups[BAR_PERFORMANCE] || barGroups[BAR_CONTROLS];
+    if (!anyShown) {
+        // The bar appears with its groups, as a whole.
+        for (int g = 0; g < BAR_GROUP_COUNT; g++) {
+            barGroups[g] = wanted[g];
+            tween_snap(&barGroupAlpha[g], 1);
+        }
+        tween_snap(&barAlpha, 0);
+        tween_to(&barAlpha, 1, ANIM_BAR_FADE_US);
+        return false;
+    }
+    if (!anyWanted) {
+        // The bar disappears as a whole.
+        tween_to(&barAlpha, 0, ANIM_BAR_FADE_US);
+        if (tween_value(&barAlpha, ANIM_BAR_FADE_US) <= 0) {
+            barGroups[BAR_PERFORMANCE] = false;
+            barGroups[BAR_CONTROLS] = false;
+        }
+        return false;
+    }
+
+    tween_to(&barAlpha, 1, ANIM_BAR_FADE_US);
+    bool changed = false;
+    bool fadingOut = false;
+    for (int g = 0; g < BAR_GROUP_COUNT; g++) {
+        if (!barGroups[g]) {
+            continue;
+        }
+        tween_to(&barGroupAlpha[g], wanted[g] ? 1 : 0, ANIM_BAR_GROUP_FADE_US);
+        if (wanted[g]) {
+            continue;
+        }
+        if (tween_value(&barGroupAlpha[g], ANIM_BAR_GROUP_FADE_US) > 0) {
+            fadingOut = true;
+        } else {
+            barGroups[g] = false;
+            changed = true;
+        }
+    }
+    if (fadingOut) {
+        return changed;
+    }
+    for (int g = 0; g < BAR_GROUP_COUNT; g++) {
+        if (wanted[g] && !barGroups[g]) {
+            barGroups[g] = true;
+            changed = true;
+            tween_snap(&barGroupAlpha[g], 0);
+            tween_to(&barGroupAlpha[g], 1, ANIM_BAR_GROUP_FADE_US);
+            barGroupAlpha[g].start = frameTime + ANIM_RESIZE_US;  // after the resize
+        }
+    }
+    return changed;
+}
 
 // The bar at the top left with the performance values (showPerformance, if there are
 // any) and the open hint (showControls). Returns whether it is on screen, the status then
@@ -2547,12 +2633,14 @@ static system_time_t barShownTime;
 static bool draw_overlay_bar(bool showPerformance, bool showControls) {
     PerformanceValues values;
     bool performance = showPerformance && performance_values(&values);
-    if (!performance && !showControls) {
-        barShownTime = 0;
-        return false;
+    if (performance) {
+        barValues = values;
     }
-    if (!barShownTime) {
-        barShownTime = frameTime;
+    bool wanted[BAR_GROUP_COUNT] = {performance, showControls};
+    bool anyShown = barGroups[BAR_PERFORMANCE] || barGroups[BAR_CONTROLS];
+    bool changed = bar_update_groups(wanted);
+    if (!barGroups[BAR_PERFORMANCE] && !barGroups[BAR_CONTROLS]) {
+        return false;
     }
 
     float contentTop = BAR_Y + BAR_ACCENT;
@@ -2560,27 +2648,45 @@ static bool draw_overlay_bar(bool showPerformance, bool showControls) {
     float performanceBaseline = small_baseline(contentTop, contentHeight, BAR_VALUE_PX);
     float controlsBaseline = small_baseline(contentTop, contentHeight, BAR_CONTROLS_PX);
     float performanceWidth =
-        performance ? bar_performance(&values, 0, performanceBaseline, false) : 0;
-    float controlsWidth = showControls ? bar_controls(0, controlsBaseline, false) : 0;
-    bool both = performance && showControls;
-    float divider = both ? BAR_GROUP_GAP + 1 + BAR_GROUP_GAP : 0;
-    float width = BAR_PADDING + performanceWidth + divider + controlsWidth + BAR_PADDING;
+        barGroups[BAR_PERFORMANCE]
+            ? bar_performance(&barValues, 0, performanceBaseline, false)
+            : 0;
+    float controlsWidth =
+        barGroups[BAR_CONTROLS] ? bar_controls(0, controlsBaseline, false) : 0;
+    float layoutWidth = bar_layout_width(barGroups, performanceWidth, controlsWidth);
+    if (!anyShown) {
+        tween_snap(&barWidth, layoutWidth);
+    } else if (changed || anim_progress(barWidth.start, ANIM_RESIZE_US) < 1) {
+        tween_to(&barWidth, layoutWidth, ANIM_RESIZE_US);
+    } else {
+        // The content's own width changes (a digit more) don't ease.
+        tween_snap(&barWidth, layoutWidth);
+    }
+    float width = tween_value(&barWidth, ANIM_RESIZE_US);
 
-    // Fades in without moving, disappears at once.
-    drawAlpha = clamp01((float)(frameTime - barShownTime) / ANIM_STATUS_IN_US);
+    float alpha = tween_value(&barAlpha, ANIM_BAR_FADE_US);
+    float performanceAlpha =
+        tween_value(&barGroupAlpha[BAR_PERFORMANCE], ANIM_BAR_GROUP_FADE_US);
+    float controlsAlpha =
+        tween_value(&barGroupAlpha[BAR_CONTROLS], ANIM_BAR_GROUP_FADE_US);
+    drawAlpha = alpha;
     draw_shader(BAR_X, BAR_Y, width, BAR_HEIGHT, barBackground, whiteMaterial);
     draw_shader(BAR_X, BAR_Y, width, BAR_ACCENT, selection, whiteMaterial);
     float x = BAR_X + BAR_PADDING;
-    if (performance) {
-        bar_performance(&values, x, performanceBaseline, true);
+    if (barGroups[BAR_PERFORMANCE]) {
+        drawAlpha = alpha * performanceAlpha;
+        bar_performance(&barValues, x, performanceBaseline, true);
         x += performanceWidth;
     }
-    if (both) {
+    if (barGroups[BAR_PERFORMANCE] && barGroups[BAR_CONTROLS]) {
+        drawAlpha =
+            alpha * (performanceAlpha < controlsAlpha ? performanceAlpha : controlsAlpha);
         draw_shader(x + BAR_GROUP_GAP, contentTop + BAR_DIVIDER_INSET, 1,
                     contentHeight - 2 * BAR_DIVIDER_INSET, barDivider, whiteMaterial);
-        x += divider;
+        x += BAR_GROUP_GAP + 1 + BAR_GROUP_GAP;
     }
-    if (showControls) {
+    if (barGroups[BAR_CONTROLS]) {
+        drawAlpha = alpha * controlsAlpha;
         bar_controls(x, controlsBaseline, true);
     }
     drawAlpha = 1;
