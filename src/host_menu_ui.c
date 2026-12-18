@@ -16,6 +16,10 @@
 
 HostMenu hostMenu;
 
+// The .mod file in the folder when the menu was last opened in the lobby, where the mod
+// of the last load may be outdated.
+static char lobbyModName[256];
+
 static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
 static char playlistRuleBuffer[64][0x100];
@@ -941,6 +945,9 @@ void host_menu_ui_handle_input() {
         if (digital1 == CELL_PAD_CTRL_R3 && digital2 == CELL_PAD_CTRL_L1) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
+            if (!Dvar_GetBool("cl_ingame")) {
+                find_mod_file(lobbyModName);
+            }
             sys_timer_usleep(200000);
         }
         return;
@@ -1186,11 +1193,12 @@ static void draw_session_info(bool inGame) {
              lookup_name(gametypeNames, sizeof(gametypeNames) / sizeof(*gametypeNames),
                          gametype));
 
-    // The mod resolved at the last load, shown without the ".mod" extension.
-    size_t len = strlen(loader.currentModName);
+    // In game the mod of the current match, in the lobby the one the next match will
+    // load. Shown without the ".mod" extension.
+    const char* mod = inGame ? loader.currentModName : lobbyModName;
+    size_t len = strlen(mod);
     if (len > 4) {
-        snprintf(lines[2], sizeof(lines[2]), "Mod: %.*s", (int)(len - 4),
-                 loader.currentModName);
+        snprintf(lines[2], sizeof(lines[2]), "Mod: %.*s", (int)(len - 4), mod);
     } else {
         snprintf(lines[2], sizeof(lines[2]), "Mod: None");
     }

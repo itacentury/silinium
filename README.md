@@ -50,7 +50,7 @@ The loader also removes the dvar protections (read only, write protected, cheat)
 ## Host menu
 In multiplayer the loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu.c](src/host_menu.c), [src/host_menu_ui.c](src/host_menu_ui.c)). It is not available in zombies.
 
-Open it with **L1 + R3**. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back or closes. While the menu is open the game doesn't receive any button presses except Select (the sticks still work). The boxes at the top left show the host, map, gametype and the loaded mod (`None` if no `.mod` file was found at the last load).
+Open it with **L1 + R3**. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back or closes. While the menu is open the game doesn't receive any button presses except Select (the sticks still work). The boxes at the top left show the host, map, gametype and the mod: in the lobby the `.mod` file that is in the folder when the menu is opened, in game the mod loaded for the match (`None` if no `.mod` file was found).
 
 The main menu holds the options below and three submenus, **Player Menu**, **Patches** and **Account Settings**.
 

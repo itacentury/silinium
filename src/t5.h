@@ -25,6 +25,8 @@ t5nhd(char*, Scr_LoadRawFile_FastFile,
 t5nhd(void, Scr_GetChecksum, (scrChecksum_t * vmChecksum, scriptInstance_t inst));
 t5nhd(popd32, Scr_GetFunction, (const char** pName, int* type));
 
+// Writes the name of the .mod file in the mp/zm folder to name ("" if there is none).
+int find_mod_file(char* name);
 void get_or_create_mod_path(char* path);
 int apply_patches();
 int init_game();
