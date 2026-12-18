@@ -32,17 +32,14 @@ static PerformanceWindow last;
 static system_time_t windowStart;
 static system_time_t lastEnd;
 
-// The ping the scoreboard shows for the local player. As host it would be the loopback.
+// The ping of the current snapshot, not the scoreboard's: that one only updates while
+// the scoreboard is open. As host it would be the loopback.
 static int read_own_ping() {
     if (!Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE) {
         return -1;
     }
-    int clientNum = CG_CLIENTNUM;
-    if (clientNum < 0 || clientNum >= HOST_MENU_MAX_CLIENTS) {
-        return -1;
-    }
-    void* score = CG_GetLocalClientScore(0);
-    return score ? *(int*)((char*)score + T5_ScorePingOffset) : -1;
+    int snap = CG_SNAP;
+    return snap ? *(int*)(snap + T5_SnapPingOffset) : -1;
 }
 
 // LV2 syscall 383, sys_game_get_temperature (sensor 0 = Cell, 1 = RSX), as webMAN uses
@@ -178,7 +175,6 @@ bool performance_text(char* out, int size) {
 }
 
 int performance_init() {
-    t5nmi(CG_GetLocalClientScore);
     t5nmhi(SV_WakeServer);
     t5nmhi(SV_WaitServer);
 

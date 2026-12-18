@@ -16,7 +16,6 @@
 
 t5nhd(int, SV_WakeServer, (int unknown, int msec));
 t5nhd(void, SV_WaitServer, ());
-t5nd(void*, CG_GetLocalClientScore, (int localClientNum));
 
 // Installs the hooks. Returns the negative hook error.
 int performance_init();

@@ -247,6 +247,10 @@
                                       // 0xF95F8. 0 = free (FFA), 3 = spectator (values inferred, unverified)
 #define T5_CgClientNumOffset 0x0 // cg_t.clientNum, the local player's server client slot. 0x116D30 compares it in each of the
                                  // 4 local cg_t (stride 0x6B100), 0x155F7C indexes the 0x5D0 client info array with it
+#define T5_CgSnapOffset 0x28 // cg_t.snap, pointer to the current snapshot_t (0 before the first one): 0x16B7C8 (likely
+                            // CG_ProcessSnapshots, name guessed) reads snap->serverTime through it, nextSnap is at + 0x2C
+#define T5_SnapPingOffset 0x4 // int, snapshot_t.ping in ms, copied by CL_GetSnapshot (0x1A5A98) from the client snapshot
+                              // + 0x18. Measured by the client per snapshot as in Q3 (unverified for T5)
 #define T5_LobbyParty 0xD53910 // party struct (id 0 at +0x57B8), checked by Party_IsHost (0x698490) (static, unverified),
                                // the pregame lobby (verified in game)
 #define T5_GameParty 0xD5A090 // second party struct Party_IsHost checks (id 1), set up at 0x1E8B38, the private party
@@ -599,7 +603,7 @@
 #define T5_SV_WaitServer 0x3F0650
 // (localClientNum) -> the scoreboard entry of cg.clientNum (cg + clientNum * 0x5D0 + 0x5DB58, client info + 0x60), NULL
 // while that client info isn't valid. Its first int is the ping the scoreboard's ping graph draws (0x140234). Name and
-// layout inferred (bo1-re), whether the ping updates while the scoreboard is closed is unverified.
+// layout inferred (bo1-re). The ping only updates while the scoreboard is open (stays 0 otherwise, seen on console).
 #define T5_CG_GetLocalClientScore 0x13D1D8
 #define T5_ScorePingOffset 0x0
 // Byte, voice off while set. 0x26D218 sets it to sceNpManagerGetChatRestrictionFlag() != 0 (PSN chat restriction).

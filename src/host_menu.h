@@ -17,6 +17,7 @@
 // Game memory is accessed by raw offset.
 #define CG_CLIENTINFO_BASE (*(int*)T5_CgClientInfoBase)
 #define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + T5_CgClientNumOffset))
+#define CG_SNAP (*(int*)(CG_CLIENTINFO_BASE + T5_CgSnapOffset))
 #define CG_CLIENT_NAME(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB04))
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
