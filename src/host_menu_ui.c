@@ -1187,13 +1187,13 @@ static void draw_session_info(bool inGame) {
                          gametype));
 
     // The mod resolved at the last load, shown without the ".mod" extension.
-    char mod[64];
-    snprintf(mod, sizeof(mod), "%s", loader.currentModName);
-    size_t len = strlen(mod);
+    size_t len = strlen(loader.currentModName);
     if (len > 4) {
-        mod[len - 4] = 0;
+        snprintf(lines[2], sizeof(lines[2]), "Mod: %.*s", (int)(len - 4),
+                 loader.currentModName);
+    } else {
+        snprintf(lines[2], sizeof(lines[2]), "Mod: None");
     }
-    snprintf(lines[2], sizeof(lines[2]), "Mod: %s", *mod ? mod : "None");
 
     float step = R_TextHeight(font) * 0.5f + 10;
     draw_text_box(hostLine, 10, 20 + step, 0.5f);
