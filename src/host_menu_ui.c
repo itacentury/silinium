@@ -16,6 +16,12 @@
 
 HostMenu hostMenu;
 
+// The .mod file in the folder when the menu was last opened in the lobby or returned to
+// it from a match, where the mod of the last load may be outdated.
+static char lobbyModName[256];
+// cl_ingame on the previous input poll while the menu was open.
+static bool wasInGame;
+
 static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
 static char playlistRuleBuffer[64][0x100];
@@ -941,6 +947,10 @@ void host_menu_ui_handle_input() {
         if (digital1 == CELL_PAD_CTRL_R3 && digital2 == CELL_PAD_CTRL_L1) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
+            wasInGame = Dvar_GetBool("cl_ingame");
+            if (!wasInGame) {
+                find_mod_file(lobbyModName);
+            }
             sys_timer_usleep(200000);
         }
         return;
@@ -948,6 +958,11 @@ void host_menu_ui_handle_input() {
 
     close_stale_player_modal();
     bool inGame = Dvar_GetBool("cl_ingame");
+    // The menu stays open when a match ends, so the lobby line needs a fresh scan.
+    if (wasInGame && !inGame) {
+        find_mod_file(lobbyModName);
+    }
+    wasInGame = inGame;
     close_stale_stats_menu(inGame);
     int m = hostMenu.current;
     HostMenuOption* option = &hostMenu.options[m][hostMenu.cursor[m]];
@@ -1161,7 +1176,7 @@ static void host_clan_tag(bool inGame, const char* host, char* out) {
     }
 }
 
-// Host, map and gametype, one box each below the controls box.
+// Host, map, gametype and mod, one box each below the controls box.
 static void draw_session_info(bool inGame) {
     const char* map = inGame ? "" : dvar_string("ui_mapname");
     const char* gametype = inGame ? "" : dvar_string("ui_gametype");
@@ -1179,16 +1194,28 @@ static void draw_session_info(bool inGame) {
     }
     char hostLine[CLAN_TAG_MAX + 64];
     snprintf(hostLine, sizeof(hostLine), "Host: %s%s", tag, *host ? host : "-");
-    char lines[2][64];
+    char lines[3][64];
     snprintf(lines[0], sizeof(lines[0]), "Map: %s",
              lookup_name(mapNames, sizeof(mapNames) / sizeof(*mapNames), map));
     snprintf(lines[1], sizeof(lines[1]), "Gametype: %s",
              lookup_name(gametypeNames, sizeof(gametypeNames) / sizeof(*gametypeNames),
                          gametype));
 
+    // In game the mod of the current match, in the lobby the one the next match will
+    // load. Shown without the ".mod" extension. A non-host only knows its own mod, not
+    // the server's.
+    const char* mod = inGame ? loader.currentModName : lobbyModName;
+    const char* label = can_manage_players(inGame) ? "Mod" : "Local mod";
+    size_t len = strlen(mod);
+    if (len > 4) {
+        snprintf(lines[2], sizeof(lines[2]), "%s: %.*s", label, (int)(len - 4), mod);
+    } else {
+        snprintf(lines[2], sizeof(lines[2]), "%s: None", label);
+    }
+
     float step = R_TextHeight(font) * 0.5f + 10;
     draw_text_box(hostLine, 10, 20 + step, 0.5f);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         draw_text_box(lines[i], 10, 20 + (i + 2) * step, 0.5f);
     }
 }

@@ -35,7 +35,7 @@ The sources are formatted with clang-format 20 (`.clang-format`, checked by CI w
 CI (`.github/workflows/format.yml`) only checks the formatting. It does not build, because the PS3 SDK cannot be redistributed, so build locally before pushing.
 
 ## Usage
-Create a folder in `/dev_hdd0/tmp/Silinium/mp` or `/dev_hdd0/tmp/Silinium/zm`. Beside your created folder create a .mod file that has the same name as your mod to enable it.
+Create a folder in `/dev_hdd0/tmp/Silinium/mp` or `/dev_hdd0/tmp/Silinium/zm`. Beside your created folder create a .mod file that has the same name as your mod to enable it. Keep only one `.mod` file per folder: with several, which one is used depends on the order the file system lists them in.
 
 Files in the mod folder **replace the game scripts (GSC/CSC) with the same path**, like InfinityOps does with `/dev_hdd0/tmp/raw`. For example `/dev_hdd0/tmp/Silinium/mp/welcome/maps/mp/gametypes/_clientids.gsc` replaces `maps/mp/gametypes/_clientids.gsc`. Only scripts the game loads through `Scr_LoadRawFile_FastFile` are replaced; other rawfiles such as `.cfg` files, string tables or menus are not. The game loads and starts the replaced scripts itself, so there is no `main.gsc` entry point anymore. New files are loaded too when a replaced script includes them.
 
@@ -50,7 +50,7 @@ The loader also removes the dvar protections (read only, write protected, cheat)
 ## Host menu
 In multiplayer the loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu.c](src/host_menu.c), [src/host_menu_ui.c](src/host_menu_ui.c)). It is not available in zombies.
 
-Open it with **L1 + R3**. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back or closes. While the menu is open the game doesn't receive any button presses except Select (the sticks still work).
+Open it with **L1 + R3**. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back or closes. While the menu is open the game doesn't receive any button presses except Select (the sticks still work). The boxes at the top left show the host, map, gametype and the mod: in the lobby the `.mod` file that is in the folder when the menu is opened, in game the mod loaded for the match (`None` if no mod was found, e.g. no `.mod` file or the scripts folder couldn't be opened). If you are not the host, the line reads `Local mod`, because it shows your console's mod, not the server's.
 
 The main menu holds the options below and three submenus, **Player Menu**, **Patches** and **Account Settings**.
 
