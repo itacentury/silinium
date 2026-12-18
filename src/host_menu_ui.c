@@ -2032,6 +2032,10 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
     revealBottom = bandBottom;
 }
 
+// \x05 is L1 (as in the open prompt); \x06 as R1 is inferred from the order of the
+// button glyphs (unverified).
+#define TAB_HINT "\x05\x06 Tab"
+
 // The footer's controls for menu m.
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
                            int size) {
@@ -2039,8 +2043,7 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
         snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back");
         return;
     }
-    // The R1 glyph is unknown, so the tab keys are spelled out.
-    const char* exitHint = "\x02 Exit  L1/R1 Tab";
+    const char* exitHint = "\x02 Exit  " TAB_HINT;
     if (m != HOST_MENU_PLAYERS) {
         snprintf(out, size, "\x14\x15\x16\x17 Scroll/Rotate  \x01 Select  %s", exitHint);
         return;
