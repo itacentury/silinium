@@ -938,7 +938,7 @@ void host_menu_ui_handle_input() {
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
 
     if (!hostMenu.open) {
-        if (digital1 == CELL_PAD_CTRL_R3 && digital2 == CELL_PAD_CTRL_L1) {
+        if (digital1 == CELL_PAD_CTRL_SELECT && digital2 == CELL_PAD_CTRL_L1) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
             sys_timer_usleep(200000);
@@ -1438,7 +1438,9 @@ void host_menu_ui_draw() {
     if (!hostMenu.open) {
         playerListWidth = 0;
         if (hostMenu.showControls) {
-            draw_text_box("Press \x05 + \x11 to Open Silinium", 10, 20, 0.5f);
+            // \x0F as the Select glyph is inferred from the button glyph order (\x05 L1,
+            // \x11 R3, \x14 D-pad up), unverified.
+            draw_text_box("Press \x05 + \x0F to Open Silinium", 10, 20, 0.5f);
         }
         draw_status(hostMenu.showControls ? 1 : 0);
         return;
