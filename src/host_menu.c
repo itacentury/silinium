@@ -339,6 +339,21 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
     if (res == CELL_PAD_OK && data->len > 0) {
         memcpy(&hostMenu.pad, data, sizeof(CellPadData));
 
+        // The Triangle of the open combo would open the friends menu in the lobby and
+        // switch the weapon in game. The menu thread only sets hostMenu.open later, so
+        // it is hidden from the game until released. Only the exact combo counts.
+        static bool hideTriangle = false;
+        uint16_t digital1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL1];
+        uint16_t digital2 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2];
+        if (!(digital2 & CELL_PAD_CTRL_TRIANGLE)) {
+            hideTriangle = false;
+        } else if (!hostMenu.open && host_menu_open_combo(digital1, digital2)) {
+            hideTriangle = true;
+        }
+        if (hideTriangle) {
+            data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] &= ~CELL_PAD_CTRL_TRIANGLE;
+        }
+
         // Hide all buttons except Select from the game while the menu is open (sticks
         // stay active).
         if (hostMenu.open) {
