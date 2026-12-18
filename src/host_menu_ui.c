@@ -133,7 +133,6 @@ static void* arrowMaterial;
 #define ANIM_PAGE_US 140000     // tab switch, submenu in/out, tab underline
 #define ANIM_RESIZE_US 200000   // panel width and height
 #define ANIM_PAGE_OUT_US 60000  // the previous page fades out early in a page switch
-#define ANIM_MODAL_US 120000
 #define ANIM_TOGGLE_US 100000
 #define ANIM_STATUS_IN_US 150000
 #define ANIM_STATUS_OUT_US 300000
@@ -145,7 +144,6 @@ static void* arrowMaterial;
 // A new page's rows come in from this far left or right; no farther than the padding, so
 // they stay inside the panel.
 #define ANIM_PAGE_SLIDE PANEL_PADDING
-#define ANIM_MODAL_SLIDE 6.0f
 
 // Time of the frame being drawn, read once per frame so all animations agree.
 static system_time_t frameTime;
@@ -1803,12 +1801,34 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
     revealBottom = bandBottom;
 }
 
+// The phases of the open and close animation at progress (0..1, linear): first a line
+// grows sideways by lineGrow, then the box opens up and down from it by expand.
+static void open_phases(float progress, float* lineGrow, float* expand) {
+    *lineGrow = ease_in_out(clamp01(progress / ANIM_OPEN_LINE_SHARE));
+    *expand = ease_in_out(
+        clamp01((progress - ANIM_OPEN_LINE_SHARE) / (1 - ANIM_OPEN_LINE_SHARE)));
+}
+
+// The line of the open animation, centered at centerY in a box width wide. Fades as the
+// box opens, so it doesn't sit on top of the content.
+static void draw_open_line(float centerY, float width, float lineGrow, float expand) {
+    if (expand >= 1) {
+        return;
+    }
+    float lineWidth = width * lineGrow;
+    float outerAlpha = drawAlpha;
+    drawAlpha *= 1 - expand;
+    draw_shader(PANEL_CENTER_X - lineWidth / 2, centerY - ANIM_OPEN_LINE_HEIGHT / 2,
+                lineWidth, ANIM_OPEN_LINE_HEIGHT, selection, whiteMaterial);
+    drawAlpha = outerAlpha;
+}
+
 // The options of modalMenu below list row listRow, or above it when they would reach
 // past the bottom of the panel and fit above it within the list, so they never cover the
-// header on short lists. alpha and slide (pushed down by it) animate it in and out,
+// header on short lists. lineGrow and expand open and close it like the panel,
 // barRow is its selection bar.
 static void draw_modal(const PanelLayout* layout, int listRow, int modalMenu,
-                       const char* title, bool inGame, float alpha, float slide,
+                       const char* title, bool inGame, float lineGrow, float expand,
                        float barRow) {
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT +
                    visible_option_count(modalMenu, inGame) * ROW_HEIGHT + LIST_PADDING +
@@ -1818,11 +1838,23 @@ static void draw_modal(const PanelLayout* layout, int listRow, int modalMenu,
     if (y + height > layout->bottom && rowTop - height >= layout->listTop) {
         y = rowTop - height;
     }
-    y += slide;
     float left = PANEL_CENTER_X - MODAL_WIDTH / 2;
 
-    float panelAlpha = drawAlpha;
-    drawAlpha *= alpha;
+    float centerY = y + height / 2;
+    draw_open_line(centerY, MODAL_WIDTH, lineGrow, expand);
+    if (expand <= 0) {
+        return;
+    }
+    // Within the band it is already limited to, as the panel may still be opening.
+    float outerTop = revealTop;
+    float outerBottom = revealBottom;
+    float halfHeight = height / 2 * expand;
+    if (centerY - halfHeight > revealTop) {
+        revealTop = centerY - halfHeight;
+    }
+    if (centerY + halfHeight < revealBottom) {
+        revealBottom = centerY + halfHeight;
+    }
     draw_shader(left, y, MODAL_WIDTH, height, modalBackground, whiteMaterial);
     draw_outline(left, y, MODAL_WIDTH, height, TOGGLE_BORDER, selection);
     draw_text(title, PANEL_CENTER_X - text_width(title, MODAL_TITLE_SCALE) / 2,
@@ -1831,14 +1863,17 @@ static void draw_modal(const PanelLayout* layout, int listRow, int modalMenu,
     // Inside the border, so the selection bar doesn't cover it.
     draw_options(modalMenu, inGame, left + TOGGLE_BORDER, MODAL_WIDTH - TOGGLE_BORDER * 2,
                  0, y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT, barRow, y + height, 0);
-    drawAlpha = panelAlpha;
+    revealTop = outerTop;
+    revealBottom = outerBottom;
 }
 
-// The modal over the list it was opened from: fades in when it opens, and out when it is
-// left while that list is still shown. Its selection bar slides like the list's.
+// The modal over the list it was opened from: opens like the panel, and closes like it
+// when it is left while that list is still shown. Its selection bar slides like the
+// list's. The duration is that of the running animation, as for the panel.
 static int shownModal = -1;
 static bool modalClosing;
-static Tween modalAlpha;
+static Tween modalOpen = {.linear = true};
+static int modalOpenDuration = ANIM_OPEN_US;
 static Tween modalBar;
 // Frozen while the modal fades out: by then a delete may have rebuilt the stats list (and
 // clamped its cursor) or a kick emptied the slot, so the live title would switch to
@@ -1850,24 +1885,26 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
                                 bool inGame) {
     bool modal = m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE;
     if (modal && (m != shownModal || modalClosing)) {
-        // A reopen during the fade out continues from the alpha on screen.
+        // A reopen during the close continues from the state on screen.
         if (m != shownModal) {
-            tween_snap(&modalAlpha, 0);
+            tween_snap(&modalOpen, 0);
         }
         shownModal = m;
         modalClosing = false;
-        tween_to(&modalAlpha, 1, ANIM_MODAL_US);
+        tween_to(&modalOpen, 1, modalOpenDuration);
+        modalOpenDuration = ANIM_OPEN_US;
         tween_snap(&modalBar, cursor_row(m, inGame));
     } else if (!modal && shownModal != -1 && !modalClosing) {
         modalClosing = true;
-        tween_to(&modalAlpha, 0, ANIM_MODAL_US);
+        tween_to(&modalOpen, 0, modalOpenDuration);
+        modalOpenDuration = ANIM_CLOSE_US;
     }
     if (shownModal == -1) {
         return;
     }
     int listMenu = hostMenu.parent[shownModal];
-    float alpha = tween_value(&modalAlpha, ANIM_MODAL_US);
-    if (modalClosing && (alpha <= 0 || m != listMenu)) {
+    float progress = tween_value(&modalOpen, modalOpenDuration);
+    if (modalClosing && (progress <= 0 || m != listMenu)) {
         shownModal = -1;
         return;
     }
@@ -1885,8 +1922,11 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
         snprintf(modalTitle, sizeof(modalTitle), "%s", title);
         modalRow = cursor_row(listMenu, inGame);
     }
-    draw_modal(layout, modalRow, shownModal, modalTitle, inGame, alpha,
-               (1 - alpha) * ANIM_MODAL_SLIDE, barRow);
+    float lineGrow;
+    float expand;
+    open_phases(progress, &lineGrow, &expand);
+    draw_modal(layout, modalRow, shownModal, modalTitle, inGame, lineGrow, expand,
+               barRow);
 }
 
 // Drawn in the given left column row: the top row while the menu is open,
@@ -2190,13 +2230,7 @@ static void draw_panel(float lineGrow, float expand) {
     lastPage = (ListPage){boxMenu, party, notHost, barRow};
 
     float centerY = (layout.top + layout.bottom) / 2;
-    if (expand < 1) {
-        // Fades as the panel opens, so it doesn't sit on top of the content.
-        float lineWidth = layout.width * lineGrow;
-        drawAlpha = 1 - expand;
-        draw_shader(PANEL_CENTER_X - lineWidth / 2, centerY - ANIM_OPEN_LINE_HEIGHT / 2,
-                    lineWidth, ANIM_OPEN_LINE_HEIGHT, selection, whiteMaterial);
-    }
+    draw_open_line(centerY, layout.width, lineGrow, expand);
     if (expand <= 0) {
         drawAlpha = 1;
         return;
@@ -2246,9 +2280,9 @@ static Tween menuOpen = {.linear = true};
 static int menuOpenDuration = ANIM_OPEN_US;
 
 static void draw_panel_animated(float progress) {
-    float lineGrow = ease_in_out(clamp01(progress / ANIM_OPEN_LINE_SHARE));
-    float expand = ease_in_out(
-        clamp01((progress - ANIM_OPEN_LINE_SHARE) / (1 - ANIM_OPEN_LINE_SHARE)));
+    float lineGrow;
+    float expand;
+    open_phases(progress, &lineGrow, &expand);
     draw_panel(lineGrow, expand);
 }
 
