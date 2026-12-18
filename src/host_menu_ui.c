@@ -933,15 +933,27 @@ static bool can_unban_all(int m, bool inGame) {
            host_menu_ban_count() > 0;
 }
 
+// Set when the menu opens, cleared once every button is up.
+static bool waitRelease;
+
 void host_menu_ui_handle_input() {
     uint16_t digital1 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL1];
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
 
     if (!hostMenu.open) {
-        if (digital1 == CELL_PAD_CTRL_R3 && digital2 == CELL_PAD_CTRL_L1) {
+        if (host_menu_open_combo(digital1, digital2)) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
+            waitRelease = true;
             sys_timer_usleep(200000);
+        }
+        return;
+    }
+
+    // The open combo includes D-pad left, which would decrement an INT option while held.
+    if (waitRelease) {
+        if (digital1 == 0 && digital2 == 0) {
+            waitRelease = false;
         }
         return;
     }
@@ -1438,7 +1450,7 @@ void host_menu_ui_draw() {
     if (!hostMenu.open) {
         playerListWidth = 0;
         if (hostMenu.showControls) {
-            draw_text_box("Press \x05 + \x11 to Open Silinium", 10, 20, 0.5f);
+            draw_text_box("Press \x05 + \x16 + \x04 to Open Silinium", 10, 20, 0.5f);
         }
         draw_status(hostMenu.showControls ? 1 : 0);
         return;
