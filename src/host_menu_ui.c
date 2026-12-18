@@ -2315,8 +2315,8 @@ static void draw_panel(float lineGrow, float expand) {
     drawAlpha = page;
     draw_page_label(&layout, boxMenu);
     draw_list(&layout, &lastPage, shift, inGame, rowFades);
-    // On short lists the modal reaches past the panel, so once the panel is fully open it
-    // isn't clipped to the band; while it opens or closes, the modal is clipped with it.
+    // Once the panel is fully open the modal isn't clipped to the band; while it opens or
+    // closes, the modal is clipped with it.
     if (expand >= 1) {
         reset_reveal_band();
     }
