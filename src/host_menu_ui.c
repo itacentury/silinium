@@ -1078,13 +1078,10 @@ int host_menu_ui_init() {
     hostMenu.friendsAsParty = true;
     hostMenu.playersToStart = 4;
     hostMenu.maxPlayers = 12;
-    hostMenu.profiler = true;
 
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Show Controls", HOST_MENU_TYPE_BOOL,
                &hostMenu.showControls, 0, 0, nothing);
-    add_option(HOST_MENU_MAIN, "Frame Profiler", HOST_MENU_TYPE_BOOL, &hostMenu.profiler,
-               0, 0, nothing);
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
@@ -1118,6 +1115,8 @@ int host_menu_ui_init() {
         ->visible = anti_god_classes_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
+    add_option(HOST_MENU_PATCHES, "Frame Profiler", HOST_MENU_TYPE_BOOL,
+               &hostMenu.profiler, 0, 0, nothing);
 
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
