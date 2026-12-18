@@ -1080,10 +1080,6 @@ int host_menu_ui_init() {
     hostMenu.maxPlayers = 12;
 
     init_tab(HOST_MENU_MAIN, "MAIN");
-    add_option(HOST_MENU_MAIN, "Show Controls", HOST_MENU_TYPE_BOOL,
-               &hostMenu.showControls, 0, 0, nothing);
-    add_option(HOST_MENU_MAIN, "Show Performance", HOST_MENU_TYPE_BOOL,
-               &hostMenu.showPerformance, 0, 0, nothing);
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
@@ -1100,6 +1096,12 @@ int host_menu_ui_init() {
     option->valueText = gametype_value_text;
     add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
         ->inGameOnly = true;
+    // Last, so the default-on Show Controls is one scroll up from the top (the cursor
+    // wraps).
+    add_option(HOST_MENU_MAIN, "Show Performance", HOST_MENU_TYPE_BOOL,
+               &hostMenu.showPerformance, 0, 0, nothing);
+    add_option(HOST_MENU_MAIN, "Show Controls", HOST_MENU_TYPE_BOOL,
+               &hostMenu.showControls, 0, 0, nothing);
 
     init_tab(HOST_MENU_PATCHES, "PATCHES");
     add_option(HOST_MENU_PATCHES, "Disable Voice Chat", HOST_MENU_TYPE_BOOL,
