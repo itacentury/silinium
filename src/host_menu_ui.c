@@ -1686,7 +1686,8 @@ static float clip_reveal_bottom(float bottom) {
 
 // When each row of the shown list page came into view. The rows in view right at a page
 // switch come in with the page; rows the growing panel uncovers later fade in on their
-// own, so they don't pop up at full opacity.
+// own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
+// come in with the page: the switch frame of an open draws only the line, no rows.
 #define LIST_MAX_ROWS                                                      \
     (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
                                                    : HOST_MENU_MAX_CLIENTS)
@@ -1696,6 +1697,8 @@ typedef struct RowFade {
 } RowFade;
 static RowFade rowFades[LIST_MAX_ROWS];
 static system_time_t rowFadesPageTime;
+// Set while the open animation runs.
+static bool panelOpening;
 
 static void row_fades_reset() {
     for (int i = 0; i < LIST_MAX_ROWS; i++) {
@@ -1712,7 +1715,7 @@ static float row_fade_in(RowFade* fades, int row) {
     RowFade* fade = &fades[row];
     if (!fade->shown) {
         fade->shown = true;
-        bool withPage = snapAnimations || frameTime == rowFadesPageTime;
+        bool withPage = snapAnimations || panelOpening || frameTime == rowFadesPageTime;
         fade->since = withPage ? 0 : frameTime;
     }
     // Soft start, so the row doesn't jump to half opacity in its first frames.
@@ -2312,6 +2315,7 @@ static void draw_panel_animated(float progress) {
     float lineGrow;
     float expand;
     open_phases(progress, &lineGrow, &expand);
+    panelOpening = shownOpen && progress < 1;
     draw_panel(lineGrow, expand);
 }
 
