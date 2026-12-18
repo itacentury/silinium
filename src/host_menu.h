@@ -17,6 +17,7 @@
 // Game memory is accessed by raw offset.
 #define CG_CLIENTINFO_BASE (*(int*)T5_CgClientInfoBase)
 #define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + T5_CgClientNumOffset))
+#define CG_SNAP (*(int*)(CG_CLIENTINFO_BASE + T5_CgSnapOffset))
 #define CG_CLIENT_NAME(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB04))
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
@@ -50,11 +51,18 @@
 
 #define G_ENTITY(clientNum) ((void*)(T5_GEntities + (clientNum) * T5_GEntitySize))
 #define G_ENTITY_NUM(ent) (((int)(ent) - T5_GEntities) / T5_GEntitySize)
-#define SV_CLIENTS (*(int*)T5_SvClients)  // 0 while no server runs
+// 0 while no server runs, but not only then: a non-host in a match has it set too (seen
+// on the console). Whether the local machine hosts is sv_running.
+#define SV_CLIENTS (*(int*)T5_SvClients)
 #define SV_CLIENT(i) (SV_CLIENTS + (i) * T5_ClientSize)
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
 #define SV_CLIENT_IN_USE(i) \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+// An active client connected over the network, the ones the game's own ping checks count.
+#define SV_CLIENT_REMOTE_ACTIVE(i)                                           \
+    (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) == T5_ClientStateActive && \
+     *(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset) == T5_NetAddressTypeIp)
+#define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
 // The session's client table, indexed by client number. Field meanings are unverified,
 // see offsets.h.
 #define SESSION_CLIENT(i) (T5_SessionClients + (i) * T5_SessionClientSize)
@@ -122,6 +130,8 @@ bool host_menu_ready();
 bool host_menu_open_combo(uint16_t digital1, uint16_t digital2);
 // The party struct is active.
 bool host_menu_party_active(int party);
+// The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS.
+int host_menu_max_clients();
 // Both party structs are active, so the player list can switch between them.
 bool host_menu_lobby_parties_both_active();
 // The party of the pregame lobby the player list shows, 0 outside a lobby.

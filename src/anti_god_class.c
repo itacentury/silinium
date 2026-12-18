@@ -68,18 +68,6 @@ static bool fix_classes(uint8_t* stats) {
     return fixed;
 }
 
-static int max_clients() {
-    dvar_s* maxClients = Dvar_FindVar("sv_maxclients");
-    if (!maxClients) {
-        return 0;
-    }
-    int count = maxClients->current.integer;
-    if (count < 0) {
-        return 0;
-    }
-    return count < HOST_MENU_MAX_CLIENTS ? count : HOST_MENU_MAX_CLIENTS;
-}
-
 // From the userinfo: the check mostly runs on connect, when the host's cgame client info
 // doesn't hold this client yet, it's empty or still has the previous one's name.
 static void format_client_name(char* out, int size, int clientNum, int client) {
@@ -316,7 +304,7 @@ void SV_ReceiveStats_Hook(uint64_t from0, uint64_t from1, uint64_t from2, void* 
         return;
     }
 
-    int count = max_clients();
+    int count = host_menu_max_clients();
     bool complete[HOST_MENU_MAX_CLIENTS];
     for (int i = 0; i < count; i++) {
         complete[i] = CLIENT_STATS_MASK(SV_CLIENT(i)) == T5_ClientStatsMaskComplete;
@@ -350,7 +338,7 @@ void anti_god_class_check_clients() {
         return;
     }
 
-    int count = max_clients();
+    int count = host_menu_max_clients();
     for (int i = 0; i < count; i++) {
         bool isComplete = CLIENT_STATS_MASK(SV_CLIENT(i)) == T5_ClientStatsMaskComplete;
         if (!isComplete || !client_in_use(i) || !check_client_classes(i, SV_CLIENT(i))) {

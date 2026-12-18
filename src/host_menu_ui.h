@@ -118,6 +118,10 @@ typedef struct HostMenu {
     // Load and Delete wait while set, save and load share the file buffer.
     bool statsLoadPending;
     StatsFileProfile loadedProfile;
+
+    // Host performance.
+    bool showPerformance;   // performance overlay, see performance.h
+    bool disableVoiceChat;  // see voice_chat.h
 } HostMenu;
 
 extern HostMenu hostMenu;

@@ -14,9 +14,12 @@
 #include "cshook.h"
 #include "friend_party.h"
 #include "host_menu_ui.h"
+#include "np_cache.h"
 #include "party_map.h"
+#include "performance.h"
 #include "t5.h"
 #include "utils.h"
+#include "voice_chat.h"
 
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
 
@@ -36,6 +39,18 @@ static bool is_host(int clientNum) {
 
 bool host_menu_party_is_local_host(int party) {
     return host_menu_party_active(party) && *(int*)(party + T5_PartyIsHostOffset);
+}
+
+int host_menu_max_clients() {
+    dvar_s* maxClients = Dvar_FindVar("sv_maxclients");
+    if (!maxClients) {
+        return 0;
+    }
+    int count = maxClients->current.integer;
+    if (count < 0) {
+        return 0;
+    }
+    return count < HOST_MENU_MAX_CLIENTS ? count : HOST_MENU_MAX_CLIENTS;
 }
 
 bool host_menu_lobby_parties_both_active() {
@@ -771,7 +786,9 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         hostMenu.statsLoadPending = false;
     }
 
+    np_cache_update();
     bool inGame = Dvar_GetBool("cl_ingame");
+    voice_chat_update();
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
     // Keyboards stay pending until the game's previous one is unloaded.
@@ -1122,6 +1139,15 @@ int host_menu_init() {
 
     if ((res = init_host_menu_hooks()) < 0) {
         return res;
+    }
+    // Optional, the menu works without it.
+    if ((res = performance_init()) < 0) {
+        hostMenu.showPerformance = false;
+        printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
+    }
+    // Optional, voice_chat_update still sets the flag every frame without it.
+    if ((res = voice_chat_init()) < 0) {
+        printf(T5ERROR "Voice chat init failed (0x%08X).", res);
     }
     // Optional protection, the menu works without it.
     if ((res = anti_god_class_init()) < 0) {
