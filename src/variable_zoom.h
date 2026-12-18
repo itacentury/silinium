@@ -4,7 +4,8 @@
 /*
     Variable Zoom (MP only): the host remembers each player's last zoom level per
     variable zoom weapon and restores it when the weapon is given again after a death or
-    a new round. Only works on the host, for every player of the match.
+    a new round. Only works on the host. The levels are kept per client slot, so a
+    player who leaves and rejoins into another slot starts over.
 
     The levels are cleared when G_InitGame loads a new map. Keeping them across the
     rounds of a round-based mode (SnD) assumes that the round's map_restart reaches
