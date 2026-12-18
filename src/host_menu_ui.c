@@ -1659,16 +1659,21 @@ static float row_reveal(float rowTop, float bottom) {
     return clamp01((bottom + 0.5f - rowTop) / ROW_HEIGHT);
 }
 
-// The selection bar at barTop, cut off at bottom while the panel resizes.
-static void draw_selection_bar(float left, float barTop, float width, float bottom) {
-    float height = bottom + 0.5f - barTop;
-    if (height > ROW_HEIGHT) {
-        height = ROW_HEIGHT;
+// Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
+// the baseline reaches it, so text, which can't be clipped, never reaches the footer
+// divider LIST_PADDING below (that descenders fit in that gap is unverified).
+static float row_text_reveal(float y, float bottom) {
+    float fade = (ROW_HEIGHT - R_TextHeight(font) * ROW_SCALE * TEXT_CAP_RATIO) / 2;
+    return fade > 0 ? clamp01((bottom + 0.5f - y) / fade) : 1;
+}
+
+// Ends the reveal band at bottom if it reaches further; returns its previous end.
+static float clip_reveal_bottom(float bottom) {
+    float previous = revealBottom;
+    if (bottom < revealBottom) {
+        revealBottom = bottom;
     }
-    if (height <= 0) {
-        return;
-    }
-    draw_shader(left, barTop, width, height, selection, whiteMaterial);
+    return previous;
 }
 
 // Row of the cursor among the visible options of menu m.
@@ -1684,13 +1689,15 @@ static int cursor_row(int m, bool inGame) {
 
 // The visible options of menu m as rows of a list spanning left..left + width, the first
 // row's top at top. The selection bar sits at barRow (fractional while it slides). Rows
-// reaching below bottom (the panel is resizing) fade by how much of them is still above
-// it, and the bar is cut off there; text can't be clipped. The row content is moved
-// sideways by shift, the selection bar is not, so it never leaves the list.
+// reaching below bottom (the panel is resizing) are clipped there, their text fades out
+// before it. The row content is moved sideways by shift, the selection bar is not, so it
+// never leaves the list.
 static void draw_options(int m, bool inGame, float left, float width, float shift,
                          float top, float barRow, float bottom) {
+    float bandBottom = clip_reveal_bottom(bottom + 0.5f);
     if (visible_option_count(m, inGame)) {
-        draw_selection_bar(left, top + barRow * ROW_HEIGHT, width, bottom);
+        draw_shader(left, top + barRow * ROW_HEIGHT, width, ROW_HEIGHT, selection,
+                    whiteMaterial);
     }
     left += shift;
     float right = left + width - PANEL_PADDING;
@@ -1702,19 +1709,17 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
 
         float rowTop = top + row * ROW_HEIGHT;
-        float reveal = row_reveal(rowTop, bottom);
-        if (reveal <= 0) {
+        if (row_reveal(rowTop, bottom) <= 0) {
             break;
         }
-        // Squared, so a half revealed row stays faint where it reaches over the footer.
+        float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= reveal * reveal;
+        drawAlpha *= row_text_reveal(y, bottom);
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);
         float textColor[4];
         mix_color(textColor, white, selectedText, covered);
-        float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         draw_text(option->text, left + PANEL_PADDING, y, ROW_SCALE, textColor);
 
         char value[32] = "";
@@ -1746,6 +1751,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         drawAlpha = listAlpha;
         row++;
     }
+    revealBottom = bandBottom;
 }
 
 // The options of modalMenu below list row listRow, or above it when they would reach
@@ -1924,8 +1930,9 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
                   white);
         return;
     }
-    draw_selection_bar(layout->left, layout->listTop + barRow * ROW_HEIGHT, layout->width,
-                       bottom);
+    float bandBottom = clip_reveal_bottom(bottom + 0.5f);
+    draw_shader(layout->left, layout->listTop + barRow * ROW_HEIGHT, layout->width,
+                ROW_HEIGHT, selection, whiteMaterial);
     // Tag and name are drawn apart, so the ^7 that ends a colored tag doesn't turn the
     // selected name white. The colored tag crossfades to its plain copy as the bar covers
     // the row: its color codes override the row color, so it wouldn't go dark otherwise.
@@ -1936,16 +1943,15 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
             continue;
         }
         float rowTop = layout->listTop + row * ROW_HEIGHT;
-        float reveal = row_reveal(rowTop, bottom);
-        if (reveal <= 0) {
+        if (row_reveal(rowTop, bottom) <= 0) {
             break;
         }
+        float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= reveal * reveal;
+        drawAlpha *= row_text_reveal(y, bottom);
         float overlap = bar_overlap(barRow, row++);
         float color[4];
         mix_color(color, white, selectedText, overlap);
-        float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float x = left + PANEL_PADDING;
         // On player rows icon, level and tag/name each start at a fixed x, also without
         // an icon, so the names form one straight column. Players without a level start
@@ -1974,6 +1980,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
         draw_text(player_name(party, inGame, i), x, y, ROW_SCALE, color);
         drawAlpha = listAlpha;
     }
+    revealBottom = bandBottom;
 }
 
 // The footer's controls for menu m.
