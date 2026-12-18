@@ -409,7 +409,7 @@
 #define T5_G_GivePlayerWeapon 0x377208
 // (levelTime, randomSeed, restart, savepersist), likely per bo1-re. That map_restart passes restart != 0 is unverified
 #define T5_G_InitGame 0x2EEC80
-#define T5_LevelClients 0x1213800 // level.clients, gclient_t[], the playerState is at offset 0
+#define T5_LevelClients 0x1213800 // level (confirmed), level.clients at +0x0 is a pointer to gclient_t[] (playerState at +0x0)
 #define T5_GClientSize 0x2A38
 #define T5_PsWeaponOffset 0x144 // unsigned short, current weapon index
 #define T5_PsHeldWeaponsOffset 0x1D8
