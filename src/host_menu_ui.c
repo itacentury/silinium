@@ -58,7 +58,7 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define TITLE_HEIGHT 24.0f
 #define TITLE_SCALE 0.55f
 #define TITLE_SPACING 2.0f
-#define INFO_HEIGHT 18.0f
+#define INFO_HEIGHT 14.0f
 #define TAB_HEIGHT 19.0f
 #define TAB_SCALE 0.42f
 #define TAB_GAP 12.0f
@@ -66,9 +66,9 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define LIST_PADDING 3.5f
 #define ROW_HEIGHT 16.5f
 #define ROW_SCALE 0.5f
-#define FOOTER_HEIGHT 22.0f
+#define FOOTER_HEIGHT 19.0f
 // Info line, page name and footers, in SMALL_FONT.
-#define SMALL_TEXT_PX 16.0f
+#define SMALL_TEXT_PX 13.0f
 #define TOGGLE_SIZE 12.0f
 #define TOGGLE_BORDER 2.0f
 #define ARROW_SIZE 15.0f
@@ -76,23 +76,23 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define MODAL_TITLE_HEIGHT 20.0f
 #define MODAL_TITLE_SCALE 0.45f
 #define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
-// Overlay bar in screen units, from a 1280x720 mockup, enlarged after a font test on a
-// console (720p); start values. Text heights are SMALL_FONT px.
+// Overlay bar in screen units, from a 1280x720 mockup, slightly enlarged for SMALL_FONT
+// after a test on a console (720p); start values. Text heights are SMALL_FONT px.
 #define BAR_X 16.0f
 #define BAR_Y 16.0f
-#define BAR_HEIGHT 36.0f  // with the accent line
-#define BAR_ACCENT 3.0f
-#define BAR_PADDING 13.0f
-#define BAR_GROUP_GAP 16.0f     // between a group and the divider
-#define BAR_DIVIDER_INSET 6.0f  // free above and below the divider
+#define BAR_HEIGHT 28.0f  // with the accent line
+#define BAR_ACCENT 2.0f
+#define BAR_PADDING 9.0f
+#define BAR_GROUP_GAP 11.0f     // between a group and the divider
+#define BAR_DIVIDER_INSET 5.0f  // free above and below the divider
 #define BAR_STATUS_GAP 8.0f     // between the bar and the status below it
-#define BAR_LABEL_PX 16.0f      // labels and units
-#define BAR_VALUE_PX 20.0f
-#define BAR_LABEL_GAP 5.0f  // between label, value and unit
-#define BAR_SEGMENT_GAP 18.0f
-#define BAR_CONTROLS_PX 18.0f
-#define BAR_CONTROLS_GAP 6.0f
-#define BAR_TITLE_SPACING 1.5f
+#define BAR_LABEL_PX 11.0f      // labels and units
+#define BAR_VALUE_PX 14.0f
+#define BAR_LABEL_GAP 3.0f  // between label, value and unit
+#define BAR_SEGMENT_GAP 12.0f
+#define BAR_CONTROLS_PX 13.0f
+#define BAR_CONTROLS_GAP 4.0f
+#define BAR_TITLE_SPACING 1.0f
 // Share of R_TextHeight above the baseline, used to center text vertically (unverified,
 // tune on a console).
 #define TEXT_CAP_RATIO 0.7f
