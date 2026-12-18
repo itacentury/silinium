@@ -1006,7 +1006,6 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.lobbyKickMember = -1;
         }
         host_menu_ui_run_stats_actions(inGame);
-        performance_update();
         // The list choice only applies while both parties are up; each lobby (and the one
         // after a match) starts on the Lobby list.
         if (inGame || !host_menu_lobby_parties_both_active()) {

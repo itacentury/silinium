@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/ppu_thread.h>
+#include <sys/timer.h>
 
 #include "cshook.h"
 #include "host_menu.h"
@@ -27,7 +29,7 @@ typedef struct PerformanceWindow {
 } PerformanceWindow;
 
 // All on the main thread: Com_Frame, the waits and the drawing run there. Only the
-// temperatures are read on the host menu thread, see performance_update.
+// temperatures are read on their own thread, see temperature_thread.
 static PerformanceWindow current;
 static PerformanceWindow last;
 static system_time_t windowStart;
@@ -114,12 +116,12 @@ static bool scan_temperatures(const char* data, int length, void* context) {
 // Whether the values are drawn: then the temperatures are read more often.
 static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
 
-// Written by the host menu thread, -1 while webMAN isn't there or hasn't answered yet;
+// Written by the temperature thread, -1 while webMAN isn't there or hasn't answered yet;
 // a failed read keeps the last value.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
 
-void performance_update() {
+static void read_temperatures() {
     static system_time_t lastRead;
     static bool warned;
     if (!notify_available()) {
@@ -146,6 +148,22 @@ void performance_update() {
     if ((scan.cpu < 0 || scan.rsx < 0) && !warned) {
         warned = true;
         printf(T5WARNING "No temperatures from webMAN's " TEMPERATURE_PATH ".");
+    }
+}
+
+// Below the host menu thread (1000): a busy webMAN can block a read for a long time,
+// which must not hold up the pad input.
+#define TEMPERATURE_THREAD_PRIORITY 2000
+// Taken from the game's memory budget (see the libvoice note in CLAUDE.md), so kept
+// small: the deepest frame holds the 512 byte chunk, the request and the scan window.
+#define TEMPERATURE_THREAD_STACK 0x2000
+#define TEMPERATURE_THREAD_SLEEP_US 100000
+
+static void temperature_thread(uint64_t arg) {
+    (void)arg;
+    for (;;) {
+        read_temperatures();
+        sys_timer_usleep(TEMPERATURE_THREAD_SLEEP_US);
     }
 }
 
@@ -228,5 +246,17 @@ int performance_init() {
     if ((res = cs_hook_install(SV_WakeServer, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    return cs_hook_install(SV_WaitServer, CS_HOOK_TYPE_CTR);
+    if ((res = cs_hook_install(SV_WaitServer, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+
+    // Optional, the overlay leaves the temperatures out without it.
+    sys_ppu_thread_t id;
+    if ((res = sys_ppu_thread_create(
+             &id, temperature_thread, 0, TEMPERATURE_THREAD_PRIORITY,
+             TEMPERATURE_THREAD_STACK, 0, "[Silinium] temperatures")) != CELL_OK) {
+        printf(T5WARNING "Temperature thread not started (0x%08X), no temperatures.",
+               res);
+    }
+    return 0;
 }
