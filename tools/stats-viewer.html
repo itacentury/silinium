@@ -1671,38 +1671,58 @@ function renderHero(name, header, s) {
   </div>`;
 }
 
-function renderOverview(s) {
+// Tile specs: {label, value, text, sub?, delta?, lower?}. value is the number a comparison
+// diffs (null when undefined, e.g. K/D without deaths), text what a single file shows, delta
+// formats the difference (DELTA.count by default), lower marks stats where less is better.
+const signedWith = (format) => (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + format(Math.abs(d));
+const DELTA = {
+  count: signedWith(fmt),
+  ratio: signedWith((n) => dec(n, 2)),
+  points: signedWith((n) => dec(n, 1) + " pp"),
+  time: signedWith(duration),
+};
+const stat = (label, value, extra = {}) => ({ label, value, text: fmt(value), ...extra });
+const quotient = (label, a, b) => ({ label, value: b ? a / b : null, text: ratio(a, b), delta: DELTA.ratio });
+const share = (label, a, b, extra = {}) =>
+  ({ label, value: b ? 100 * a / b : null, text: pct(a, b), delta: DELTA.points, ...extra });
+
+const tiles = (specs) => `<div class="tiles">${specs.map((t) => tile(t.label, t.text, t.sub)).join("")}</div>`;
+
+function overviewTiles(s) {
   const p = (n) => s.playerStat(n);
   const kills = p("kills"), deaths = p("deaths"), wins = p("wins"), losses = p("losses");
-  const time = p("time_played_total");
-  return `<div class="tiles">
-    ${tile("Kills", fmt(kills))}
-    ${tile("Deaths", fmt(deaths))}
-    ${tile("K/D", ratio(kills, deaths))}
-    ${tile("Assists", fmt(p("assists")))}
-    ${tile("Headshots", fmt(p("headshots")), pct(p("headshots"), kills) + " of kills")}
-    ${tile("Accuracy", pct(p("hits"), p("total_shots")), `${fmt(p("hits"))} / ${fmt(p("total_shots"))}`)}
-    ${tile("Wins", fmt(wins))}
-    ${tile("Losses", fmt(losses))}
-    ${tile("W/L", ratio(wins, losses))}
-    ${tile("Score", fmt(p("score")))}
-    ${tile("Score / min", time ? fmt(Math.round(p("score") / (time / 60))) : "–")}
-    ${tile("Time played", duration(time))}
-  </div>`;
+  const headshots = p("headshots"), hits = p("hits"), shots = p("total_shots");
+  const score = p("score"), time = p("time_played_total");
+  const perMinute = time ? Math.round(score / (time / 60)) : null;
+  return [
+    stat("Kills", kills),
+    stat("Deaths", deaths, { lower: true }),
+    quotient("K/D", kills, deaths),
+    stat("Assists", p("assists")),
+    stat("Headshots", headshots, { sub: pct(headshots, kills) + " of kills" }),
+    share("Accuracy", hits, shots, { sub: `${fmt(hits)} / ${fmt(shots)}` }),
+    stat("Wins", wins),
+    stat("Losses", losses, { lower: true }),
+    quotient("W/L", wins, losses),
+    stat("Score", score),
+    { label: "Score / min", value: perMinute, text: perMinute === null ? "–" : fmt(perMinute) },
+    { label: "Time played", value: time, text: duration(time), delta: DELTA.time },
+  ];
 }
 
-function renderBests(s) {
+function bestTiles(s) {
   const v = (i) => s.get("higheststats", i);
   // higheststats_e order: death_streak, highest_accuracy, highest_kdratio, highest_score,
   // kill_streak, win_streak. Ratio scales match playerstatslist (kdratio x1000, accuracy x10000).
-  return `<div class="tiles">
-    ${tile("Best kill streak", fmt(v(4)))}
-    ${tile("Best win streak", fmt(v(5)))}
-    ${tile("Worst death streak", fmt(v(0)))}
-    ${tile("Highest score", fmt(v(3)))}
-    ${tile("Highest K/D", dec(v(2) / 1000, 2))}
-    ${tile("Highest accuracy", percent(v(1) / 100), "scale inferred")}
-  </div>`;
+  return [
+    stat("Best kill streak", v(4)),
+    stat("Best win streak", v(5)),
+    stat("Worst death streak", v(0), { lower: true }),
+    stat("Highest score", v(3)),
+    { label: "Highest K/D", value: v(2) / 1000, text: dec(v(2) / 1000, 2), delta: DELTA.ratio },
+    { label: "Highest accuracy", value: v(1) / 100, text: percent(v(1) / 100), sub: "scale inferred",
+      delta: DELTA.points },
+  ];
 }
 
 function modeRows(s) {
@@ -1766,16 +1786,16 @@ const KILLSTREAK_COLUMNS = [
   { key: "kills", label: "", bar: true },
 ];
 
-function renderKillstreakTiles(s) {
+function killstreakTiles(s) {
   const p = (n) => s.playerStat(n);
   // killstreak_kills_* exist only for the three planes; "kills while active" is inferred.
-  const inferred = "meaning inferred";
-  return `<div class="tiles">
-    ${tile("Killstreaks earned", fmt(p("killstreak_earned")))}
-    ${tile("Kills during Spy Plane", fmt(p("killstreak_kills_u2")), inferred)}
-    ${tile("Kills during Blackbird", fmt(p("killstreak_kills_satellite")), inferred)}
-    ${tile("Kills during Counter-Spy", fmt(p("killstreak_kills_counter_u2")), inferred)}
-  </div>`;
+  const inferred = { sub: "meaning inferred" };
+  return [
+    stat("Killstreaks earned", p("killstreak_earned")),
+    stat("Kills during Spy Plane", p("killstreak_kills_u2"), inferred),
+    stat("Kills during Blackbird", p("killstreak_kills_satellite"), inferred),
+    stat("Kills during Counter-Spy", p("killstreak_kills_counter_u2"), inferred),
+  ];
 }
 
 // lasttimedeactivated values fall between 2011 and 2026 as Unix seconds; that reading is inferred.
@@ -1800,28 +1820,35 @@ const CONTRACT_COLUMNS = [
   { key: "purchased", label: "", bar: true },
 ];
 
-function renderContracts(s) {
+function contractTiles(s) {
   const p = (n) => s.playerStat(n);
   const completed = p("contracts_completed"), purchased = p("contracts_purchased");
   const spent = p("contracts_cp_spent"), earned = p("contracts_cp_earned");
-  const tiles = `<div class="tiles">
-    ${tile("Completed", fmt(completed))}
-    ${tile("Purchased", fmt(purchased))}
-    ${tile("Completion rate", pct(completed, purchased))}
-    ${tile("CP spent", fmt(spent))}
-    ${tile("CP earned", fmt(earned))}
-    ${tile("CP net", fmt(earned - spent))}
-    ${tile("XP earned", fmt(p("contracts_xp_earned")))}
-  </div>`;
+  return [
+    stat("Completed", completed),
+    stat("Purchased", purchased),
+    share("Completion rate", completed, purchased),
+    stat("CP spent", spent),
+    stat("CP earned", earned),
+    stat("CP net", earned - spent),
+    stat("XP earned", p("contracts_xp_earned")),
+  ];
+}
+
+function renderActiveContracts(s) {
   const active = [];
   for (let i = 0; i < s.ddl.fields.get("root.activecontracts").array; i++) {
     const g = (f) => s.get("activecontracts." + f, i);
     active.push(`<tr><td>#${i + 1}</td><td>${esc(contractName(g("contractindex")))}</td>
       <td class="mono">${fmt(g("progress"))}</td><td class="mono">${fmt(g("startingtime"))}</td></tr>`);
   }
-  const activeTable = `<div class="panel scroll"><table><thead><tr><th>Slot</th><th>Contract</th>
+  return `<div class="panel scroll"><table><thead><tr><th>Slot</th><th>Contract</th>
     <th>Progress</th><th>Starting time (raw)</th></tr></thead><tbody>${active.join("")}</tbody></table></div>`;
-  return `${tiles}<div class="two"><div>${activeTable}</div><div>${tableShell("contracts", "tall")}</div></div>`;
+}
+
+function renderContracts(s) {
+  return `${tiles(contractTiles(s))}<div class="two"><div>${renderActiveContracts(s)}</div>
+    <div>${tableShell("contracts", "tall")}</div></div>`;
 }
 
 function renderClasses(header, s) {
@@ -1930,12 +1957,12 @@ function render(name, bytes, ddl) {
 
   document.getElementById("out").innerHTML = [
     renderHero(name, header, s),
-    section("Career", renderOverview(s)),
-    section("Personal bests", renderBests(s)),
+    section("Career", tiles(overviewTiles(s))),
+    section("Personal bests", tiles(bestTiles(s))),
     section("Game modes", tableShell("modes")),
     section("Weapon groups", tableShell("groups")),
     section("Weapons", tableShell("weapons", "tall")),
-    section("Killstreaks", renderKillstreakTiles(s) + tableShell("killstreaks")),
+    section("Killstreaks", tiles(killstreakTiles(s)) + tableShell("killstreaks")),
     section("Contracts", renderContracts(s), "contract names are not in the file"),
     section("Classes", renderClasses(header, s), "hover an item for its statsTable id"),
     section("Recent matches & last match", renderMatches(s)),
