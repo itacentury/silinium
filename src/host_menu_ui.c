@@ -39,6 +39,9 @@ static const float valueColor[4] = {0.788f, 0.820f, 0.839f, 1};
 static const float mutedColor[4] = {0.667f, 0.706f, 0.729f, 1};
 static const float toggleOff[4] = {0.545f, 0.588f, 0.616f, 1};
 static const float divider[4] = {1, 1, 1, 0.18f};
+// Overlay bar at the top left (performance values and open hint).
+static const float barBackground[4] = {0.031f, 0.039f, 0.047f, 0.86f};
+static const float barDivider[4] = {1, 1, 1, 0.2f};
 
 // Panel layout in screen units. Derived from a 1280x720 mockup (factor ~0.55); start
 // values, only verifiable on a console.
@@ -70,6 +73,23 @@ static const float divider[4] = {1, 1, 1, 0.18f};
 #define MODAL_TITLE_HEIGHT 20.0f
 #define MODAL_TITLE_SCALE 0.45f
 #define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
+// Overlay bar in screen units, from a 1280x720 mockup (factor ~0.7); start values, only
+// verifiable on a console. The font sizes are text heights (px_scale).
+#define BAR_X 16.0f
+#define BAR_Y 16.0f
+#define BAR_HEIGHT 24.0f  // with the accent line
+#define BAR_ACCENT 2.0f
+#define BAR_PADDING 8.0f
+#define BAR_GROUP_GAP 10.0f     // between a group and the divider
+#define BAR_DIVIDER_INSET 4.0f  // free above and below the divider
+#define BAR_STATUS_GAP 8.0f     // between the bar and the status below it
+#define BAR_LABEL_PX 9.0f       // labels and units
+#define BAR_VALUE_PX 12.0f
+#define BAR_LABEL_GAP 3.0f  // between label, value and unit
+#define BAR_SEGMENT_GAP 11.0f
+#define BAR_CONTROLS_PX 11.0f
+#define BAR_CONTROLS_GAP 4.0f
+#define BAR_TITLE_SPACING 1.0f
 // Share of R_TextHeight above the baseline, used to center text vertically (unverified,
 // tune on a console).
 #define TEXT_CAP_RATIO 0.7f
@@ -2001,15 +2021,24 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
     draw_modal(modalCenterY, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
 }
 
-// Baseline of a row in the top left column (open hint, performance, status).
-static float left_column_y(float row) { return 20 + row * (fontHeight * 0.5f + 10); }
+#define STATUS_SCALE 0.5f
 
-// Drawn in the given left column row: below the performance line, and while the menu is
-// closed below the open hint (Save Stats closes it for the keyboard). A status on screen
-// eases to a new row, a new one appears directly in its row.
-static Tween statusRow;
+// Baseline of the status at the top left: at the top, or below the overlay bar.
+static float status_baseline(bool belowBar) {
+    if (!belowBar) {
+        return 20;
+    }
+    // draw_text_box's border reaches 3 above the text.
+    return BAR_Y + BAR_HEIGHT + BAR_STATUS_GAP + 3 + fontHeight * STATUS_SCALE;
+}
 
-static void draw_status(int row) {
+// Drawn at the top left, below the overlay bar while it is shown (Save Stats closes the
+// menu for the keyboard, so the bar may change under it). A status on screen eases to a
+// new place, a new one appears directly in its place.
+static Tween statusY;
+
+static void draw_status(bool belowBar) {
+    float y = status_baseline(belowBar);
     char text[sizeof(statusText)];
     sys_lwmutex_lock(&statusMutex, 0);
     system_time_t time = statusTime;
@@ -2017,17 +2046,15 @@ static void draw_status(int row) {
     sys_lwmutex_unlock(&statusMutex);
     system_time_t age = frameTime - time;
     if (!time || age > STATUS_DURATION_US) {
-        tween_snap(&statusRow, row);
+        tween_snap(&statusY, y);
         return;
     }
-    // Not tween_follow: the frame the menu opens snaps, and the move to row 0 should
-    // ease.
-    tween_to(&statusRow, row, ANIM_PAGE_US);
-    float shownRow = tween_value(&statusRow, ANIM_PAGE_US);
+    // Not tween_follow: the frame the menu opens snaps, and the move up should ease.
+    tween_to(&statusY, y, ANIM_PAGE_US);
     float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
     float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
     drawAlpha = fadeIn < fadeOut ? fadeIn : fadeOut;
-    draw_text_box(text, 10, left_column_y(shownRow), 0.5f);
+    draw_text_box(text, 10, tween_value(&statusY, ANIM_PAGE_US), STATUS_SCALE);
     drawAlpha = 1;
 }
 
@@ -2357,21 +2384,173 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
-// In the given left column row, the first one or below the open hint: always while the
-// menu is open, while it is closed only with the Show Performance option (show). Eases to
-// a new row like the status.
-static Tween performanceRow;
+// Scale that draws the font at the given height in screen units.
+static float px_scale(float px) { return fontHeight > 0 ? px / fontHeight : 0; }
 
-// Whether it is on screen, the status then goes below it.
-static bool draw_performance(int row, bool show) {
-    char text[128];
-    if (!show || !performance_text(text, sizeof(text))) {
-        tween_snap(&performanceRow, row);
+// Width of a value with every digit as "0", so a value keeps its place while its digits
+// change (the font's digits aren't all equally wide).
+static float value_slot_width(const char* value, float scale) {
+    char zeros[16];
+    snprintf(zeros, sizeof(zeros), "%s", value);
+    for (char* c = zeros; *c; c++) {
+        if (*c >= '0' && *c <= '9') {
+            *c = '0';
+        }
+    }
+    return text_width(zeros, scale);
+}
+
+// One performance segment ("FRAME 17/18 ms") at x, unit may be empty. Returns its width,
+// draws it only with draw.
+static float bar_segment(const char* label, const char* value, const char* unit, float x,
+                         float baseline, bool draw) {
+    float labelScale = px_scale(BAR_LABEL_PX);
+    float valueScale = px_scale(BAR_VALUE_PX);
+    float labelWidth = text_width(label, labelScale);
+    float slot = value_slot_width(value, valueScale);
+    float valueWidth = text_width(value, valueScale);
+    if (slot < valueWidth) {
+        slot = valueWidth;
+    }
+    float width = labelWidth + BAR_LABEL_GAP + slot;
+    if (draw) {
+        draw_text(label, x, baseline, labelScale, mutedColor);
+        // Right-aligned in its slot, so the digits stay put.
+        draw_text(value, x + width - valueWidth, baseline, valueScale, white);
+    }
+    if (*unit) {
+        if (draw) {
+            draw_text(unit, x + width + BAR_LABEL_GAP, baseline, labelScale, mutedColor);
+        }
+        width += BAR_LABEL_GAP + text_width(unit, labelScale);
+    }
+    return width;
+}
+
+// A row of performance segments being measured or drawn.
+typedef struct BarRow {
+    float x;
+    float baseline;
+    bool draw;
+    float width;  // so far
+} BarRow;
+
+static void bar_add_segment(BarRow* row, const char* label, const char* value,
+                            const char* unit) {
+    if (row->width > 0) {
+        row->width += BAR_SEGMENT_GAP;
+    }
+    row->width +=
+        bar_segment(label, value, unit, row->x + row->width, row->baseline, row->draw);
+}
+
+// The performance group at x; returns its width, draws it only with draw.
+static float bar_performance(const PerformanceValues* values, float x, float baseline,
+                             bool draw) {
+    BarRow row = {x, baseline, draw, 0};
+    char value[16];
+    snprintf(value, sizeof(value), "%d", values->fps);
+    bar_add_segment(&row, "FPS", value, "");
+    snprintf(value, sizeof(value), "%d/%d", values->frameMs, values->frameMsMax);
+    bar_add_segment(&row, "FRAME", value, "ms");
+    if (values->server) {
+        snprintf(value, sizeof(value), "%d/%d", values->waitMs, values->waitMsMax);
+        bar_add_segment(&row, "SV", value, "ms");
+    }
+    if (values->ping >= 0) {
+        snprintf(value, sizeof(value), "%d", values->ping);
+        bar_add_segment(&row, "PING", value, "ms");
+    }
+    // "C" without the degree sign, which the game's font likely lacks (unverified).
+    if (values->cpuTemperature >= 0) {
+        snprintf(value, sizeof(value), "%d", values->cpuTemperature);
+        bar_add_segment(&row, "CPU", value, "C");
+    }
+    if (values->rsxTemperature >= 0) {
+        snprintf(value, sizeof(value), "%d", values->rsxTemperature);
+        bar_add_segment(&row, "RSX", value, "C");
+    }
+    return row.width;
+}
+
+typedef struct BarPiece {
+    const char* text;
+    const float* color;
+} BarPiece;
+
+// The open hint: L1 + Left + Triangle as the game's button glyphs (\x05, \x16, \x04).
+static const BarPiece controlsPieces[] = {
+    {"Press", valueColor}, {"\x05", white}, {"+", toggleOff},        {"\x16", white},
+    {"+", toggleOff},      {"\x04", white}, {"to open", valueColor},
+};
+
+// The controls group at x; returns its width, draws it only with draw.
+static float bar_controls(float x, float baseline, bool draw) {
+    float scale = px_scale(BAR_CONTROLS_PX);
+    float width = 0;
+    for (int i = 0; i < (int)(sizeof(controlsPieces) / sizeof(*controlsPieces)); i++) {
+        if (draw) {
+            draw_text(controlsPieces[i].text, x + width, baseline, scale,
+                      controlsPieces[i].color);
+        }
+        width += text_width(controlsPieces[i].text, scale) + BAR_CONTROLS_GAP;
+    }
+    const char* title = "SILINIUM";
+    if (draw) {
+        draw_spaced_text(title, x + width, baseline, scale, BAR_TITLE_SPACING, white);
+    }
+    // draw_spaced_text adds the spacing after every character, the last one included.
+    return width + text_width(title, scale) + (strlen(title) - 1) * BAR_TITLE_SPACING;
+}
+
+// When the bar last appeared, for its fade in.
+static system_time_t barShownTime;
+
+// The bar at the top left with the performance values (showPerformance, if there are
+// any) and the open hint (showControls). Returns whether it is on screen, the status then
+// goes below it.
+static bool draw_overlay_bar(bool showPerformance, bool showControls) {
+    PerformanceValues values;
+    bool performance = showPerformance && performance_values(&values);
+    if (!performance && !showControls) {
+        barShownTime = 0;
         return false;
     }
-    tween_to(&performanceRow, row, ANIM_PAGE_US);
-    draw_text_box(text, 10, left_column_y(tween_value(&performanceRow, ANIM_PAGE_US)),
-                  0.5f);
+    if (!barShownTime) {
+        barShownTime = frameTime;
+    }
+
+    float contentTop = BAR_Y + BAR_ACCENT;
+    float contentHeight = BAR_HEIGHT - BAR_ACCENT;
+    float performanceBaseline =
+        text_baseline(contentTop, contentHeight, px_scale(BAR_VALUE_PX));
+    float controlsBaseline =
+        text_baseline(contentTop, contentHeight, px_scale(BAR_CONTROLS_PX));
+    float performanceWidth =
+        performance ? bar_performance(&values, 0, performanceBaseline, false) : 0;
+    float controlsWidth = showControls ? bar_controls(0, controlsBaseline, false) : 0;
+    bool both = performance && showControls;
+    float divider = both ? BAR_GROUP_GAP + 1 + BAR_GROUP_GAP : 0;
+    float width = BAR_PADDING + performanceWidth + divider + controlsWidth + BAR_PADDING;
+
+    // Fades in without moving, disappears at once.
+    drawAlpha = clamp01((float)(frameTime - barShownTime) / ANIM_STATUS_IN_US);
+    draw_shader(BAR_X, BAR_Y, width, BAR_HEIGHT, barBackground, whiteMaterial);
+    draw_shader(BAR_X, BAR_Y, width, BAR_ACCENT, selection, whiteMaterial);
+    float x = BAR_X + BAR_PADDING;
+    if (performance) {
+        bar_performance(&values, x, performanceBaseline, true);
+        x += performanceWidth;
+    }
+    if (both) {
+        draw_shader(x + BAR_GROUP_GAP, contentTop + BAR_DIVIDER_INSET, 1,
+                    contentHeight - 2 * BAR_DIVIDER_INSET, barDivider, whiteMaterial);
+        x += divider;
+    }
+    if (showControls) {
+        bar_controls(x, controlsBaseline, true);
+    }
+    drawAlpha = 1;
     return true;
 }
 
@@ -2412,18 +2591,10 @@ void host_menu_ui_draw() {
         // During the close window the buttons are still hidden and the combo does nothing
         // yet.
         bool showHint = hostMenu.showControls && !closing;
-        if (showHint) {
-            draw_text_box("Press \x05 + \x16 + \x04 to Open Silinium", 10,
-                          left_column_y(0), 0.5f);
-        }
-        int row = showHint ? 1 : 0;
-        if (draw_performance(row, hostMenu.showPerformance)) {
-            row++;
-        }
-        draw_status(row);
+        draw_status(draw_overlay_bar(hostMenu.showPerformance, showHint));
         return;
     }
-    draw_status(draw_performance(0, true) ? 1 : 0);
+    draw_status(draw_overlay_bar(true, false));
 
     draw_panel_animated(progress);
     snapAnimations = false;

@@ -9,11 +9,12 @@
 #include "notify.h"
 #include "offsets.h"
 
-#define PERFORMANCE_WINDOW_US 1000000
+#define PERFORMANCE_WINDOW_US 500000
 // A window older than this belongs to a session that is gone, it isn't shown.
 #define PERFORMANCE_STALE_US 3000000
 
 typedef struct PerformanceWindow {
+    system_time_t duration;  // set when the window ends
     int frames;
     int frameMsTotal;
     int frameMsMax;
@@ -108,10 +109,10 @@ static bool scan_temperatures(const char* data, int length, void* context) {
     return scan->cpu < 0 || scan->rsx < 0;
 }
 
-// Whether the line is drawn: only then are ping and temperatures collected.
+// Whether the values are drawn: only then are ping and temperatures collected.
 static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
 
-// Written by the host menu thread, -1 while the line isn't shown or webMAN hasn't
+// Written by the host menu thread, -1 while the values aren't shown or webMAN hasn't
 // answered yet; a failed read keeps the last value.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
@@ -152,6 +153,7 @@ static void finish_window(system_time_t now) {
     // The webMAN request stays off this thread: the server is only woken after this hook.
     current.cpuTemperature = shown ? cpuTemperature : -1;
     current.rsxTemperature = shown ? rsxTemperature : -1;
+    current.duration = now - windowStart;
     last = current;
     lastEnd = now;
     memset(&current, 0, sizeof(current));
@@ -194,35 +196,23 @@ void SV_WaitServer_Hook() {
     }
 }
 
-// Appends to out at length, returns the new length (unchanged once out is full).
-static int append(char* out, int size, int length, const char* format, int value) {
-    if (length < 0 || length >= size) {
-        return length;
-    }
-    return length + snprintf(out + length, size - length, format, value);
-}
-
-bool performance_text(char* out, int size) {
+bool performance_values(PerformanceValues* out) {
     if (!lastEnd || sys_time_get_system_time() - lastEnd > PERFORMANCE_STALE_US) {
         return false;
     }
-    int fps = last.frames;
-    int length = snprintf(out, size, "%d fps | frame %d/%d ms", fps,
-                          fps ? last.frameMsTotal / fps : 0, last.frameMsMax);
-    if (last.server && length >= 0 && length < size) {
-        length += snprintf(out + length, size - length, " | sv wait %d/%d ms",
-                           fps ? (int)(last.waitTotal / fps / 1000) : 0,
-                           (int)(last.waitMax / 1000));
-    }
-    if (last.ping >= 0) {
-        length = append(out, size, length, " | ping %d ms", last.ping);
-    }
-    if (last.cpuTemperature >= 0) {
-        length = append(out, size, length, " | cpu %d C", last.cpuTemperature);
-    }
-    if (last.rsxTemperature >= 0) {
-        append(out, size, length, " | rsx %d C", last.rsxTemperature);
-    }
+    int frames = last.frames;
+    // Frames per second, also from a window shorter than a second.
+    out->fps = last.duration
+                   ? (int)((frames * 1000000LL + last.duration / 2) / last.duration)
+                   : 0;
+    out->frameMs = frames ? last.frameMsTotal / frames : 0;
+    out->frameMsMax = last.frameMsMax;
+    out->server = last.server;
+    out->waitMs = frames ? (int)(last.waitTotal / frames / 1000) : 0;
+    out->waitMsMax = (int)(last.waitMax / 1000);
+    out->ping = last.ping;
+    out->cpuTemperature = last.cpuTemperature;
+    out->rsxTemperature = last.rsxTemperature;
     return true;
 }
 
