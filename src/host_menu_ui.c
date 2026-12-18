@@ -114,12 +114,11 @@ static const DisplayName gametypeNames[] = {
     {"gun", "Gun Game"},        {"shrp", "Sharpshooter"}, {"oic", "One in the Chamber"},
 };
 
-// For the Select Gametype row. Mostly the internal name uppercased, which is also how a
-// gametype missing here is shown, but koth and hlnd don't read as their modes.
+// For the Select Gametype row: the internal name uppercased, except koth and hlnd, which
+// don't read as their modes.
 static const DisplayName gametypeShortNames[] = {
-    {"tdm", "TDM"},  {"dm", "DM"},   {"sd", "SD"},     {"dom", "DOM"},
-    {"koth", "HQ"},  {"ctf", "CTF"}, {"sab", "SAB"},   {"dem", "DEM"},
-    {"hlnd", "S&S"}, {"gun", "GUN"}, {"shrp", "SHRP"}, {"oic", "OIC"},
+    {"koth", "HQ"},
+    {"hlnd", "S&S"},
 };
 
 static const char16 keyboardTitle[] = {'C', 'h', 'a', 'n', 'g', 'e',
