@@ -7,6 +7,7 @@
 
 #include "anti_freeze.h"
 #include "client_command.h"
+#include "contracts_dump.h"
 #include "cshook.h"
 #include "friend_party.h"
 #include "host_menu.h"
@@ -169,6 +170,10 @@ int init_game() {
 
         if ((err = friend_party_init()) < 0) {
             printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
+        }
+
+        if ((err = contracts_dump_init()) < 0) {
+            printf(T5ERROR "Contracts dump init failed (0x%08X).", err);
         }
     }
 
