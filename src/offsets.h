@@ -608,6 +608,10 @@
 // (unverified). The game clears it on its own: StartServer (0x4362BC, 0x43636C), 0x435E34, 0x68E4EC and the voice
 // init (0x56AEF8), all through the setter 0x56A450 except the init.
 #define T5_Voice_Disabled 0x1B29451
+// (disabled) -> stores the byte to T5_Voice_Disabled. Name inferred, called from all the writers above except the
+// init. Leaf of 4 words (lis, stb, blr, nop): the CTR hook overwrites exactly these, the copied blr returns before the
+// trampoline would jump past them.
+#define T5_Voice_SetDisabled 0x56A450
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
