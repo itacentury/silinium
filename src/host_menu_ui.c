@@ -125,8 +125,8 @@ static void* arrowMaterial;
 
 // Animation durations in µs and slide distances in screen units, start values to tune on
 // a console.
-#define ANIM_OPEN_US 160000
-#define ANIM_CLOSE_US 120000
+#define ANIM_OPEN_US 240000
+#define ANIM_CLOSE_US 180000
 #define ANIM_SCROLL_US 100000   // below the 150 ms scroll repeat, so it settles in time
 #define ANIM_PAGE_US 140000     // tab switch, submenu in/out, tab underline
 #define ANIM_RESIZE_US 200000   // panel width and height
@@ -135,7 +135,10 @@ static void* arrowMaterial;
 #define ANIM_TOGGLE_US 100000
 #define ANIM_STATUS_IN_US 150000
 #define ANIM_STATUS_OUT_US 300000
-#define ANIM_OPEN_SLIDE 8.0f  // the panel rises by this into place
+// Share of the open animation in which the center line grows sideways; in the rest the
+// panel opens up and down from it.
+#define ANIM_OPEN_LINE_SHARE 0.35f
+#define ANIM_OPEN_LINE_HEIGHT 2.0f
 // A new page's rows come in from this far left or right; no farther than the padding, so
 // they stay inside the panel.
 #define ANIM_PAGE_SLIDE PANEL_PADDING
@@ -186,11 +189,14 @@ typedef struct Tween {
     float to;
     system_time_t start;
     bool easeInOut;  // ease_in_out instead of ease_out
+    bool linear;     // no easing at all
 } Tween;
 
 static float tween_value(const Tween* tween, int duration) {
     float progress = anim_progress(tween->start, duration);
-    float t = tween->easeInOut ? ease_in_out(progress) : ease_out(progress);
+    float t = tween->linear      ? progress
+              : tween->easeInOut ? ease_in_out(progress)
+                                 : ease_out(progress);
     return tween->from + (tween->to - tween->from) * t;
 }
 
@@ -233,6 +239,11 @@ static void mix_color(float* out, const float* a, const float* b, float t) {
 #define REVEAL_UNBOUNDED 100000.0f
 static float revealTop = -REVEAL_UNBOUNDED;
 static float revealBottom = REVEAL_UNBOUNDED;
+
+static void reset_reveal_band() {
+    revealTop = -REVEAL_UNBOUNDED;
+    revealBottom = REVEAL_UNBOUNDED;
+}
 
 // Cut to the reveal band; a texture is cropped with it instead of squashed.
 static void draw_shader(float x, float y, float w, float h, const float* color,
@@ -1475,12 +1486,12 @@ typedef struct PanelLayout {
     float bottom;
 } PanelLayout;
 
-// rows may be fractional while the panel resizes, slide moves it down while it fades.
-static PanelLayout panel_layout(float width, float rows, float slide) {
+// rows may be fractional while the panel resizes.
+static PanelLayout panel_layout(float width, float rows) {
     PanelLayout layout;
     layout.width = width;
     layout.left = PANEL_CENTER_X - width / 2;
-    layout.top = PANEL_TOP + slide;
+    layout.top = PANEL_TOP;
     layout.tabsTop = layout.top + TITLE_HEIGHT + INFO_HEIGHT;
     layout.listTop = layout.tabsTop + TAB_HEIGHT + 1 + LIST_PADDING;
     layout.footerTop = layout.listTop + rows * ROW_HEIGHT + LIST_PADDING;
@@ -2033,8 +2044,9 @@ static int page_direction(int from, int to) {
     return hostMenu.parent[from] == to ? -1 : 1;
 }
 
-// The open panel, faded to alpha and pushed down by slide (opening and closing).
-static void draw_panel(float alpha, float slide) {
+// The open panel while it opens or closes: first a line in its vertical center grows
+// sideways by lineGrow, then the panel opens up and down from it by expand (both 0..1).
+static void draw_panel(float lineGrow, float expand) {
     close_stale_player_modal();
     bool inGame = Dvar_GetBool("cl_ingame");
     close_stale_stats_menu(inGame);
@@ -2108,11 +2120,28 @@ static void draw_panel(float alpha, float slide) {
         rows = 1;  // "Not in a lobby" / "No players"
     }
     float barRow = tween_follow(&listBar, cursor_row(boxMenu, inGame), ANIM_SCROLL_US);
-    PanelLayout layout =
-        panel_layout(tween_follow(&panelWidth, width, ANIM_RESIZE_US),
-                     tween_follow(&panelRows, rows, ANIM_RESIZE_US), slide);
+    PanelLayout layout = panel_layout(tween_follow(&panelWidth, width, ANIM_RESIZE_US),
+                                      tween_follow(&panelRows, rows, ANIM_RESIZE_US));
+    // Also while only the line shows, so a page switch then doesn't fade out a stale one.
+    lastPage = (ListPage){boxMenu, party, notHost, barRow};
 
-    drawAlpha = alpha;
+    float centerY = (layout.top + layout.bottom) / 2;
+    if (expand < 1) {
+        // Fades as the panel opens, so it doesn't sit on top of the content.
+        float lineWidth = layout.width * lineGrow;
+        drawAlpha = 1 - expand;
+        draw_shader(PANEL_CENTER_X - lineWidth / 2, centerY - ANIM_OPEN_LINE_HEIGHT / 2,
+                    lineWidth, ANIM_OPEN_LINE_HEIGHT, selection, whiteMaterial);
+    }
+    if (expand <= 0) {
+        drawAlpha = 1;
+        return;
+    }
+    float halfHeight = (layout.bottom - layout.top) / 2 * expand;
+    revealTop = centerY - halfHeight;
+    revealBottom = centerY + halfHeight;
+
+    drawAlpha = 1;
     draw_shader(layout.left, layout.top, layout.width, layout.bottom - layout.top,
                 panelBackground, whiteMaterial);
     draw_header(&layout, tag, info, tab_index(m));
@@ -2122,7 +2151,7 @@ static void draw_panel(float alpha, float slide) {
     // doesn't sit empty while it resizes.
     float fadeOut = ease_out(anim_progress(pageTime, ANIM_PAGE_OUT_US));
     if (leavingPage.menu != -1 && fadeOut < 1) {
-        drawAlpha = alpha * (1 - fadeOut);
+        drawAlpha = 1 - fadeOut;
         draw_list(&layout, &leavingPage, -pageDirection * fadeOut * ANIM_PAGE_SLIDE,
                   inGame);
     }
@@ -2131,20 +2160,28 @@ static void draw_panel(float alpha, float slide) {
     // only fades, so it stays inside the panel.
     float page = ease_out(anim_progress(pageTime, ANIM_PAGE_US));
     float shift = pageDirection * (1 - page) * ANIM_PAGE_SLIDE;
-    drawAlpha = alpha * page;
+    drawAlpha = page;
     draw_page_label(&layout, boxMenu);
-    lastPage = (ListPage){boxMenu, party, notHost, barRow};
     draw_list(&layout, &lastPage, shift, inGame);
-    drawAlpha = alpha;
+    drawAlpha = 1;
     draw_modal_animated(&layout, m, party, inGame);
     drawAlpha = 1;
+    reset_reveal_band();
 }
 
-// Last state of hostMenu.open and the panel alpha it fades, for the open and close
-// animation. The duration is that of the running fade (open and close differ).
+// Last state of hostMenu.open and how far the panel is open (0..1), for the open and
+// close animation. The duration is that of the running animation (open and close
+// differ). Linear, each phase of draw_panel eases on its own.
 static bool shownOpen;
-static Tween menuAlpha;
-static int menuAlphaDuration = ANIM_OPEN_US;
+static Tween menuOpen = {.linear = true};
+static int menuOpenDuration = ANIM_OPEN_US;
+
+static void draw_panel_animated(float progress) {
+    float lineGrow = ease_in_out(clamp01(progress / ANIM_OPEN_LINE_SHARE));
+    float expand = ease_in_out(
+        clamp01((progress - ANIM_OPEN_LINE_SHARE) / (1 - ANIM_OPEN_LINE_SHARE)));
+    draw_panel(lineGrow, expand);
+}
 
 void host_menu_ui_draw() {
     if (!font) {
@@ -2165,18 +2202,18 @@ void host_menu_ui_draw() {
     bool open = hostMenu.open && !closing;
     if (open != shownOpen) {
         shownOpen = open;
-        // Reopening mid-fade continues from the alpha on screen, which is measured with
-        // the duration of the fade it belongs to.
-        tween_to(&menuAlpha, open ? 1 : 0, menuAlphaDuration);
-        menuAlphaDuration = open ? ANIM_OPEN_US : ANIM_CLOSE_US;
+        // Reopening mid-close continues from the state on screen, which is measured
+        // with the duration of the animation it belongs to.
+        tween_to(&menuOpen, open ? 1 : 0, menuOpenDuration);
+        menuOpenDuration = open ? ANIM_OPEN_US : ANIM_CLOSE_US;
         snapAnimations = open;
     }
-    float alpha = tween_value(&menuAlpha, menuAlphaDuration);
+    float progress = tween_value(&menuOpen, menuOpenDuration);
 
     if (!open) {
         // The menu thread already treats the menu as closed, only the picture lingers.
-        if (alpha > 0) {
-            draw_panel(alpha, (1 - alpha) * ANIM_OPEN_SLIDE);
+        if (progress > 0) {
+            draw_panel_animated(progress);
         } else {
             playerListWidth = 0;
         }
@@ -2191,6 +2228,6 @@ void host_menu_ui_draw() {
     }
     draw_status(0);
 
-    draw_panel(alpha, (1 - alpha) * ANIM_OPEN_SLIDE);
+    draw_panel_animated(progress);
     snapAnimations = false;
 }
