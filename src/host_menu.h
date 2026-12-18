@@ -55,6 +55,11 @@
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
 #define SV_CLIENT_IN_USE(i) \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+// An active client connected over the network, the ones the game's own ping checks count.
+#define SV_CLIENT_REMOTE_ACTIVE(i)                                           \
+    (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) == T5_ClientStateActive && \
+     *(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset) == T5_NetAddressTypeIp)
+#define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
 // The session's client table, indexed by client number. Field meanings are unverified,
 // see offsets.h.
 #define SESSION_CLIENT(i) (T5_SessionClients + (i) * T5_SessionClientSize)
@@ -122,6 +127,8 @@ bool host_menu_ready();
 bool host_menu_open_combo(uint16_t digital1, uint16_t digital2);
 // The party struct is active.
 bool host_menu_party_active(int party);
+// The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS.
+int host_menu_max_clients();
 // Both party structs are active, so the player list can switch between them.
 bool host_menu_lobby_parties_both_active();
 // The party of the pregame lobby the player list shows, 0 outside a lobby.

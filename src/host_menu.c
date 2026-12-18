@@ -42,6 +42,18 @@ bool host_menu_party_is_local_host(int party) {
     return host_menu_party_active(party) && *(int*)(party + T5_PartyIsHostOffset);
 }
 
+int host_menu_max_clients() {
+    dvar_s* maxClients = Dvar_FindVar("sv_maxclients");
+    if (!maxClients) {
+        return 0;
+    }
+    int count = maxClients->current.integer;
+    if (count < 0) {
+        return 0;
+    }
+    return count < HOST_MENU_MAX_CLIENTS ? count : HOST_MENU_MAX_CLIENTS;
+}
+
 bool host_menu_lobby_parties_both_active() {
     return host_menu_party_active(T5_LobbyParty) && host_menu_party_active(T5_GameParty);
 }

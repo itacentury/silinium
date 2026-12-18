@@ -18,6 +18,9 @@ typedef struct ProfilerWindow {
     int frameMsMax;
     system_time_t waitTotal;
     system_time_t waitMax;
+    int pingClients;  // remote clients when the window ended
+    int pingTotal;
+    int pingMax;
 } ProfilerWindow;
 
 // All on the main thread: the server tick, the waits and the drawing run there.
@@ -27,7 +30,27 @@ static system_time_t windowStart;
 static system_time_t lastEnd;
 static int frameCount;
 
+// The pings the server calculated in its last frame, read once per window.
+static void read_pings(ProfilerWindow* window) {
+    if (!SV_CLIENTS) {
+        return;
+    }
+    int count = host_menu_max_clients();
+    for (int i = 0; i < count; i++) {
+        if (!SV_CLIENT_REMOTE_ACTIVE(i)) {
+            continue;
+        }
+        int ping = SV_CLIENT_PING(i);
+        window->pingClients++;
+        window->pingTotal += ping;
+        if (ping > window->pingMax) {
+            window->pingMax = ping;
+        }
+    }
+}
+
 static void finish_window(system_time_t now) {
+    read_pings(&current);
     last = current;
     lastEnd = now;
     memset(&current, 0, sizeof(current));
@@ -80,9 +103,14 @@ bool profiler_text(char* out, int size) {
         return false;
     }
     int fps = last.frames;
-    snprintf(out, size, "%d fps | frame %d/%d ms | sv wait %d/%d ms", fps,
-             fps ? last.frameMsTotal / fps : 0, last.frameMsMax,
-             fps ? (int)(last.waitTotal / fps / 1000) : 0, (int)(last.waitMax / 1000));
+    int length = snprintf(out, size, "%d fps | frame %d/%d ms | sv wait %d/%d ms", fps,
+                          fps ? last.frameMsTotal / fps : 0, last.frameMsMax,
+                          fps ? (int)(last.waitTotal / fps / 1000) : 0,
+                          (int)(last.waitMax / 1000));
+    if (last.pingClients && length > 0 && length < size) {
+        snprintf(out + length, size - length, " | ping %d/%d ms",
+                 last.pingTotal / last.pingClients, last.pingMax);
+    }
     return true;
 }
 
