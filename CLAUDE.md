@@ -111,7 +111,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 `tmp/` holds an example mod for MP and ZM; `docs/` holds the style guide,
 `building.md` (build, HEN signing, development setup) and `script-loading.md` (script
 checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
-`tools/stats-viewer.html` is a standalone browser viewer for the Save Stats files;
+`tools/stats-viewer.html` is a standalone browser viewer for the Save Stats files
+(one file, or two compared);
 it has its own copy of the file header layout from `stats_file.c` and of bo1-re's
 `data/mp/stats_ddl.txt`.
 

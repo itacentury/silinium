@@ -109,6 +109,8 @@ Save, Load and Delete Stats and Change Mod show their result as a PS3 notificati
 
 To look at a saved file on a PC, open [tools/stats-viewer.html](tools/stats-viewer.html) in a browser and drop the `.bin` file on it (the file is only read locally, nothing is uploaded). It shows the gamertag of whoever saved the file (the file name for files saved before it was stored), level, prestige, the clan tag, career and game mode stats, weapons, killstreaks, contracts, the classes with their names, recent matches and the raw DDL values, and whether the file's CRC matches.
 
+To compare two files (for example an older and a newer save, or two players), load one into slot A and one into slot B in the header, or drop both files at once. The viewer then shows both values and the difference B − A for every tile and table, marks class items that changed and can list only the stats that differ.
+
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.
 
