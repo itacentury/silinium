@@ -1194,13 +1194,15 @@ static void draw_session_info(bool inGame) {
                          gametype));
 
     // In game the mod of the current match, in the lobby the one the next match will
-    // load. Shown without the ".mod" extension.
+    // load. Shown without the ".mod" extension. A non-host only knows its own mod, not
+    // the server's.
     const char* mod = inGame ? loader.currentModName : lobbyModName;
+    const char* label = can_manage_players(inGame) ? "Mod" : "Local mod";
     size_t len = strlen(mod);
     if (len > 4) {
-        snprintf(lines[2], sizeof(lines[2]), "Mod: %.*s", (int)(len - 4), mod);
+        snprintf(lines[2], sizeof(lines[2]), "%s: %.*s", label, (int)(len - 4), mod);
     } else {
-        snprintf(lines[2], sizeof(lines[2]), "Mod: None");
+        snprintf(lines[2], sizeof(lines[2]), "%s: None", label);
     }
 
     float step = R_TextHeight(font) * 0.5f + 10;
