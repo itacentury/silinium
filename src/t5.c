@@ -15,6 +15,9 @@
 #include "string.h"
 #include "utils.h"
 
+bool isMultiplayer;
+GSCLoader loader;
+
 void init_offsets() {
     // Set native offsets
     t5ni(Dvar_FindVar);
