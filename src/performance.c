@@ -6,6 +6,7 @@
 
 #include "cshook.h"
 #include "host_menu.h"
+#include "host_menu_ui.h"
 #include "offsets.h"
 
 #define PERFORMANCE_WINDOW_US 1000000
@@ -24,7 +25,8 @@ typedef struct PerformanceWindow {
     int rsxTemperature;
 } PerformanceWindow;
 
-// All on the main thread: Com_Frame, the waits and the drawing run there.
+// All on the main thread: Com_Frame, the waits and the drawing run there. Only the
+// temperatures are read on the host menu thread, see performance_update.
 static PerformanceWindow current;
 static PerformanceWindow last;
 static system_time_t windowStart;
@@ -69,12 +71,38 @@ static int read_temperature(int sensor) {
     return value >> 24;
 }
 
+// Whether the line is drawn: only then are ping and temperatures collected.
+static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
+
+// Written by the host menu thread, -1 while the line isn't shown.
+static volatile int cpuTemperature = -1;
+static volatile int rsxTemperature = -1;
+
+void performance_update() {
+    static system_time_t lastRead;
+    if (!performance_shown()) {
+        cpuTemperature = -1;
+        rsxTemperature = -1;
+        lastRead = 0;
+        return;
+    }
+    system_time_t now = sys_time_get_system_time();
+    if (lastRead && now - lastRead < PERFORMANCE_WINDOW_US) {
+        return;
+    }
+    lastRead = now;
+    cpuTemperature = read_temperature(0);
+    rsxTemperature = read_temperature(1);
+}
+
 static void finish_window(system_time_t now) {
+    bool shown = performance_shown();
     // Not svs.clients: on the console it isn't 0 for a non-host in a match.
     current.server = Dvar_GetBool("sv_running");
-    current.ping = current.server ? -1 : read_own_ping();
-    current.cpuTemperature = read_temperature(0);
-    current.rsxTemperature = read_temperature(1);
+    current.ping = shown && !current.server ? read_own_ping() : -1;
+    // The syscall stays off this thread: the server is only woken after this hook.
+    current.cpuTemperature = shown ? cpuTemperature : -1;
+    current.rsxTemperature = shown ? rsxTemperature : -1;
     last = current;
     lastEnd = now;
     memset(&current, 0, sizeof(current));
