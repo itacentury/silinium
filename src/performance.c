@@ -24,8 +24,9 @@ typedef struct PerformanceWindow {
     system_time_t waitTotal;
     system_time_t waitMax;
     int ping;            // local player's ping to the host, -1 if unknown
-    int cpuTemperature;  // degrees Celsius, -1 if it couldn't be read
+    int cpuTemperature;  // degrees in temperatureUnit, -1 if it couldn't be read
     int rsxTemperature;
+    char temperatureUnit;
 } PerformanceWindow;
 
 // All on the main thread: Com_Frame, the waits and the drawing run there. Only the
@@ -51,19 +52,38 @@ static int read_own_ping() {
 // Also read while hidden, so the values are there as soon as the menu opens.
 #define TEMPERATURE_HIDDEN_INTERVAL_US 30000000
 #define TEMPERATURE_PATH "/cpursx.ps3"
-// Long enough for "CPU: " or "RSX: " and the digits that follow.
-#define TEMPERATURE_CARRY 15
+// How far after the digits the unit letter is looked for: past the degree sign, which
+// may be "\xB0", "\xC2\xB0" or "&deg;".
+#define TEMPERATURE_UNIT_SEARCH 7
+// Long enough for "CPU: " or "RSX: ", the digits and the unit that follow.
+#define TEMPERATURE_CARRY 20
 
 typedef struct TemperatureScan {
     char carry[TEMPERATURE_CARRY];
     int carryLength;
     int cpu;
     int rsx;
+    char unit;
 } TemperatureScan;
 
-// The number right after the first label in text, -1 if there is none; -2 if the
-// digits run up to the end, so the next piece may continue them.
-static int find_temperature(const char* text, int length, const char* label) {
+// The unit letter after the digits at text[start], 'C' if there is none within
+// TEMPERATURE_UNIT_SEARCH; 0 if the text ends before, so the next piece may hold it.
+static char find_unit(const char* text, int length, int start) {
+    for (int i = start; i < start + TEMPERATURE_UNIT_SEARCH; i++) {
+        if (i == length) {
+            return 0;
+        }
+        if (text[i] == 'C' || text[i] == 'F') {
+            return text[i];
+        }
+    }
+    return 'C';
+}
+
+// The number right after the first label in text and its unit in *unit, -1 if there
+// is none; -2 if the digits or the unit run up to the end, so the next piece may
+// continue them.
+static int find_temperature(const char* text, int length, const char* label, char* unit) {
     int labelLength = strlen(label);
     for (int i = 0; i + labelLength <= length; i++) {
         if (strncmp(text + i, label, labelLength) != 0) {
@@ -80,14 +100,16 @@ static int find_temperature(const char* text, int length, const char* label) {
             return -2;
         }
         if (end > digit) {
-            return value;
+            *unit = find_unit(text, length, end);
+            return *unit ? value : -2;
         }
     }
     return -1;
 }
 
-// webMAN's page reads "CPU: 62°C ... RSX: 55°C" (cpursx.h); only the digits are read,
-// so the encoding of the degree sign doesn't matter.
+// webMAN's page reads "CPU: 62°C ... RSX: 55°C" (cpursx.h), with °F when webMAN is set
+// to Fahrenheit (that page is unverified on console). Only the digits and the unit
+// letter are read, so the encoding of the degree sign doesn't matter.
 static bool scan_temperatures(const char* data, int length, void* context) {
     TemperatureScan* scan = context;
     char window[TEMPERATURE_CARRY + NOTIFY_WEBMAN_CHUNK];
@@ -99,12 +121,20 @@ static bool scan_temperatures(const char* data, int length, void* context) {
     int windowLength = scan->carryLength + length;
 
     if (scan->cpu < 0) {
-        int cpu = find_temperature(window, windowLength, "CPU: ");
+        char unit;
+        int cpu = find_temperature(window, windowLength, "CPU: ", &unit);
         scan->cpu = cpu >= 0 ? cpu : -1;
+        if (cpu >= 0) {
+            scan->unit = unit;
+        }
     }
     if (scan->rsx < 0) {
-        int rsx = find_temperature(window, windowLength, "RSX: ");
+        char unit;
+        int rsx = find_temperature(window, windowLength, "RSX: ", &unit);
         scan->rsx = rsx >= 0 ? rsx : -1;
+        if (rsx >= 0) {
+            scan->unit = unit;
+        }
     }
 
     scan->carryLength =
@@ -120,6 +150,8 @@ static bool performance_shown() { return hostMenu.showPerformance || hostMenu.op
 // a failed read keeps the last value.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
+// webMAN uses one unit for the whole page.
+static volatile char temperatureUnit = 'C';
 
 static void read_temperatures() {
     static system_time_t lastRead;
@@ -139,6 +171,9 @@ static void read_temperatures() {
     lastRead = now;
     TemperatureScan scan = {.cpu = -1, .rsx = -1};
     notify_webman_get(TEMPERATURE_PATH, scan_temperatures, &scan);
+    if (scan.cpu >= 0 || scan.rsx >= 0) {
+        temperatureUnit = scan.unit;
+    }
     if (scan.cpu >= 0) {
         cpuTemperature = scan.cpu;
     }
@@ -175,6 +210,7 @@ static void finish_window(system_time_t now) {
     // The webMAN request stays off this thread: the server is only woken after this hook.
     current.cpuTemperature = cpuTemperature;
     current.rsxTemperature = rsxTemperature;
+    current.temperatureUnit = temperatureUnit;
     current.duration = now - windowStart;
     last = current;
     lastEnd = now;
@@ -235,6 +271,7 @@ bool performance_values(PerformanceValues* out) {
     out->ping = last.ping;
     out->cpuTemperature = last.cpuTemperature;
     out->rsxTemperature = last.rsxTemperature;
+    out->temperatureUnit = last.temperatureUnit;
     return true;
 }
 

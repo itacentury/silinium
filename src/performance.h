@@ -27,8 +27,9 @@ typedef struct PerformanceValues {
     int waitMs;   // average and longest wait for the server frame
     int waitMsMax;
     int ping;            // own ping to the host
-    int cpuTemperature;  // degrees Celsius
+    int cpuTemperature;  // degrees in temperatureUnit
     int rsxTemperature;
+    char temperatureUnit;  // 'C' or 'F', as webMAN shows them
 } PerformanceValues;
 
 t5nhd(int, SV_WakeServer, (int unknown, int msec));

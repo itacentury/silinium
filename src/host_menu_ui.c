@@ -2479,6 +2479,11 @@ static void bar_add_segment(BarRow* row, const char* label, const char* value,
         bar_segment(label, value, unit, row->x + row->width, row->baseline, row->draw);
 }
 
+// The degree sign as one Latin-1 byte: the game draws western text one byte per
+// character and its fonts carry Latin-1 for the localizations (both unverified). Make it
+// "" if the console shows a box or a gap.
+#define BAR_DEGREE "\xB0"
+
 // The performance group at x; returns its width, draws it only with draw.
 static float bar_performance(const PerformanceValues* values, float x, float baseline,
                              bool draw) {
@@ -2496,14 +2501,15 @@ static float bar_performance(const PerformanceValues* values, float x, float bas
         snprintf(value, sizeof(value), "%d", values->ping);
         bar_add_segment(&row, "PING", value, "ms");
     }
-    // "C" without the degree sign, which the game's font likely lacks (unverified).
+    char unit[4];
+    snprintf(unit, sizeof(unit), BAR_DEGREE "%c", values->temperatureUnit);
     if (values->cpuTemperature >= 0) {
         snprintf(value, sizeof(value), "%d", values->cpuTemperature);
-        bar_add_segment(&row, "CPU", value, "C");
+        bar_add_segment(&row, "CPU", value, unit);
     }
     if (values->rsxTemperature >= 0) {
         snprintf(value, sizeof(value), "%d", values->rsxTemperature);
-        bar_add_segment(&row, "RSX", value, "C");
+        bar_add_segment(&row, "RSX", value, unit);
     }
     return row.width;
 }
