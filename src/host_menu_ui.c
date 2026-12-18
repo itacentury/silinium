@@ -1438,9 +1438,7 @@ void host_menu_ui_draw() {
     if (!hostMenu.open) {
         playerListWidth = 0;
         if (hostMenu.showControls) {
-            // \x0F as the Select glyph is inferred from the button glyph order (\x05 L1,
-            // \x11 R3, \x14 D-pad up), unverified.
-            draw_text_box("Press \x05 + \x0F to Open Silinium", 10, 20, 0.5f);
+            draw_text_box("Press \x05 + \x16 + \x04 to Open Silinium", 10, 20, 0.5f);
         }
         draw_status(hostMenu.showControls ? 1 : 0);
         return;
