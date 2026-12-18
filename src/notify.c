@@ -54,31 +54,11 @@ static void set_timeouts(int s) {
     Net_setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 }
 
-static bool notify_send(const char* text, NotifyIcon icon, NotifySound sound,
-                        bool logFailure) {
-    if (!netResolved) {
-        return false;
-    }
-    static bool warned;
-    char encoded[256];
-    url_encode(text, encoded, sizeof(encoded));
-    // webMAN cuts the text at "&snd=" before it parses "&icon=", so the sound goes last.
-    char soundParameter[8] = "";
-    if (sound != NOTIFY_SOUND_NONE) {
-        snprintf(soundParameter, sizeof(soundParameter), "&snd=%d", sound);
-    }
-    char request[352];
-    int length =
-        snprintf(request, sizeof(request),
-                 "GET /popup.ps3?%s&icon=%d%s HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n",
-                 encoded, icon, soundParameter);
-    if (length < 0 || length >= (int)sizeof(request)) {
-        return false;
-    }
-
+// Connects to webMAN on 127.0.0.1, -1 if it can't be reached.
+static int webman_connect() {
     int s = Net_socket(AF_INET, SOCK_STREAM, 0);
     if (s < 0) {
-        return false;
+        return -1;
     }
     set_timeouts(s);
 
@@ -91,24 +71,85 @@ static bool notify_send(const char* text, NotifyIcon icon, NotifySound sound,
 
     // Reaching the VSH's webMAN over loopback from the game process is unverified.
     if (Net_connect(s, (struct sockaddr*)&address, sizeof(address)) != 0) {
-        if (logFailure && !warned) {
-            warned = true;
-            printf(T5WARNING
-                   "No webMAN on 127.0.0.1:%d, notifications only show in the menu.",
-                   WEBMAN_PORT);
-        }
         Net_socketclose(s);
+        return -1;
+    }
+    return s;
+}
+
+// Sets *connected to whether webMAN was reached, see notify_webman_get.
+static bool webman_get(const char* path, NotifyWebmanReader reader, void* context,
+                       bool* connected) {
+    *connected = false;
+    if (!netResolved) {
+        return false;
+    }
+    char request[352];
+    int length = snprintf(request, sizeof(request),
+                          "GET %s HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n", path);
+    if (length < 0 || length >= (int)sizeof(request)) {
         return false;
     }
 
+    int s = webman_connect();
+    if (s < 0) {
+        return false;
+    }
+    *connected = true;
+
     bool sent = Net_send(s, request, length, 0) == length;
     if (sent) {
-        // Closing before webMAN answered could reset the connection before it read the
-        // request, so wait for the first bytes of the answer.
-        char answer[16];
-        Net_recv(s, answer, sizeof(answer), 0);
+        char chunk[NOTIFY_WEBMAN_CHUNK];
+        int received;
+        while ((received = Net_recv(s, chunk, sizeof(chunk), 0)) > 0) {
+            if (!reader(chunk, received, context)) {
+                break;
+            }
+        }
     }
     Net_socketclose(s);
+    return sent;
+}
+
+bool notify_webman_get(const char* path, NotifyWebmanReader reader, void* context) {
+    bool connected;
+    return webman_get(path, reader, context, &connected);
+}
+
+// Closing before webMAN answered could reset the connection before it read the
+// request, so the first bytes of the answer are waited for.
+static bool first_chunk_only(const char* data, int length, void* context) {
+    (void)data;
+    (void)length;
+    (void)context;
+    return false;
+}
+
+static bool notify_send(const char* text, NotifyIcon icon, NotifySound sound,
+                        bool logFailure) {
+    static bool warned;
+    char encoded[256];
+    url_encode(text, encoded, sizeof(encoded));
+    // webMAN cuts the text at "&snd=" before it parses "&icon=", so the sound goes last.
+    char soundParameter[8] = "";
+    if (sound != NOTIFY_SOUND_NONE) {
+        snprintf(soundParameter, sizeof(soundParameter), "&snd=%d", sound);
+    }
+    char path[300];
+    int length = snprintf(path, sizeof(path), "/popup.ps3?%s&icon=%d%s", encoded, icon,
+                          soundParameter);
+    if (length < 0 || length >= (int)sizeof(path)) {
+        return false;
+    }
+
+    bool connected;
+    bool sent = webman_get(path, first_chunk_only, NULL, &connected);
+    if (netResolved && !connected && logFailure && !warned) {
+        warned = true;
+        printf(T5WARNING
+               "No webMAN on 127.0.0.1:%d, notifications only show in the menu.",
+               WEBMAN_PORT);
+    }
     return sent;
 }
 

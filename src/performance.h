@@ -6,7 +6,8 @@
     also the time the main thread waits for the server thread, as client the local
     player's ping to the host, and the CPU and RSX temperatures. The host menu shows it
     while it is open, hostMenu.showPerformance only decides whether it is shown while the
-    menu is closed. Ping and temperatures are only collected while the line is shown.
+    menu is closed. Ping and temperatures are only collected while the line is shown; the
+    temperatures come from webMAN (/cpursx.ps3), without it they are left out.
 */
 
 #include <stdbool.h>
@@ -21,8 +22,8 @@ t5nhd(void, SV_WaitServer, ());
 int performance_init();
 // The last finished window as one line, false if there is none to show.
 bool performance_text(char* out, int size);
-// Reads the temperatures about once per window while the line is shown. Host menu
-// thread, so the syscall never delays the main thread.
+// Asks webMAN for the temperatures every 5 seconds while the line is shown. Host menu
+// thread, so the request never delays the main thread.
 void performance_update();
 
 #endif /* PERFORMANCE_H */

@@ -2,11 +2,11 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <sys/process.h>
 
 #include "cshook.h"
 #include "host_menu.h"
 #include "host_menu_ui.h"
+#include "notify.h"
 #include "offsets.h"
 
 #define PERFORMANCE_WINDOW_US 1000000
@@ -42,54 +42,101 @@ static int read_own_ping() {
     return snap ? *(int*)(snap + T5_SnapPingOffset) : -1;
 }
 
-// LV2 syscall 383, sys_game_get_temperature (sensor 0 = Cell, 1 = RSX), as webMAN uses
-// it.
-static int sys_game_get_temperature(int sensor, uint32_t* temperature) {
-    system_call_2(383, sensor, (uintptr_t)temperature);
-    return_to_user_prog(int);
+// sys_game_get_temperature (syscall 383) fails with ENOSYS in the game process, so the
+// temperatures come from webMAN, which reads them in the VSH.
+#define TEMPERATURE_INTERVAL_US 5000000
+#define TEMPERATURE_PATH "/cpursx.ps3"
+// Long enough for "CPU: " or "RSX: " and the digits that follow.
+#define TEMPERATURE_CARRY 15
+
+typedef struct TemperatureScan {
+    char carry[TEMPERATURE_CARRY];
+    int carryLength;
+    int cpu;
+    int rsx;
+} TemperatureScan;
+
+// The number right after the first label in text, -1 if there is none; -2 if the
+// digits run up to the end, so the next piece may continue them.
+static int find_temperature(const char* text, int length, const char* label) {
+    int labelLength = strlen(label);
+    for (int i = 0; i + labelLength <= length; i++) {
+        if (strncmp(text + i, label, labelLength) != 0) {
+            continue;
+        }
+        int digit = i + labelLength;
+        int value = 0;
+        int end = digit;
+        while (end < length && end - digit < 3 && text[end] >= '0' && text[end] <= '9') {
+            value = value * 10 + text[end] - '0';
+            end++;
+        }
+        if (end == length) {
+            return -2;
+        }
+        if (end > digit) {
+            return value;
+        }
+    }
+    return -1;
 }
 
-// Set after the first failure: never read on the console from the game process so far,
-// the error is logged once instead of retried every window.
-static bool temperatureUnavailable;
+// webMAN's page reads "CPU: 62°C ... RSX: 55°C" (cpursx.h); only the digits are read,
+// so the encoding of the degree sign doesn't matter.
+static bool scan_temperatures(const char* data, int length, void* context) {
+    TemperatureScan* scan = context;
+    char window[TEMPERATURE_CARRY + NOTIFY_WEBMAN_CHUNK];
+    if (length > NOTIFY_WEBMAN_CHUNK) {
+        length = NOTIFY_WEBMAN_CHUNK;
+    }
+    memcpy(window, scan->carry, scan->carryLength);
+    memcpy(window + scan->carryLength, data, length);
+    int windowLength = scan->carryLength + length;
 
-// Degrees Celsius in the top byte, as webMAN reads it (unverified here), -1 on failure.
-static int read_temperature(int sensor) {
-    if (temperatureUnavailable) {
-        return -1;
+    if (scan->cpu < 0) {
+        int cpu = find_temperature(window, windowLength, "CPU: ");
+        scan->cpu = cpu >= 0 ? cpu : -1;
     }
-    uint32_t value = 0;
-    int res = sys_game_get_temperature(sensor, &value);
-    if (res != 0) {
-        temperatureUnavailable = true;
-        printf(T5WARNING "sys_game_get_temperature(%d) failed: 0x%08X.", sensor, res);
-        return -1;
+    if (scan->rsx < 0) {
+        int rsx = find_temperature(window, windowLength, "RSX: ");
+        scan->rsx = rsx >= 0 ? rsx : -1;
     }
-    return value >> 24;
+
+    scan->carryLength =
+        windowLength < TEMPERATURE_CARRY ? windowLength : TEMPERATURE_CARRY;
+    memcpy(scan->carry, window + windowLength - scan->carryLength, scan->carryLength);
+    return scan->cpu < 0 || scan->rsx < 0;
 }
 
 // Whether the line is drawn: only then are ping and temperatures collected.
 static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
 
-// Written by the host menu thread, -1 while the line isn't shown.
+// Written by the host menu thread, -1 while the line isn't shown or webMAN didn't answer.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
 
 void performance_update() {
     static system_time_t lastRead;
-    if (!performance_shown()) {
+    static bool warned;
+    if (!performance_shown() || !notify_available()) {
         cpuTemperature = -1;
         rsxTemperature = -1;
         lastRead = 0;
         return;
     }
     system_time_t now = sys_time_get_system_time();
-    if (lastRead && now - lastRead < PERFORMANCE_WINDOW_US) {
+    if (lastRead && now - lastRead < TEMPERATURE_INTERVAL_US) {
         return;
     }
     lastRead = now;
-    cpuTemperature = read_temperature(0);
-    rsxTemperature = read_temperature(1);
+    TemperatureScan scan = {.cpu = -1, .rsx = -1};
+    notify_webman_get(TEMPERATURE_PATH, scan_temperatures, &scan);
+    cpuTemperature = scan.cpu;
+    rsxTemperature = scan.rsx;
+    if ((scan.cpu < 0 || scan.rsx < 0) && !warned) {
+        warned = true;
+        printf(T5WARNING "No temperatures from webMAN's " TEMPERATURE_PATH ".");
+    }
 }
 
 static void finish_window(system_time_t now) {
@@ -97,7 +144,7 @@ static void finish_window(system_time_t now) {
     // Not svs.clients: on the console it isn't 0 for a non-host in a match.
     current.server = Dvar_GetBool("sv_running");
     current.ping = shown && !current.server ? read_own_ping() : -1;
-    // The syscall stays off this thread: the server is only woken after this hook.
+    // The webMAN request stays off this thread: the server is only woken after this hook.
     current.cpuTemperature = shown ? cpuTemperature : -1;
     current.rsxTemperature = shown ? rsxTemperature : -1;
     last = current;
