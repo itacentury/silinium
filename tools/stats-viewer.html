@@ -41,6 +41,25 @@ header.top {
   cursor: pointer;
 }
 .btn:hover { filter: brightness(1.1); }
+.slots { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.slot-chip {
+  display: flex; align-items: center; border: 1px solid var(--line); border-radius: 3px;
+  background: var(--panel); font: 500 12px/1 var(--mono); transition: border-color .15s, background .15s;
+}
+.slot-chip.over { border-color: var(--accent); background: var(--accent-dim); }
+.slot-chip button { background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; }
+.slot-chip .pick { padding: 8px 10px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-chip .pick b { color: var(--accent); margin-right: 6px; }
+.slot-chip.empty .pick { color: var(--muted); }
+.slot-chip .clear { padding: 8px 10px 8px 2px; color: var(--muted); }
+.slot-chip .clear:hover { color: var(--bad); }
+.slot-chip.empty .clear { display: none; }
+.swap {
+  background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--muted);
+  font: 14px/1 var(--mono); padding: 6px 8px; cursor: pointer;
+}
+.swap:hover { color: var(--accent); border-color: var(--accent); }
+.swap[hidden] { display: none; }
 main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
 
 #drop {
@@ -54,6 +73,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
 .error {
   margin: 16px auto 0; max-width: 560px; padding: 12px 14px; border-left: 3px solid var(--bad);
   background: #2a1614; color: #f2b8ae; font-family: var(--mono); font-size: 12px;
+  white-space: pre-line;
 }
 
 .hero {
@@ -145,15 +165,20 @@ label.check { color: var(--muted); font-size: 12px; display: flex; gap: 6px; ali
 <body>
 <header class="top">
   <div class="brand"><b>Silinium</b> Stats Viewer</div>
-  <button class="btn" id="open">Open .bin</button>
-  <input type="file" id="file" accept=".bin" hidden>
+  <div class="slots">
+    <div class="slot-chip" data-slot="0"><button class="pick"></button><button class="clear" title="Remove">×</button></div>
+    <button class="swap" id="swap" title="Swap A and B">⇄</button>
+    <div class="slot-chip" data-slot="1"><button class="pick"></button><button class="clear" title="Remove">×</button></div>
+  </div>
+  <input type="file" id="file" accept=".bin" multiple hidden>
 </header>
 <main>
   <div id="drop">
     <h1>Drop a stats file here</h1>
     <p>A file from Save Stats: <span class="mono">/dev_hdd0/tmp/Silinium/stats/&lt;name&gt;.bin</span>.<br>
-      It is read locally and never uploaded.</p>
-    <button class="btn" id="open2">Choose file</button>
+      Drop two files (or fill slots A and B above) to compare them.<br>
+      Files are read locally and never uploaded.</p>
+    <button class="btn" id="open2">Choose files</button>
   </div>
   <div id="error" class="error" hidden></div>
   <div id="out"></div>
@@ -1932,9 +1957,8 @@ function bindSearchList(id, entries, limit = 800) {
   update();
 }
 
-function render(name, bytes, ddl) {
-  const header = readHeader(bytes);
-  const s = new Stats(bytes, header.size, ddl);
+function render({ name, header, stats: s }) {
+  const ddl = s.ddl;
 
   const groups = ddl.enums[6].names;
   const groupRows = weaponRows(s, "groupstats", groups.length,
@@ -1998,23 +2022,106 @@ const fileInput = document.getElementById("file");
 const drop = document.getElementById("drop");
 const errorBox = document.getElementById("error");
 
-async function load(file) {
-  errorBox.hidden = true;
+// Slot A (0) and B (1): {name, header, stats} or null.
+const slots = [null, null];
+const slotChips = [...document.querySelectorAll(".slot-chip")];
+const swapButton = document.getElementById("swap");
+let pickSlot = null;
+
+function parseFile(name, bytes) {
+  const header = readHeader(bytes);
+  return { name, header, stats: new Stats(bytes, header.size, ddl) };
+}
+
+function updateSlotChips() {
+  slotChips.forEach((chip, i) => {
+    const file = slots[i];
+    const label = file ? esc(file.header.gamertag || file.name) : "empty";
+    chip.classList.toggle("empty", !file);
+    chip.querySelector(".pick").innerHTML = `<b>${"AB"[i]}</b>${label}`;
+    chip.querySelector(".pick").title = file ? `${file.name}.bin` : `Open a file into slot ${"AB"[i]}`;
+  });
+  swapButton.hidden = !slots[0] || !slots[1];
+}
+
+function show() {
+  updateSlotChips();
+  const out = document.getElementById("out");
+  const loaded = slots.filter(Boolean);
+  drop.hidden = loaded.length > 0;
+  if (!loaded.length) {
+    out.innerHTML = "";
+    return;
+  }
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    render(file.name.replace(/\.bin$/i, ""), bytes, ddl);
-    drop.hidden = true;
+    render(loaded[0]);
   } catch (e) {
-    document.getElementById("out").innerHTML = "";
-    drop.hidden = false;
-    errorBox.textContent = e.message;
-    errorBox.hidden = false;
+    out.innerHTML = "";
+    showError(e.message);
   }
 }
 
-document.getElementById("open").onclick = () => fileInput.click();
-document.getElementById("open2").onclick = () => fileInput.click();
-fileInput.onchange = () => fileInput.files[0] && load(fileInput.files[0]);
+function showError(message) {
+  errorBox.textContent = message;
+  errorBox.hidden = false;
+}
+
+// Without a target slot, one file goes to the first empty slot (B when both are full) and two
+// files fill A and B.
+async function load(files, slot = null) {
+  if (!files.length) {
+    return;
+  }
+  errorBox.hidden = true;
+  const targets = slot !== null ? [slot] : files.length > 1 ? [0, 1] : [slots[0] ? 1 : 0];
+  const errors = [];
+  for (const [i, target] of targets.entries()) {
+    const file = files[i];
+    try {
+      slots[target] = parseFile(file.name.replace(/\.bin$/i, ""), new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      errors.push(`Slot ${"AB"[target]} (${file.name}): ${e.message}`);
+    }
+  }
+  show();
+  if (errors.length) {
+    showError(errors.join("\n"));
+  }
+}
+
+function openPicker(slot) {
+  pickSlot = slot;
+  fileInput.click();
+}
+
+document.getElementById("open2").onclick = () => openPicker(null);
+fileInput.onchange = () => {
+  load([...fileInput.files], pickSlot);
+  pickSlot = null;
+  // Reset so the same file can be chosen again, e.g. for the other slot.
+  fileInput.value = "";
+};
+slotChips.forEach((chip, i) => {
+  chip.querySelector(".pick").onclick = () => openPicker(i);
+  chip.querySelector(".clear").onclick = () => {
+    slots[i] = null;
+    errorBox.hidden = true;
+    show();
+  };
+  chip.addEventListener("dragover", () => chip.classList.add("over"));
+  chip.addEventListener("dragleave", () => chip.classList.remove("over"));
+  chip.addEventListener("drop", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    chip.classList.remove("over");
+    drop.classList.remove("over");
+    load([...e.dataTransfer.files], i);
+  });
+});
+swapButton.onclick = () => {
+  slots.reverse();
+  show();
+};
 document.addEventListener("dragover", (e) => {
   e.preventDefault();
   drop.classList.add("over");
@@ -2023,10 +2130,9 @@ document.addEventListener("dragleave", () => drop.classList.remove("over"));
 document.addEventListener("drop", (e) => {
   e.preventDefault();
   drop.classList.remove("over");
-  if (e.dataTransfer.files[0]) {
-    load(e.dataTransfer.files[0]);
-  }
+  load([...e.dataTransfer.files]);
 });
+show();
 </script>
 </body>
 </html>
