@@ -1577,14 +1577,14 @@ static float build_info_line(bool inGame, char* tag, char* line, int size) {
                     session_gametype(inGame)));
 
     // The mod resolved at the last load, shown without the ".mod" extension.
-    char mod[64];
-    snprintf(mod, sizeof(mod), "%s", loader.currentModName);
-    size_t len = strlen(mod);
-    if (len > 4) {
-        mod[len - 4] = 0;
-    }
     char modPart[72];
-    snprintf(modPart, sizeof(modPart), "Mod: %s", *mod ? mod : "None");
+    size_t len = strlen(loader.currentModName);
+    if (len > 4) {
+        snprintf(modPart, sizeof(modPart), "Mod: %.*s", (int)(len - 4),
+                 loader.currentModName);
+    } else {
+        snprintf(modPart, sizeof(modPart), "Mod: None");
+    }
     append_info_part(line, size, &length, modPart);
     return (*tag ? small_text_width(tag, SMALL_TEXT_PX) : 0) +
            small_text_width(line, SMALL_TEXT_PX);
