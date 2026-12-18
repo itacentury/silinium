@@ -52,6 +52,9 @@ All sources are in `src/`.
   (MP only, driven from `Menu_PaintAll_Hook`).
 - `friend_party.c`: Friends As Party, shows PSN friends in the party color by hooking
   `CG_IsPartyMember` (MP only, friends list refreshed from `Menu_PaintAll_Hook`).
+- `variable_zoom.c`: keeps each player's variable zoom level per weapon across
+  respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
+  `G_GivePlayerWeapon`, cleared by the host menu thread when the match ends).
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`).
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
 - `offsets.h`: all game addresses (`T5_<Name>` / `T5_<Name>_ZM`).
