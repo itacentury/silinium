@@ -137,6 +137,7 @@ static void* arrowMaterial;
 #define ANIM_TOGGLE_US 100000
 #define ANIM_STATUS_IN_US 150000
 #define ANIM_STATUS_OUT_US 300000
+#define ANIM_ROW_FADE_US 220000  // a row the resizing panel uncovers after a page switch
 // Share of the open animation in which the center line grows sideways; in the rest the
 // panel opens up and down from it.
 #define ANIM_OPEN_LINE_SHARE 0.35f
@@ -1676,6 +1677,51 @@ static float clip_reveal_bottom(float bottom) {
     return previous;
 }
 
+// When each row of the shown list page came into view. The rows in view right at a page
+// switch come in with the page; rows the growing panel uncovers later fade in on their
+// own, so they don't pop up at full opacity.
+#define LIST_MAX_ROWS                                                      \
+    (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
+                                                   : HOST_MENU_MAX_CLIENTS)
+typedef struct RowFade {
+    bool shown;
+    system_time_t since;
+} RowFade;
+static RowFade rowFades[LIST_MAX_ROWS];
+static system_time_t rowFadesPageTime;
+
+static void row_fades_reset() {
+    for (int i = 0; i < LIST_MAX_ROWS; i++) {
+        rowFades[i].shown = false;
+    }
+    rowFadesPageTime = frameTime;
+}
+
+// Opacity of row as it fades in; 1 without fades (the page leaving after a switch).
+static float row_fade_in(RowFade* fades, int row) {
+    if (!fades || row >= LIST_MAX_ROWS) {
+        return 1;
+    }
+    RowFade* fade = &fades[row];
+    if (!fade->shown) {
+        fade->shown = true;
+        bool withPage = snapAnimations || frameTime == rowFadesPageTime;
+        fade->since = withPage ? 0 : frameTime;
+    }
+    // Soft start, so the row doesn't jump to half opacity in its first frames.
+    return ease_in_out(anim_progress(fade->since, ANIM_ROW_FADE_US));
+}
+
+// Rows from row on are out of view, so they fade in again when they come back.
+static void row_fades_hide_from(RowFade* fades, int row) {
+    if (!fades) {
+        return;
+    }
+    for (int i = row; i < LIST_MAX_ROWS; i++) {
+        fades[i].shown = false;
+    }
+}
+
 // Row of the cursor among the visible options of menu m.
 static int cursor_row(int m, bool inGame) {
     int row = 0;
@@ -1691,9 +1737,9 @@ static int cursor_row(int m, bool inGame) {
 // row's top at top. The selection bar sits at barRow (fractional while it slides). Rows
 // reaching below bottom (the panel is resizing) are clipped there, their text fades out
 // before it. The row content is moved sideways by shift, the selection bar is not, so it
-// never leaves the list.
+// never leaves the list. fades (0 for none) fades rows in as they come into view.
 static void draw_options(int m, bool inGame, float left, float width, float shift,
-                         float top, float barRow, float bottom) {
+                         float top, float barRow, float bottom, RowFade* fades) {
     float bandBottom = clip_reveal_bottom(bottom + 0.5f);
     if (visible_option_count(m, inGame)) {
         draw_shader(left, top + barRow * ROW_HEIGHT, width, ROW_HEIGHT, selection,
@@ -1714,7 +1760,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= row_text_reveal(y, bottom);
+        drawAlpha *= row_text_reveal(y, bottom) * row_fade_in(fades, row);
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);
@@ -1751,6 +1797,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         drawAlpha = listAlpha;
         row++;
     }
+    row_fades_hide_from(fades, row);
     revealBottom = bandBottom;
 }
 
@@ -1781,7 +1828,7 @@ static void draw_modal(const PanelLayout* layout, int listRow, int modalMenu,
               MODAL_TITLE_SCALE, white);
     // Inside the border, so the selection bar doesn't cover it.
     draw_options(modalMenu, inGame, left + TOGGLE_BORDER, MODAL_WIDTH - TOGGLE_BORDER * 2,
-                 0, y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT, barRow, y + height);
+                 0, y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT, barRow, y + height, 0);
     drawAlpha = panelAlpha;
 }
 
@@ -1916,9 +1963,9 @@ static int build_player_rows(int party, bool inGame) {
 }
 
 // The player rows, "Not in a lobby" outside a lobby or "No players" for an empty list.
-// The selection bar, the row limit and shift work like in draw_options.
+// The selection bar, the row limit, shift and fades work like in draw_options.
 static void draw_player_list(const PanelLayout* layout, float shift, int party,
-                             bool inGame, bool notHost, float barRow) {
+                             bool inGame, bool notHost, float barRow, RowFade* fades) {
     float bottom = layout->footerTop - LIST_PADDING;
     float left = layout->left + shift;
     const char* empty = notHost ? "Not in a lobby"
@@ -1928,6 +1975,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
         draw_text(empty, left + PANEL_PADDING,
                   text_baseline(layout->listTop, ROW_HEIGHT, ROW_SCALE), ROW_SCALE,
                   white);
+        row_fades_hide_from(fades, 0);
         return;
     }
     float bandBottom = clip_reveal_bottom(bottom + 0.5f);
@@ -1948,7 +1996,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= row_text_reveal(y, bottom);
+        drawAlpha *= row_text_reveal(y, bottom) * row_fade_in(fades, row);
         float overlap = bar_overlap(barRow, row++);
         float color[4];
         mix_color(color, white, selectedText, overlap);
@@ -1980,6 +2028,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
         draw_text(player_name(party, inGame, i), x, y, ROW_SCALE, color);
         drawAlpha = listAlpha;
     }
+    row_fades_hide_from(fades, row);
     revealBottom = bandBottom;
 }
 
@@ -2034,13 +2083,14 @@ static ListPage lastPage = {.menu = -1};
 static ListPage leavingPage = {.menu = -1};
 
 static void draw_list(const PanelLayout* layout, const ListPage* page, float shift,
-                      bool inGame) {
+                      bool inGame, RowFade* fades) {
     if (page->menu == HOST_MENU_PLAYERS) {
-        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->barRow);
+        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->barRow,
+                         fades);
         return;
     }
     draw_options(page->menu, inGame, layout->left, layout->width, shift, layout->listTop,
-                 page->barRow, layout->footerTop - LIST_PADDING);
+                 page->barRow, layout->footerTop - LIST_PADDING, fades);
 }
 
 static int page_direction(int from, int to) {
@@ -2121,6 +2171,7 @@ static void draw_panel(float lineGrow, float expand) {
         }
         shownPage = boxMenu;
         tween_snap(&listBar, cursor_row(boxMenu, inGame));
+        row_fades_reset();
     }
     int rows = visible_option_count(boxMenu, inGame);
     if (notHost || !rows) {
@@ -2160,7 +2211,7 @@ static void draw_panel(float lineGrow, float expand) {
     if (leavingPage.menu != -1 && fadeOut < 1) {
         drawAlpha = 1 - fadeOut;
         draw_list(&layout, &leavingPage, -pageDirection * fadeOut * ANIM_PAGE_SLIDE,
-                  inGame);
+                  inGame, 0);
     }
 
     // A new page's rows fade in while their content slides into place. The selection bar
@@ -2169,7 +2220,7 @@ static void draw_panel(float lineGrow, float expand) {
     float shift = pageDirection * (1 - page) * ANIM_PAGE_SLIDE;
     drawAlpha = page;
     draw_page_label(&layout, boxMenu);
-    draw_list(&layout, &lastPage, shift, inGame);
+    draw_list(&layout, &lastPage, shift, inGame, rowFades);
     // On short lists the modal reaches past the panel, so once the panel is fully open it
     // isn't clipped to the band; while it opens or closes, the modal is clipped with it.
     if (expand >= 1) {
