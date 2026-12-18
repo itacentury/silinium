@@ -11,7 +11,6 @@
     G_InitGame with restart != 0 (unverified, only testable on a console).
 */
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "defines.h"
