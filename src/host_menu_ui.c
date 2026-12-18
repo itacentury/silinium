@@ -229,16 +229,37 @@ static void mix_color(float* out, const float* a, const float* b, float t) {
     }
 }
 
+// Vertical band draw_shader and draw_text are limited to, unbounded by default.
+#define REVEAL_UNBOUNDED 100000.0f
+static float revealTop = -REVEAL_UNBOUNDED;
+static float revealBottom = REVEAL_UNBOUNDED;
+
+// Cut to the reveal band; a texture is cropped with it instead of squashed.
 static void draw_shader(float x, float y, float w, float h, const float* color,
                         void* material) {
+    float top = y > revealTop ? y : revealTop;
+    float bottom = y + h < revealBottom ? y + h : revealBottom;
+    if (h <= 0 || bottom <= top) {
+        return;
+    }
+    float t0 = (top - y) / h;
+    float t1 = (bottom - y) / h;
     float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha};
-    R_AddCmdDrawStretchPic(x, y, w, h, 0, 0, 1, 1, faded, material);
+    R_AddCmdDrawStretchPic(x, top, w, bottom - top, 0, t0, 1, t1, faded, material);
 }
 
+// Text can't be clipped, so it fades by the share of its line inside the reveal band.
 // Whether the ^ color codes in a text keep the alpha passed here is unverified.
 static void draw_text(const char* text, float x, float y, float scale,
                       const float* color) {
-    float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha};
+    float height = R_TextHeight(font) * scale;
+    float top = y - height > revealTop ? y - height : revealTop;
+    float bottom = y < revealBottom ? y : revealBottom;
+    float reveal = height > 0 ? clamp01((bottom - top) / height) : 1;
+    if (reveal <= 0) {
+        return;
+    }
+    float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha * reveal};
     R_AddCmdDrawText(text, 0x7FFFFFFF, font, x, y, scale, scale, 0, faded, 0);
 }
 
