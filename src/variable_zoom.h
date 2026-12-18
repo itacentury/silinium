@@ -20,7 +20,7 @@
 #define VARIABLE_ZOOM_MAX_WEAPONS 8
 
 t5nhd(void, PM_UpdateVariableZoom, (void* pm));
-t5nhd(int, G_GivePlayerWeapon, (void* ps, int weaponIndex, int a3, int a4));
+t5nhd(int, G_GivePlayerWeapon, (void* ps, int weaponIndex, char altModelIndex, int a4));
 t5nhd(void, G_InitGame, (int levelTime, int randomSeed, int restart, int savepersist));
 
 // Installs the hooks. Returns the negative hook error.

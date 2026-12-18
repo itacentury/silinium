@@ -114,8 +114,8 @@ void PM_UpdateVariableZoom_Hook(void* pm) {
 // Puts the saved level back into the slot the spawn's giveWeapon or an item pickup
 // (0x2E6F58, 0x2E9680) just created. A picked up weapon gets the picker's own level,
 // not the one of the player who dropped it.
-int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, int a3, int a4) {
-    int result = G_GivePlayerWeapon_Trampoline(ps, weaponIndex, a3, a4);
+int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a4) {
+    int result = G_GivePlayerWeapon_Trampoline(ps, weaponIndex, altModelIndex, a4);
 
     int clientNum = server_client_num(ps);
     if (clientNum < 0) {
