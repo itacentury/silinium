@@ -114,8 +114,8 @@ static const DisplayName gametypeNames[] = {
     {"gun", "Gun Game"},        {"shrp", "Sharpshooter"}, {"oic", "One in the Chamber"},
 };
 
-// For the Select Gametype row. Mostly the internal name uppercased, but koth and hlnd
-// don't read as their modes.
+// For the Select Gametype row. Mostly the internal name uppercased, which is also how a
+// gametype missing here is shown, but koth and hlnd don't read as their modes.
 static const DisplayName gametypeShortNames[] = {
     {"tdm", "TDM"},  {"dm", "DM"},   {"sd", "SD"},     {"dom", "DOM"},
     {"koth", "HQ"},  {"ctf", "CTF"}, {"sab", "SAB"},   {"dem", "DEM"},
@@ -591,6 +591,11 @@ static void gametype_value_text(char* out, int size) {
         gametypeShortNames, sizeof(gametypeShortNames) / sizeof(*gametypeShortNames),
         session_gametype(false));
     snprintf(out, size, "%s", *gametype ? gametype : "-");
+    for (char* c = out; *c; c++) {
+        if (*c >= 'a' && *c <= 'z') {
+            *c -= 'a' - 'A';
+        }
+    }
 }
 
 // Only the host can act on players: in game the host runs the listen server, in the lobby
