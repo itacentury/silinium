@@ -2135,8 +2135,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
     revealBottom = bandBottom;
 }
 
-// \x05 is L1 (as in the open prompt); \x06 as R1 is inferred from the order of the
-// button glyphs (unverified).
+// \x05 is L1, \x06 is R1.
 #define TAB_HINT "\x05\x06 Tab"
 
 // The footer's controls for menu m.
