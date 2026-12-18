@@ -16,9 +16,11 @@
 
 HostMenu hostMenu;
 
-// The .mod file in the folder when the menu was last opened in the lobby, where the mod
-// of the last load may be outdated.
+// The .mod file in the folder when the menu was last opened in the lobby or returned to
+// it from a match, where the mod of the last load may be outdated.
 static char lobbyModName[256];
+// cl_ingame on the previous input poll while the menu was open.
+static bool wasInGame;
 
 static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
@@ -945,7 +947,8 @@ void host_menu_ui_handle_input() {
         if (digital1 == CELL_PAD_CTRL_R3 && digital2 == CELL_PAD_CTRL_L1) {
             hostMenu.current = HOST_MENU_MAIN;
             hostMenu.open = true;
-            if (!Dvar_GetBool("cl_ingame")) {
+            wasInGame = Dvar_GetBool("cl_ingame");
+            if (!wasInGame) {
                 find_mod_file(lobbyModName);
             }
             sys_timer_usleep(200000);
@@ -955,6 +958,11 @@ void host_menu_ui_handle_input() {
 
     close_stale_player_modal();
     bool inGame = Dvar_GetBool("cl_ingame");
+    // The menu stays open when a match ends, so the lobby line needs a fresh scan.
+    if (wasInGame && !inGame) {
+        find_mod_file(lobbyModName);
+    }
+    wasInGame = inGame;
     close_stale_stats_menu(inGame);
     int m = hostMenu.current;
     HostMenuOption* option = &hostMenu.options[m][hostMenu.cursor[m]];
