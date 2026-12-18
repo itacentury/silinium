@@ -18,9 +18,6 @@ typedef struct ProfilerWindow {
     int frameMsMax;
     system_time_t waitTotal;
     system_time_t waitMax;
-    int npCalls;
-    system_time_t npTotal;
-    system_time_t npMax;
 } ProfilerWindow;
 
 // All on the main thread: the server tick, the waits and the drawing run there.
@@ -75,17 +72,6 @@ void SV_WaitServer_Hook() {
     }
 }
 
-void profiler_add_np_call(system_time_t duration) {
-    if (!hostMenu.profiler) {
-        return;
-    }
-    current.npCalls++;
-    current.npTotal += duration;
-    if (duration > current.npMax) {
-        current.npMax = duration;
-    }
-}
-
 int profiler_frame_count() { return frameCount; }
 
 bool profiler_text(char* out, int size) {
@@ -94,10 +80,9 @@ bool profiler_text(char* out, int size) {
         return false;
     }
     int fps = last.frames;
-    snprintf(out, size, "%d fps | frame %d/%d ms | sv wait %d/%d ms | np %d (%d ms)", fps,
+    snprintf(out, size, "%d fps | frame %d/%d ms | sv wait %d/%d ms", fps,
              fps ? last.frameMsTotal / fps : 0, last.frameMsMax,
-             fps ? (int)(last.waitTotal / fps / 1000) : 0, (int)(last.waitMax / 1000),
-             last.npCalls, (int)(last.npTotal / 1000));
+             fps ? (int)(last.waitTotal / fps / 1000) : 0, (int)(last.waitMax / 1000));
     return true;
 }
 

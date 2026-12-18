@@ -7,7 +7,6 @@
 #include "cshook.h"
 #include "host_menu.h"
 #include "offsets.h"
-#include "profiler.h"
 #include "utils.h"
 
 #define NP_CACHE_MAX_ENTRIES 100  // PSN friends list limit
@@ -63,7 +62,6 @@ int Np_GetFriendPresenceByNpId_Hook(const SceNpId* npId,
         return Np_GetFriendPresenceByNpId_Trampoline(npId, presence, options);
     }
 
-    system_time_t start = sys_time_get_system_time();
     bool found;
     NpCacheEntry* entry = find_entry(npId, &found);
     if (found && now_ms() - entry->time < NP_CACHE_TTL_MS) {
@@ -74,7 +72,6 @@ int Np_GetFriendPresenceByNpId_Hook(const SceNpId* npId,
     }
 
     int result = Np_GetFriendPresenceByNpId_Trampoline(npId, presence, options);
-    profiler_add_np_call(sys_time_get_system_time() - start);
 
     memcpy(entry->handle, npId->handle.data, sizeof(entry->handle));
     entry->time = now_ms();
