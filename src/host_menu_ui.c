@@ -486,8 +486,9 @@ static void prestige_unlocks() {
     }
 }
 
-// Starts the close fade right away, but hides the buttons from the game until the
-// pressed one is let go.
+// Starts the close fade right away and keeps the buttons hidden from the game for a fixed
+// 200 ms, a little longer than the fade (ANIM_CLOSE_US), so the pressed one doesn't reach
+// the game while the panel is still on screen.
 static void close_menu() {
     hostMenu.closing = true;
     sys_timer_usleep(200000);
