@@ -56,8 +56,8 @@ Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened
 
 | Option | Effect |
 |---|---|
-| Show Controls | Shows the open hint while the menu is closed. The controls in the footer are always shown. |
-| Show Performance | Multiplayer only. While the menu is open, a line at the top left updates once per second; this option, off by default, keeps it on screen while the menu is closed, below the open hint. It shows frames per second, the average and longest frame, and the CPU and RSX temperature in °C. While you host, it adds the average and longest time the game waited for the server frame: a long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. In a match you don't host, it adds your own ping to the host instead. |
+| Show Controls | Shows the open hint in the bar at the top left while the menu is closed. The controls in the footer are always shown. |
+| Show Performance | Multiplayer only. While the menu is open, the bar at the top left shows performance values, updated twice per second; this option, off by default, keeps them on screen while the menu is closed, left of the open hint. It shows frames per second, the average and longest frame, and the CPU and RSX temperature in °C. While you host, it adds the average and longest time the game waited for the server frame: a long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. In a match you don't host, it adds your own ping to the host instead. |
 | Force Host | Sets the party dvars so the lobby starts with you as host (kept applied in the pregame lobby) and patches the host check. |
 | Players to Start | `party_minplayers` used by Force Host. |
 | Max Players | Appends `party_maxplayers N` to every playlist rule (up to 18 players). Once applied, any player's spawn in team deathmatch also sets `scr_tdm_scorelimit` (3000 below 5 players, 5000 below 7, 7500 below 13, else 10000). |
