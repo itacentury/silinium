@@ -2004,9 +2004,12 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
     draw_modal(modalCenterY, shownModal, modalTitle, inGame, lineGrow, expand, barRow);
 }
 
-// Drawn in the given left column row: the top row while the menu is open,
-// below the open hint while it is closed (Save Stats closes it for the keyboard). A
-// status on screen eases to a new row, a new one appears directly in its row.
+// Baseline of a row in the top left column (open hint, profiler, status).
+static float left_column_y(float row) { return 20 + row * (fontHeight * 0.5f + 10); }
+
+// Drawn in the given left column row: below the profiler, and while the menu is closed
+// below the open hint (Save Stats closes it for the keyboard). A status on screen eases
+// to a new row, a new one appears directly in its row.
 static Tween statusRow;
 
 static void draw_status(int row) {
@@ -2024,11 +2027,10 @@ static void draw_status(int row) {
     // ease.
     tween_to(&statusRow, row, ANIM_PAGE_US);
     float shownRow = tween_value(&statusRow, ANIM_PAGE_US);
-    float step = fontHeight * 0.5f + 10;
     float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
     float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
     drawAlpha = fadeIn < fadeOut ? fadeIn : fadeOut;
-    draw_text_box(text, 10, 20 + shownRow * step, 0.5f);
+    draw_text_box(text, 10, left_column_y(shownRow), 0.5f);
     drawAlpha = 1;
 }
 
@@ -2358,12 +2360,20 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
-// Bottom left, open or closed, only while a server runs (see profiler_text).
-static void draw_profiler() {
+// In the given left column row, the first one or below the open hint, open or closed,
+// only while a server runs (see profiler_text). Eases to a new row like the status.
+static Tween profilerRow;
+
+// Whether it is on screen, the status then goes below it.
+static bool draw_profiler(int row) {
     char text[96];
-    if (profiler_text(text, sizeof(text))) {
-        draw_text_box(text, 10, 680, 0.5f);
+    if (!profiler_text(text, sizeof(text))) {
+        tween_snap(&profilerRow, row);
+        return false;
     }
+    tween_to(&profilerRow, row, ANIM_PAGE_US);
+    draw_text_box(text, 10, left_column_y(tween_value(&profilerRow, ANIM_PAGE_US)), 0.5f);
+    return true;
 }
 
 void host_menu_ui_draw() {
@@ -2377,8 +2387,6 @@ void host_menu_ui_draw() {
     if (!arrowMaterial) {
         arrowMaterial = Material_RegisterHandle("ui_arrow_right", 0);
     }
-    draw_profiler();
-
     frameTime = sys_time_get_system_time();
     // closing first: close_menu() clears it only after open, so a finished close can't
     // read as open for a frame.
@@ -2406,12 +2414,17 @@ void host_menu_ui_draw() {
         // yet.
         bool showHint = hostMenu.showControls && !closing;
         if (showHint) {
-            draw_text_box("Press \x05 + \x16 + \x04 to Open Silinium", 10, 20, 0.5f);
+            draw_text_box("Press \x05 + \x16 + \x04 to Open Silinium", 10,
+                          left_column_y(0), 0.5f);
         }
-        draw_status(showHint ? 1 : 0);
+        int row = showHint ? 1 : 0;
+        if (draw_profiler(row)) {
+            row++;
+        }
+        draw_status(row);
         return;
     }
-    draw_status(0);
+    draw_status(draw_profiler(0) ? 1 : 0);
 
     draw_panel_animated(progress);
     snapAnimations = false;
