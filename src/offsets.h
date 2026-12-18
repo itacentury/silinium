@@ -407,7 +407,7 @@
 // (ps, weaponIndex, ?, ?), called by PlayerCmd_giveweapon (0x2D3878), which the loadout GSC uses after each spawn,
 // and by the item pickup paths (0x2E6F58, 0x2E9680)
 #define T5_G_GivePlayerWeapon 0x377208
-// (levelTime, randomSeed, restart, savepersist, loadGame), first four likely per bo1-re. The only caller (0x3E8AC0)
+// (levelTime, randomSeed, restart, registerDvars, loadGame), likely per bo1-re (registerDvars != 0 calls G_RegisterDvars). The only caller (0x3E8AC0)
 // passes a fifth argument in r7: != 0 branches to 0x300DC8, likely the savegame load (name inferred, unverified), so a
 // hook must pass it through or the map start fails with "unable to read game data". That map_restart passes
 // restart != 0 is unverified
