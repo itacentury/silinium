@@ -57,7 +57,6 @@ Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened
 | Option | Effect |
 |---|---|
 | Show Controls | Shows the open hint while the menu is closed. The controls in the footer are always shown. |
-| Frame Profiler | On by default, multiplayer only. While you host, shows one line per second at the bottom left: frames per second, the average and longest frame, the average and longest time the game waited for the server frame, and the presence lookups that reached PSN (count and time). A long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. |
 | Force Host | Sets the party dvars so the lobby starts with you as host (kept applied in the pregame lobby) and patches the host check. |
 | Players to Start | `party_minplayers` used by Force Host. |
 | Max Players | Appends `party_maxplayers N` to every playlist rule (up to 18 players). Once applied, any player's spawn in team deathmatch also sets `scr_tdm_scorelimit` (3000 below 5 players, 5000 below 7, 7500 below 13, else 10000). |
@@ -76,6 +75,7 @@ Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened
 | Disable DLC | Hides the DLC maps by clearing `ui_showDLCMaps` and `dlc2`–`dlc5`, and keeps them cleared if the game sets them again. Turning it off restores them. |
 | Anti Godmode Classes | On by default. When you host a match, checks the classes of every client once their stats arrive. A godmode or invisible class (an invalid body, as Sakura Class Editor's "God Mode" writes) is set back to the default body before the game reads it, and once you have spawned you see "<name> had a godmode class (fixed)" in the kill feed. Turning it on during a match checks the players already in it: a fixed player's class cache is reset and a living player who plays such a class is killed ("<name> was killed for using a godmode class" in the kill feed), so they respawn with the fixed class (in rare cases the player keeps it until the next spawn). |
 | Friends As Party | On by default, multiplayer only. Shows your PSN friends on your team (not in free-for-all) in the party color like party members: blue compass arrow, overhead name and crosshair name, as the PC version does with Steam friends. Only your own console sees it. Friends are matched by their account (xuid) against the friends list the game keeps, so a changed in-game name doesn't matter. |
+| Frame Profiler | Off by default, multiplayer only. While you host, shows one line per second at the top left, below the open hint: frames per second, the average and longest frame, and the average and longest time the game waited for the server frame. A long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. |
 
 **ACCOUNT**
 
