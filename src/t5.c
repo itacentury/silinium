@@ -173,7 +173,9 @@ int init_game() {
         }
 
         if ((err = variable_zoom_init()) < 0) {
-            printf(T5ERROR "Variable Zoom init failed (0x%08X).", err);
+            printf(T5ERROR
+                   "Variable Zoom init failed (0x%08X), it may be partially active.",
+                   err);
         }
     }
 
