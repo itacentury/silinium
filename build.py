@@ -16,8 +16,9 @@ Environment:
   SCETOOL           scetool command for the hen build, default: scetool (keys in $PS3, or ./data,
                     which is gitignored). Not run through PS3_TOOL_WRAPPER; include a wrapper
                     yourself, e.g. "wine scetool.exe". A path to an existing file is used as is,
-                    anything else is split on whitespace. Relative paths resolve from the repo root
-                    (scetool runs there), so use an absolute path; same for PS3.
+                    anything else is split on whitespace. A relative path to scetool resolves from
+                    the repo root, where scetool runs; so do relative paths it reads itself, such
+                    as PS3, so better use absolute paths there.
   CLANG_FORMAT      clang-format command for the format mode, default: clang-format. Must be
                     version 20, e.g. CLANG_FORMAT=clang-format-20 or the path to an LLVM 20 install.
 
@@ -130,7 +131,12 @@ def format_sources() -> None:
 
 def scetool_command() -> list[str]:
     value = os.environ.get("SCETOOL") or "scetool"
-    command = [value] if Path(value).is_file() else value.split()
+    # scetool runs from the repo root, so check relative paths there too, not in the current
+    # folder. An absolute value stays as it is.
+    path = REPO_ROOT / value
+    command = [str(path)] if path.is_file() else value.split()
+    if command and Path(command[0]).parent != Path():
+        command[0] = str(REPO_ROOT / command[0])
     if not command or not shutil.which(command[0]):
         raise BuildError(f"scetool not found ({value}), set SCETOOL")
     return command
