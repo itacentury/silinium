@@ -11,6 +11,7 @@ Usage: uv run build.py [debug|release|clean|format] [hen]
 Environment:
   SCE_PS3_ROOT      PS3 SDK root (required)
   PS3_HOST_DIR      toolchain dir, default: $SCE_PS3_ROOT/host-win32 (Windows) or host-linux
+                    Relative SCE_PS3_ROOT and PS3_HOST_DIR resolve from the repo root.
   PS3_EXE_SUFFIX    tool suffix, default: .exe on Windows / when using host-win32
   PS3_TOOL_WRAPPER  prefix for every SDK tool call, e.g. "wine" to run host-win32 tools on Linux
   SCETOOL           scetool command for the hen build, default: scetool (keys in $PS3, or ./data,
@@ -157,11 +158,14 @@ class Toolchain:
             raise BuildError("SCE_PS3_ROOT is not set (path to the PS3 SDK)")
         is_windows = sys.platform.startswith(("win32", "cygwin", "msys"))
         default_host = "host-win32" if is_windows else "host-linux"
-        host_dir = os.environ.get("PS3_HOST_DIR") or str(Path(sdk_root) / default_host)
-        if not Path(host_dir).is_dir():
+        # The tools run from REPO_ROOT, so a relative path must resolve there for the check too.
+        host_dir = REPO_ROOT / (
+            os.environ.get("PS3_HOST_DIR") or str(Path(sdk_root) / default_host)
+        )
+        if not host_dir.is_dir():
             raise BuildError(f"toolchain not found at {host_dir} (set PS3_HOST_DIR)")
         # An empty PS3_EXE_SUFFIX is a valid choice, only an unset one gets the default.
-        suffix = os.environ.get("PS3_EXE_SUFFIX", ".exe" if "host-win32" in host_dir else "")
+        suffix = os.environ.get("PS3_EXE_SUFFIX", ".exe" if "host-win32" in str(host_dir) else "")
         self.wrapper = os.environ.get("PS3_TOOL_WRAPPER", "").split()
         self.cc = f"{host_dir}/ppu/bin/ppu-lv2-gcc{suffix}"
         self.prx_strip = f"{host_dir}/bin/ppu-lv2-prx-strip{suffix}"
