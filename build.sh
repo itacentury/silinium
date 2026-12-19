@@ -14,7 +14,10 @@
 #                     Relative paths resolve from the repo root (the script cds there), so use an absolute path; same for PS3.
 #   CLANG_FORMAT      clang-format command for the format mode, default: clang-format. Must be version 20,
 #                     e.g. CLANG_FORMAT=clang-format-20 or the path to an LLVM 20 install.
-#                     The format mode also runs ruff over the Python scripts through uvx, if uv is installed.
+#
+# The format mode also runs ruff over the Python scripts through uvx, if uv is installed: ruff format,
+# then ruff check --fix, which also applies lint fixes. An unfixable lint error, or uvx failing to
+# fetch ruff (e.g. without network on the first run), ends it with exit 1 after clang-format ran.
 
 set -euo pipefail
 
