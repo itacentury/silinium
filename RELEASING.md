@@ -1,0 +1,40 @@
+# Releasing
+
+A release is a git tag `vX.Y.Z` with a GitHub release holding four files:
+
+| File | For | Install |
+|---|---|---|
+| `Silinium.sprx` | CFW | `/dev_hdd0/tmp/Silinium.sprx` |
+| `EBOOT.BIN` | CFW | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` |
+| `Silinium_hen.sprx` | PS3HEN | renamed to `/dev_hdd0/tmp/Silinium.sprx` |
+| `EBOOT_HEN.BIN` | PS3HEN | renamed to `EBOOT.BIN` in the game folder |
+
+`release.py` builds both SPRX files from the tag and collects all four files in `dist/<tag>/`. Creating the tag and the GitHub release stays manual.
+
+## Prerequisites
+
+- The build setup from the README: `SCE_PS3_ROOT` for the PS3 SDK, and scetool with its keys for the HEN build (`SCETOOL` and `PS3`, as absolute paths). If `PS3` is unset, `release.py` uses `data/` in the repo root.
+- bash for `build.sh`. On Windows `release.py` uses Git Bash, even when started from PowerShell or cmd, because `bash` there may be WSL's. Set `BASH` to use another one.
+- [uv](https://docs.astral.sh/uv/). It provides the Python for `release.py`, nothing else needs to be installed.
+
+## Steps
+
+1. Make sure `main` is clean, formatted (`./build.sh format`) and pushed, and that the build was tested on a console with CFW and with HEN.
+2. Pick the version (semver; releases stay pre-releases while below `1.0.0`), then tag and push it:
+   ```
+   git tag -a v0.3.0 -m "Short summary"
+   git push origin v0.3.0
+   ```
+3. Build the assets:
+   ```
+   uv run release.py v0.3.0
+   ```
+   This checks out the tag into a temporary worktree, so uncommitted changes never end up in a release. It runs `./build.sh release hen` there and downloads the EBOOTs from the previous release (see below). Then it writes `dist/v0.3.0/release-notes.md` and prints the SHA-256 of the four files.
+4. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the install notes below them stay as they are.
+5. On GitHub, draft a new release from the tag. Use the tag as the title, tick "Set as a pre-release", paste the notes and upload the four files from `dist/v0.3.0/`.
+
+## EBOOTs
+
+The EBOOTs only load `/dev_hdd0/tmp/Silinium.sprx` and do not change with the module, so every release reuses them. By default `release.py` takes them from the release of the previous tag; `--eboot-from <tag>` picks another one.
+
+They only need to be rebuilt if the SPRX path or the game's own EBOOT changes. The HEN one is made from the CFW one with `tools/hen_eboot.py` from [bo1-re](https://github.com/itacentury/bo1-re); the README's [HEN](README.md#hen) section describes how. Upload the new EBOOTs with that release, and later releases pick them up from there.

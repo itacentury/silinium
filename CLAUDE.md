@@ -22,12 +22,14 @@ See @docs/code-style.md for code style and convention rules (applies on every ma
 ```bash
 ./build.sh [debug|release|clean]   # build; output bin/<config>/Silinium.sprx
 ./build.sh release hen             # additionally sign Silinium_hen.sprx with scetool
-./build.sh format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command)
+./build.sh format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
 make release / make format         # same via the SDK makefiles, if available
+uv run release.py <tag>            # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
+uvx ruff format && uvx ruff check  # format / lint the Python scripts (ruff.toml)
 ```
 
 CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
-over `src/`; it does not build, because the PS3 SDK cannot be redistributed.
+over `src/` and ruff over the Python scripts; it does not build, because the PS3 SDK cannot be redistributed.
 Build and run `./build.sh format` locally before pushing.
 
 ## Architecture

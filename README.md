@@ -13,6 +13,8 @@ Silinium by Century is a PS3 module for Black Ops 1 that allows you to load cust
 * Type `make release`.
 * The module will be created in `bin/release/`.
 
+Publishing a release is described in [RELEASING.md](RELEASING.md).
+
 ### Without make / SDK samples
 If `make` or `$SCE_PS3_ROOT/samples/mk` is not available, use `build.sh`, which calls the toolchain directly (Git Bash on Windows, bash on Linux):
 
