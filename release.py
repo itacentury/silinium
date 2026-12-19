@@ -144,7 +144,12 @@ def download_eboots(eboot_tag: str, output_dir: Path) -> None:
             raise ReleaseError(f"download of {url} failed: {error}") from None
 
 
-def write_release_notes(tag: str, previous: str | None, output_dir: Path) -> Path:
+def write_release_notes(tag: str, previous: str | None, output_dir: Path, redraft: bool) -> Path:
+    path = output_dir / "release-notes.md"
+    # The notes are rewritten by hand after the first run, a re-run must not lose that.
+    if path.exists() and not redraft:
+        log("kept existing release notes (pass --new-notes to redraft)")
+        return path
     commit_range = f"{previous}..{tag}" if previous else tag
     subjects = git("log", "--format=- %s", commit_range)
     notes = (
@@ -152,7 +157,6 @@ def write_release_notes(tag: str, previous: str | None, output_dir: Path) -> Pat
         "<!-- Draft from the commit subjects, rewrite as user-facing highlights. -->\n"
         f"{subjects}\n\n{INSTALL_NOTES}"
     )
-    path = output_dir / "release-notes.md"
     path.write_text(notes, encoding="utf-8", newline="\n")
     return path
 
@@ -170,10 +174,15 @@ def parse_arguments() -> argparse.Namespace:
         metavar="TAG",
         help="release to take EBOOT.BIN / EBOOT_HEN.BIN from (default: the previous tag)",
     )
+    parser.add_argument(
+        "--new-notes",
+        action="store_true",
+        help="redraft release-notes.md even if it exists (it is kept by default)",
+    )
     return parser.parse_args()
 
 
-def release(tag: str, eboot_from: str | None) -> None:
+def release(tag: str, eboot_from: str | None, new_notes: bool) -> None:
     require_tag(tag)
     previous = previous_tag(tag)
     eboot_tag = eboot_from or previous
@@ -181,12 +190,11 @@ def release(tag: str, eboot_from: str | None) -> None:
         raise ReleaseError(f"no tag before {tag} to take the EBOOTs from, pass --eboot-from")
 
     output_dir = DIST_DIR / tag
-    shutil.rmtree(output_dir, ignore_errors=True)
-    output_dir.mkdir(parents=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     build_sprx(tag, output_dir)
     download_eboots(eboot_tag, output_dir)
-    notes = write_release_notes(tag, previous, output_dir)
+    notes = write_release_notes(tag, previous, output_dir, new_notes)
 
     log(f"assets in {output_dir}:")
     for name in (*SPRX_FILES, *EBOOT_FILES):
@@ -198,7 +206,7 @@ def release(tag: str, eboot_from: str | None) -> None:
 def main() -> int:
     arguments = parse_arguments()
     try:
-        release(arguments.tag, arguments.eboot_from)
+        release(arguments.tag, arguments.eboot_from, arguments.new_notes)
     except ReleaseError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
