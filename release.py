@@ -31,6 +31,8 @@ CHECKSUMS_FILE = "SHA256SUMS"
 DEFAULT_GITHUB_REPO = "itacentury/silinium"
 RELEASE_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+")
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a download fails
+# Environment variables of build.py that hold a path.
+PATH_VARIABLES = ("SCE_PS3_ROOT", "PS3_HOST_DIR", "PS3")
 
 INSTALL_NOTES = """## Notes
 
@@ -110,6 +112,16 @@ def github_repo() -> str:
 
 def build_environment() -> dict[str, str]:
     environment = dict(os.environ)
+    # build.py resolves relative paths from its own folder, the worktree, which lacks untracked
+    # files such as a local scetool. Resolve them from this repo, as a build here would.
+    for name in PATH_VARIABLES:
+        value = environment.get(name)
+        if value and not Path(value).is_absolute():
+            environment[name] = str(REPO_ROOT / value)
+    # SCETOOL can also be a command such as "wine scetool.exe", only a path to a file is resolved.
+    scetool = environment.get("SCETOOL")
+    if scetool and (REPO_ROOT / scetool).is_file():
+        environment["SCETOOL"] = str(REPO_ROOT / scetool)
     # The worktree has no data/ (scetool's default key folder), point scetool at the repo's.
     key_dir = REPO_ROOT / "data"
     if "PS3" not in environment and key_dir.is_dir():
