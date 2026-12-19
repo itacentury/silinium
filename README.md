@@ -52,8 +52,6 @@ The game requests scripts by their canonical name (lowercase, with `/` as separa
 
 The tmp directory has an example for each mode: MP replaces `maps/mp/gametypes/_clientids.gsc`, ZM replaces `maps/_zombiemode_user.gsc` (an empty stub in the stock game that every zombies map calls; this example is not yet tested on console).
 
-The loader also removes the dvar protections (read only, write protected, cheat) and the out-of-memory error in `Hunk_AllocateTempMemoryHigh`, which is used for the replaced files.
-
 ## Features
 * [Mod loader](FEATURES.md#mod-loader): replaces game scripts with the files of a mod and patches their checksums (MP and ZM).
 * [GSC functions](FEATURES.md#gsc-functions): `setmemory` and `callkeyboard` for the scripts of a mod.
