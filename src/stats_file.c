@@ -15,6 +15,14 @@
 #define STATS_FILE_VERSION 2      // 2: class names in the header
 #define STATS_FILE_RECOVER_MAX 8  // orphaned temporary files handled per listing
 
+// The Inphect Package's Save Stats writes INPHECT_STATS_SIZE bytes of the stats buffer
+// from 0x208B800 (T5_Stats_Base + 0x200) to its stats.bin, raw without a header, and its
+// Load Stats reads them back there (InphectBO1.sprx 0x80003C60 / 0x80003D84, see
+// reverseinphect). The range starts in attachments and ends in weaponstats, so the
+// bytes around it keep their current values.
+#define INPHECT_STATS_OFFSET 0x200
+#define INPHECT_STATS_SIZE 0x9383
+
 // Big endian like the PPU writes it. A later version can append the emblem after the
 // stats.
 typedef struct StatsFileHeader {
@@ -36,6 +44,9 @@ typedef struct StatsFile {
 // Too large for the menu thread's stack. Only the menu thread saves and loads, the main
 // thread reads it in stats_file_apply_loaded while a load waits to be applied.
 static StatsFile file;
+// The part of file.stats the last load filled, copied by stats_file_apply_loaded.
+static size_t loadedStart;
+static size_t loadedEnd;
 
 typedef struct DdlField {
     int bit;  // from the DDL start, like the T5_Stats_*Bit offsets
@@ -268,48 +279,81 @@ static bool valid_header(const StatsFileHeader* header) {
            header->version == STATS_FILE_VERSION && header->statsSize == T5_StatsSize;
 }
 
+static int read_silinium_file(int fd) {
+    int err = read_all(fd, &file.header, sizeof(file.header));
+    if (err) {
+        return err;
+    }
+    if (!valid_header(&file.header)) {
+        return STATS_FILE_ERROR_FORMAT;
+    }
+    err = read_all(fd, file.stats, sizeof(file.stats));
+    if (err) {
+        return err;
+    }
+    uint32_t crc = crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats));
+    return crc == file.header.crc ? 0 : STATS_FILE_ERROR_FORMAT;
+}
+
+// An Inphect file has no header or checksum, only its size tells it apart.
+static int read_stats_file(int fd, uint64_t size, StatsFileProfile* profile,
+                           uint32_t* flags) {
+    if (size == INPHECT_STATS_SIZE) {
+        int err = read_all(fd, file.stats + INPHECT_STATS_OFFSET, INPHECT_STATS_SIZE);
+        if (err) {
+            return err;
+        }
+        memset(profile, 0, sizeof(*profile));
+        *flags = STATS_FILE_NO_PROFILE;
+        loadedStart = INPHECT_STATS_OFFSET;
+        loadedEnd = INPHECT_STATS_OFFSET + INPHECT_STATS_SIZE;
+        return 0;
+    }
+    int err = read_silinium_file(fd);
+    if (err) {
+        return err;
+    }
+    *profile = file.header.profile;
+    terminate_profile(profile);
+    *flags = file.header.flags;
+    loadedStart = T5_StatsHeaderSize;
+    loadedEnd = T5_StatsSize;
+    return 0;
+}
+
 int stats_file_load(const char* name, StatsFileProfile* profile, uint32_t* flags) {
     if (!valid_name(name)) {
         return STATS_FILE_ERROR_INVALID_NAME;
     }
     char path[CELL_FS_MAX_FS_PATH_LENGTH];
     file_path(name, path);
+    CellFsStat status;
+    int err = cellFsStat(path, &status);
     int fd;
-    int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
+    if (!err) {
+        err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
+    }
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5ERROR "Load Stats: cannot open '%s' (0x%08X).", path, err);
         return err;
     }
-    err = read_all(fd, &file.header, sizeof(file.header));
-    if (!err && !valid_header(&file.header)) {
-        err = STATS_FILE_ERROR_FORMAT;
-    }
-    if (!err) {
-        err = read_all(fd, file.stats, sizeof(file.stats));
-    }
-    if (!err && crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats)) !=
-                    file.header.crc) {
-        err = STATS_FILE_ERROR_FORMAT;
-    }
+    err = read_stats_file(fd, status.st_size, profile, flags);
     cellFsClose(fd);
-    if (err) {
-        if (err == STATS_FILE_ERROR_FORMAT) {
-            printf(T5ERROR "Load Stats: '%s' is not a valid stats file.", path);
-        } else {
-            printf(T5ERROR "Load Stats: cannot read '%s' (0x%08X).", path, err);
-        }
+    if (err == STATS_FILE_ERROR_FORMAT) {
+        printf(T5ERROR "Load Stats: '%s' is not a valid stats file.", path);
         return err;
     }
-
-    *profile = file.header.profile;
-    terminate_profile(profile);
-    *flags = file.header.flags;
+    if (err) {
+        printf(T5ERROR "Load Stats: cannot read '%s' (0x%08X).", path, err);
+        return err;
+    }
     printf(T5INFO "Load Stats: loaded '%s'.", path);
     return 0;
 }
 
 void stats_file_apply_loaded() {
-    // The game's header stays, only the DDL data is taken over.
+    // Only the loaded part is taken over: the DDL data, or the range of an Inphect file.
+    // The game's header stays.
     uint8_t* stats = stats_buffer();
     // The file's own protected fields are replaced with the live ones right before the
     // copy, on the thread the game updates them on, so no value changed since the load is
@@ -318,8 +362,7 @@ void stats_file_apply_loaded() {
         copy_bits(file.stats, stats, T5_Stats_DdlBit + protectedFields[i].bit,
                   protectedFields[i].bits);
     }
-    memcpy(stats + T5_StatsHeaderSize, file.stats + T5_StatsHeaderSize,
-           T5_StatsSize - T5_StatsHeaderSize);
+    memcpy(stats + loadedStart, file.stats + loadedStart, loadedEnd - loadedStart);
     stats[T5_StatsDirtyOffset] |= T5_StatsDirtyFlag;
 }
 
