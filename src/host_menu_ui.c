@@ -557,7 +557,6 @@ static void uav_shows_ghost() {
     static const InstructionPatch patches[] = {
         {T5_GhostRadar_UavPatch, 0x4086FB84, PPC_NOP},
         {T5_GhostRadar_UavClientsPatch, 0x409EFF48, PPC_NOP},
-        {T5_GhostRadar_BlackbirdPatch, 0x409E005C, PPC_NOP},
     };
     for (int i = 0; i < sizeof(patches) / sizeof(*patches); i++) {
         apply_instruction_patch(&patches[i], hostMenu.uavShowsGhost);
