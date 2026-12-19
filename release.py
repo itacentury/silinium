@@ -79,6 +79,13 @@ def require_tag(tag: str) -> None:
         raise ReleaseError(f"tag {tag} does not exist, create it first") from None
 
 
+def require_build_script(tag: str) -> None:
+    try:
+        git("cat-file", "-e", f"{tag}:build.py")
+    except ReleaseError:
+        raise ReleaseError(f"{tag} has no build.py, v0.2.0 and older cannot be built") from None
+
+
 def previous_tag(tag: str) -> str | None:
     """The newest release tag (vX.Y.Z) before tag, None for the first release."""
     try:
@@ -124,8 +131,6 @@ def build_sprx(tag: str, output_dir: Path) -> None:
         log(f"checking out {tag} into {worktree}")
         git("worktree", "add", "--detach", str(worktree), tag)
         try:
-            if not (worktree / "build.py").is_file():
-                raise ReleaseError(f"{tag} has no build.py, tags before the switch cannot be built")
             log(f"building {tag}")
             result = subprocess.run(
                 [sys.executable, "build.py", "release", "hen"],
@@ -205,6 +210,7 @@ def parse_arguments() -> argparse.Namespace:
 
 def release(tag: str, eboot_from: str | None, new_notes: bool) -> None:
     require_tag(tag)
+    require_build_script(tag)
     previous = previous_tag(tag)
     eboot_tag = eboot_from or previous
     if not eboot_tag:
