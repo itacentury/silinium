@@ -14,12 +14,11 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files and the
 ## Prerequisites
 
 - The build setup from the README: `SCE_PS3_ROOT` for the PS3 SDK, and scetool with its keys for the HEN build (`SCETOOL` and `PS3`, as absolute paths). If `PS3` is unset, `release.py` uses `data/` in the repo root.
-- bash for `build.sh`. On Windows `release.py` uses Git Bash, even when started from PowerShell or cmd, because `bash` there may be WSL's. Set `RELEASE_BASH` to use another one.
-- [uv](https://docs.astral.sh/uv/). It provides the Python for `release.py`, nothing else needs to be installed.
+- [uv](https://docs.astral.sh/uv/). It provides the Python for `release.py` and `build.py`, nothing else needs to be installed.
 
 ## Steps
 
-1. Make sure `main` is clean, formatted (`./build.sh format`) and pushed, and that the build was tested on a console with CFW and with HEN.
+1. Make sure `main` is clean, formatted (`uv run build.py format`) and pushed, and that the build was tested on a console with CFW and with HEN.
 2. Pick the version (semver; releases stay pre-releases while below `1.0.0`) and tag it locally:
    ```
    git tag -a v0.3.0 -m "Short summary"
@@ -28,7 +27,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files and the
    ```
    uv run release.py v0.3.0
    ```
-   This first downloads the EBOOTs from the previous release (see below), so a missing release fails before the build. Then it checks out the tag into a temporary worktree, so uncommitted changes never end up in a release, and runs `./build.sh release hen` there. Finally it writes `dist/v0.3.0/release-notes.md` and `dist/v0.3.0/SHA256SUMS` with the SHA-256 of the four files, and prints them.
+   This first downloads the EBOOTs from the previous release (see below), so a missing release fails before the build. Then it checks out the tag into a temporary worktree, so uncommitted changes never end up in a release, and runs its `build.py release hen` there, with the Python that runs `release.py`. Tags without `build.py` (v0.2.0 and older) cannot be built this way. Finally it writes `dist/v0.3.0/release-notes.md` and `dist/v0.3.0/SHA256SUMS` with the SHA-256 of the four files, and prints them.
    If the build fails or shows a problem, the tag is still local: delete it with `git tag -d v0.3.0`, fix the problem and tag again.
 4. Push the tag:
    ```

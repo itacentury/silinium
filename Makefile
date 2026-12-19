@@ -41,7 +41,7 @@ release:
 
 .PHONY: format
 format:
-	bash ./build.sh format
+	uv run build.py format
 
 
 		

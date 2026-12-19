@@ -1,6 +1,6 @@
 # Python tooling (release.py), checked in CI. Run: uvx ruff@0.17.8 format && uvx ruff@0.17.8 check
 # Pinned like clang-format: the formatter style changes between versions. Keep in sync with
-# .github/workflows/format.yml and build.sh.
+# .github/workflows/format.yml and build.py.
 required-version = "==0.17.8"
 target-version = "py312"
 line-length = 100

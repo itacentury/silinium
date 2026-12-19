@@ -16,20 +16,20 @@ Silinium by Century is a PS3 module for Black Ops 1 that allows you to load cust
 Publishing a release is described in [RELEASING.md](RELEASING.md).
 
 ### Without make / SDK samples
-If `make` or `$SCE_PS3_ROOT/samples/mk` is not available, use `build.sh`, which calls the toolchain directly (Git Bash on Windows, bash on Linux):
+If `make` or `$SCE_PS3_ROOT/samples/mk` is not available, use `build.py`, which calls the toolchain directly. Run it with [uv](https://docs.astral.sh/uv/) (`uv run build.py`) or any Python 3.12+ (`python build.py`), on Windows from any shell:
 
 ```
-./build.sh release       # or: debug (default), clean, format
-./build.sh release hen   # also sign Silinium_hen.sprx for PS3HEN
+uv run build.py release       # or: debug (default), clean, format
+uv run build.py release hen   # also sign Silinium_hen.sprx for PS3HEN
 ```
 
 `SCE_PS3_ROOT` must point to the SDK. Outputs are `bin/<config>/Silinium.prx` and `.sprx`.
-On Linux the SDK needs a `host-linux` toolchain, or run the Windows tools through Wine: `PS3_HOST_DIR=$SCE_PS3_ROOT/host-win32 PS3_TOOL_WRAPPER=wine ./build.sh release`.
+On Linux the SDK needs a `host-linux` toolchain, or run the Windows tools through Wine: `PS3_HOST_DIR=$SCE_PS3_ROOT/host-win32 PS3_TOOL_WRAPPER=wine uv run build.py release`.
 
 ### HEN
-The code is the same for CFW and PS3HEN, only the signature differs: HEN does not load fake-signed SELFs. `./build.sh release hen` additionally signs `bin/release/Silinium_hen.sprx` with [scetool](https://github.com/naehrwert/scetool) (retail APP SELF, key revision 4, like the HEN build of InfinityOps). scetool and its keys are not part of the repo. Keep the keys outside the repo and point `PS3` at their folder; `data/` in the repo root (scetool's default) is gitignored as a fallback. Set `SCETOOL` to the binary if it is not on `PATH`. It is not run through `PS3_TOOL_WRAPPER`; for a Windows scetool under Wine use e.g. `SCETOOL="wine scetool.exe"`. Use absolute paths for `SCETOOL` and `PS3`; `build.sh` runs scetool from the repo root.
+The code is the same for CFW and PS3HEN, only the signature differs: HEN does not load fake-signed SELFs. `uv run build.py release hen` additionally signs `bin/release/Silinium_hen.sprx` with [scetool](https://github.com/naehrwert/scetool) (retail APP SELF, key revision 4, like the HEN build of InfinityOps). scetool and its keys are not part of the repo. Keep the keys outside the repo and point `PS3` at their folder; `data/` in the repo root (scetool's default) is gitignored as a fallback. Set `SCETOOL` to the binary if it is not on `PATH`. It is not run through `PS3_TOOL_WRAPPER`; for a Windows scetool under Wine use e.g. `SCETOOL="wine scetool.exe"`. Use absolute paths for `SCETOOL` and `PS3`; `build.py` runs scetool from the repo root.
 
-HEN also needs a signed EBOOT that loads the SPRX. Create one from the CFW SPRX loader EBOOT with [`tools/hen_eboot.py`](https://github.com/itacentury/bo1-re/blob/main/tools/hen_eboot.py) from [bo1-re](https://github.com/itacentury/bo1-re). Run it from a bo1-re clone, because it imports other scripts from the same `tools/` folder. It also signs with scetool and uses the same `SCETOOL` / `PS3` setup as `./build.sh release hen`. In Git Bash set `MSYS_NO_PATHCONV=1`, otherwise the `/dev_hdd0/...` path gets rewritten. For example:
+HEN also needs a signed EBOOT that loads the SPRX. Create one from the CFW SPRX loader EBOOT with [`tools/hen_eboot.py`](https://github.com/itacentury/bo1-re/blob/main/tools/hen_eboot.py) from [bo1-re](https://github.com/itacentury/bo1-re). Run it from a bo1-re clone, because it imports other scripts from the same `tools/` folder. It also signs with scetool and uses the same `SCETOOL` / `PS3` setup as `uv run build.py release hen`. In Git Bash set `MSYS_NO_PATHCONV=1`, otherwise the `/dev_hdd0/...` path gets rewritten. For example:
 
 ```
 python3 tools/hen_eboot.py path/to/cfw/EBOOT_MP.BIN /dev_hdd0/tmp/Silinium.sprx -o EBOOT_MP.BIN
@@ -38,7 +38,7 @@ python3 tools/hen_eboot.py path/to/cfw/EBOOT_MP.BIN /dev_hdd0/tmp/Silinium.sprx 
 Then copy `Silinium_hen.sprx` to the path baked into the EBOOT (here `/dev_hdd0/tmp/Silinium.sprx`).
 
 ### Formatting
-The sources are formatted with clang-format 20 (`.clang-format`, checked by CI with that version; other versions format differently). Run `./build.sh format` or `make format` before committing; both refuse to run with another clang-format version. Set `CLANG_FORMAT` if version 20 is not the first `clang-format` on `PATH` (e.g. `CLANG_FORMAT=clang-format-20`). Python scripts are formatted and linted with [ruff](https://docs.astral.sh/ruff/) (`ruff.toml`); `./build.sh format` runs it through `uvx` when [uv](https://docs.astral.sh/uv/) is installed, or run `uvx ruff@0.17.8 format && uvx ruff@0.17.8 check` yourself. The ruff version is pinned like clang-format's (in `ruff.toml`, `build.sh` and the CI workflow), because its formatting changes between versions.
+The sources are formatted with clang-format 20 (`.clang-format`, checked by CI with that version; other versions format differently). Run `uv run build.py format` or `make format` before committing; both refuse to run with another clang-format version. Set `CLANG_FORMAT` if version 20 is not the first `clang-format` on `PATH` (e.g. `CLANG_FORMAT=clang-format-20`). Python scripts are formatted and linted with [ruff](https://docs.astral.sh/ruff/) (`ruff.toml`); `uv run build.py format` runs it through `uvx` when [uv](https://docs.astral.sh/uv/) is installed, or run `uvx ruff@0.17.8 format && uvx ruff@0.17.8 check` yourself. The ruff version is pinned like clang-format's (in `ruff.toml`, `build.py` and the CI workflow), because its formatting changes between versions.
 CI (`.github/workflows/format.yml`) only checks the formatting (clang-format and ruff). It does not build, because the PS3 SDK cannot be redistributed, so build locally before pushing.
 
 ## Usage
@@ -69,7 +69,7 @@ VS Code is used for this project, you can also use Visual Studio if you prefer b
 For a better experience with VS Code and use the tasks:
 
 * Install C/C++ Extension.
-* Git Bash or MSYS2 (unix tools, `bash`) on Windows.
+* [uv](https://docs.astral.sh/uv/) (runs `build.py`).
 * clang-format 20 for the `Format All` task, e.g. from the [LLVM 20 release](https://github.com/llvm/llvm-project/releases) or `pip install "clang-format==20.*"`. Set `CLANG_FORMAT` to its path if another version comes first on `PATH`.
 
 You can now open `Silinium.code-workspace` in VS Code and press `Ctrl+Shift+B` to pick a task: `Build Debug/Release`, `Build Debug/Release (HEN)`, `Clean` or `Format All` (formats all sources in `src/` with clang-format).
