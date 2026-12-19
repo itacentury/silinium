@@ -28,8 +28,7 @@ make release / make format         # same via the SDK makefiles, if available
 
 CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
 over `src/`; it does not build, because the PS3 SDK cannot be redistributed.
-Build and run `./build.sh format` locally before pushing. Commits that only
-reformat go into `.git-blame-ignore-revs`.
+Build and run `./build.sh format` locally before pushing.
 
 ## Architecture
 
