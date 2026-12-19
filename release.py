@@ -7,7 +7,7 @@
 
 Builds Silinium.sprx and Silinium_hen.sprx from the tag in a clean worktree (./build.sh release
 hen), downloads EBOOT.BIN and EBOOT_HEN.BIN from an earlier GitHub release (they do not change
-between releases) and drafts the release notes. See RELEASING.md.
+between releases), drafts the release notes and writes SHA256SUMS. See RELEASING.md.
 
 Usage: uv run release.py <tag> [--eboot-from <tag>]
 """
@@ -27,6 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parent
 DIST_DIR = REPO_ROOT / "dist"
 SPRX_FILES = ("Silinium.sprx", "Silinium_hen.sprx")
 EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN")
+CHECKSUMS_FILE = "SHA256SUMS"
 DEFAULT_GITHUB_REPO = "itacentury/silinium"
 RELEASE_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+")
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a download fails
@@ -191,6 +192,14 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def write_checksums(output_dir: Path) -> Path:
+    """Writes SHA256SUMS in sha256sum's format, so a download can be checked with sha256sum -c."""
+    lines = (f"{sha256(output_dir / name)}  {name}\n" for name in (*SPRX_FILES, *EBOOT_FILES))
+    path = output_dir / CHECKSUMS_FILE
+    path.write_text("".join(lines), encoding="utf-8", newline="\n")
+    return path
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Builds the release assets of a tag.")
     parser.add_argument("tag", help="existing release tag, e.g. v0.3.0")
@@ -222,11 +231,11 @@ def release(tag: str, eboot_from: str | None, new_notes: bool) -> None:
     build_sprx(tag, output_dir)
     notes = write_release_notes(tag, previous, output_dir, new_notes)
 
+    checksums = write_checksums(output_dir)
     log(f"assets in {output_dir}:")
-    for name in (*SPRX_FILES, *EBOOT_FILES):
-        print(f"  {sha256(output_dir / name)}  {name}")
+    print(checksums.read_text(encoding="utf-8"), end="")
     log(f"release notes draft: {notes}")
-    log(f"next: edit the notes, create the {tag} release on GitHub and upload the 4 files")
+    log(f"next: edit the notes, create the {tag} release on GitHub and upload the 5 files")
 
 
 def main() -> int:

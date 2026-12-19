@@ -1,6 +1,6 @@
 # Releasing
 
-A release is a git tag `vX.Y.Z` with a GitHub release holding four files:
+A release is a git tag `vX.Y.Z` with a GitHub release holding four files and their checksums (`SHA256SUMS`):
 
 | File | For | Install |
 |---|---|---|
@@ -9,7 +9,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files:
 | `Silinium_hen.sprx` | PS3HEN | renamed to `/dev_hdd0/tmp/Silinium.sprx` |
 | `EBOOT_HEN.BIN` | PS3HEN | renamed to `EBOOT.BIN` in the game folder |
 
-`release.py` builds both SPRX files from the tag and collects all four files in `dist/<tag>/`. Creating the tag and the GitHub release stays manual.
+`release.py` builds both SPRX files from the tag and collects all four files and `SHA256SUMS` in `dist/<tag>/`. Creating the tag and the GitHub release stays manual.
 
 ## Prerequisites
 
@@ -28,14 +28,14 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files:
    ```
    uv run release.py v0.3.0
    ```
-   This first downloads the EBOOTs from the previous release (see below), so a missing release fails before the build. Then it checks out the tag into a temporary worktree, so uncommitted changes never end up in a release, and runs `./build.sh release hen` there. Finally it writes `dist/v0.3.0/release-notes.md` and prints the SHA-256 of the four files.
+   This first downloads the EBOOTs from the previous release (see below), so a missing release fails before the build. Then it checks out the tag into a temporary worktree, so uncommitted changes never end up in a release, and runs `./build.sh release hen` there. Finally it writes `dist/v0.3.0/release-notes.md` and `dist/v0.3.0/SHA256SUMS` with the SHA-256 of the four files, and prints them.
    If the build fails or shows a problem, the tag is still local: delete it with `git tag -d v0.3.0`, fix the problem and tag again.
 4. Push the tag:
    ```
    git push origin v0.3.0
    ```
 5. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the install notes below them stay as they are. Running `release.py` again keeps the edited file; `--new-notes` redrafts it.
-6. On GitHub, draft a new release from the tag. Use the tag as the title, tick "Set as a pre-release", paste the notes and upload the four files from `dist/v0.3.0/`.
+6. On GitHub, draft a new release from the tag. Use the tag as the title, tick "Set as a pre-release", paste the notes and upload the four files and `SHA256SUMS` from `dist/v0.3.0/`. Downloaded files can then be checked with `sha256sum -c SHA256SUMS`.
 
 ## EBOOTs
 
