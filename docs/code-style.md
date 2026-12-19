@@ -54,6 +54,13 @@ Formatting is owned by `clang-format` (`.clang-format`, checked in CI with versi
 - `// clang-format off` only for tables where manual alignment carries meaning, such as the offset list, and for third-party code.
 - Third-party code (`src/printf.c`) stays in its current form (formatted once with the old rules, otherwise as taken over): it is excluded from clang-format with a `// clang-format off` after its license header, so neither formatting nor `InsertBraces` restyles it.
 
+## Python
+
+Applies to the tooling scripts (`release.py`).
+
+- ruff owns formatting and lint (`ruff.toml`, with the version pinned like clang-format's). Run `./build.sh format` or `uvx ruff@0.17.8 format && uvx ruff@0.17.8 check`.
+- PEP 8 naming: `snake_case` functions and variables, `PascalCase` classes, `UPPER_SNAKE_CASE` constants. The C naming rules above (`camelCase` locals) don't apply.
+
 ## GSC
 
 Applies to the example mods under `tmp/`.
