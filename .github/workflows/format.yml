@@ -24,3 +24,15 @@ jobs:
         with:
           clang-format-version: '20'
           check-path: 'src'
+
+      - name: Check ruff format
+        uses: astral-sh/ruff-action@v3
+        with:
+          version: '0.17.8'
+          args: format --check
+
+      - name: Check ruff lint
+        uses: astral-sh/ruff-action@v3
+        with:
+          version: '0.17.8'
+          args: check

@@ -10,6 +10,8 @@ with files from `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`, patches the script
 checksums so modded hosts can play with others, removes the dvar protections, adds
 custom GSC functions and contains a host menu (MP only). Written in C99 against
 the PS3 SDK. There is no test suite; behavior can only be verified on a console.
+User-facing features and host menu options are documented in `FEATURES.md`; update it
+with every new or changed feature.
 
 ## Code Style
 
@@ -20,15 +22,20 @@ See @docs/code-style.md for code style and convention rules (applies on every ma
 `SCE_PS3_ROOT` must point to the PS3 SDK.
 
 ```bash
-./build.sh [debug|release|clean]   # build; output bin/<config>/Silinium.sprx
-./build.sh release hen             # additionally sign Silinium_hen.sprx with scetool
-./build.sh format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command)
-make release / make format         # same via the SDK makefiles, if available
+uv run build.py [debug|release|clean]   # build; output bin/<config>/Silinium.sprx
+uv run build.py release hen             # additionally sign Silinium_hen.sprx with scetool
+uv run build.py format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
+uv run release.py <tag>                 # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
+uvx ruff@0.17.8 format && uvx ruff@0.17.8 check  # format / lint the Python scripts (ruff.toml, version pinned)
 ```
 
 CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
-over `src/`; it does not build, because the PS3 SDK cannot be redistributed.
-Build and run `./build.sh format` locally before pushing.
+over `src/` and ruff over the Python scripts; it does not build, because the PS3 SDK cannot be redistributed.
+Build and run `uv run build.py format` locally before pushing.
+
+## Commits
+
+Commit messages never get a `Co-Authored-By` trailer (or any other AI attribution line).
 
 ## Architecture
 

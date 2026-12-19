@@ -4,7 +4,7 @@ Style conventions for this repository. These apply on every machine and do not d
 
 ## Project-specific rules (non-obvious — read these first)
 
-Formatting is owned by `clang-format` (`.clang-format`, checked in CI with version 20 over `src/`). Run `./build.sh format` or `make format` before committing; layout questions (indentation, column limit, brace placement, pointer alignment, include order) are answered by the tool, not by this file. The rules below are the ones the toolchain does **not** enforce.
+Formatting is owned by `clang-format` (`.clang-format`, checked in CI with version 20 over `src/`). Run `uv run build.py format` before committing; layout questions (indentation, column limit, brace placement, pointer alignment, include order) are answered by the tool, not by this file. The rules below are the ones the toolchain does **not** enforce.
 
 **Engineering principles**
 
@@ -53,6 +53,13 @@ Formatting is owned by `clang-format` (`.clang-format`, checked in CI with versi
 - A function declaration in a header gets a one-line `//` comment when its purpose or return value is not obvious from the name (`// The active party the local player hosts, 0 if there is none.`).
 - `// clang-format off` only for tables where manual alignment carries meaning, such as the offset list, and for third-party code.
 - Third-party code (`src/printf.c`) stays in its current form (formatted once with the old rules, otherwise as taken over): it is excluded from clang-format with a `// clang-format off` after its license header, so neither formatting nor `InsertBraces` restyles it.
+
+## Python
+
+Applies to the tooling scripts (`build.py`, `release.py`).
+
+- ruff owns formatting and lint (`ruff.toml`, with the version pinned like clang-format's). Run `uv run build.py format` or `uvx ruff@0.17.8 format && uvx ruff@0.17.8 check`. ruff format also formats ` ```python ` code blocks in the Markdown files.
+- PEP 8 naming: `snake_case` functions and variables, `PascalCase` classes, `UPPER_SNAKE_CASE` constants. The C naming rules above (`camelCase` locals) don't apply.
 
 ## GSC
 
