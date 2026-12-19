@@ -120,9 +120,20 @@ def build_environment() -> dict[str, str]:
     return environment
 
 
+def remove_worktree(worktree: Path) -> None:
+    try:
+        git("worktree", "remove", "--force", str(worktree))
+    except ReleaseError as error:
+        log(f"warning: {error}; clean up later with git worktree prune")
+
+
 def build_sprx(tag: str, output_dir: Path) -> None:
     bash = find_bash()
-    with tempfile.TemporaryDirectory(prefix="silinium-release-") as temp_dir:
+    # Cleanup is best effort: on Windows an antivirus can still hold a file, and a failed cleanup
+    # must neither hide a build error nor fail a successful build.
+    with tempfile.TemporaryDirectory(
+        prefix="silinium-release-", ignore_cleanup_errors=True
+    ) as temp_dir:
         worktree = Path(temp_dir) / "worktree"
         log(f"checking out {tag} into {worktree}")
         git("worktree", "add", "--detach", str(worktree), tag)
@@ -139,7 +150,7 @@ def build_sprx(tag: str, output_dir: Path) -> None:
             for name in SPRX_FILES:
                 shutil.copy2(worktree / "bin" / "release" / name, output_dir / name)
         finally:
-            git("worktree", "remove", "--force", str(worktree))
+            remove_worktree(worktree)
 
 
 def download_eboots(eboot_tag: str, output_dir: Path) -> None:
