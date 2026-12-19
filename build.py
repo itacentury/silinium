@@ -1,0 +1,231 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""Builds Silinium without make / SDK samples by calling the PS3 toolchain directly.
+
+Usage: uv run build.py [debug|release|clean|format] [hen]
+  hen: also sign bin/<config>/Silinium_hen.sprx for PS3HEN with scetool
+
+Environment:
+  SCE_PS3_ROOT      PS3 SDK root (required)
+  PS3_HOST_DIR      toolchain dir, default: $SCE_PS3_ROOT/host-win32 (Windows) or host-linux
+  PS3_EXE_SUFFIX    tool suffix, default: .exe on Windows / when using host-win32
+  PS3_TOOL_WRAPPER  prefix for every SDK tool call, e.g. "wine" to run host-win32 tools on Linux
+  SCETOOL           scetool command for the hen build, default: scetool (keys in $PS3, or ./data,
+                    which is gitignored). Not run through PS3_TOOL_WRAPPER; include a wrapper
+                    yourself, e.g. "wine scetool.exe". A path to an existing file is used as is,
+                    anything else is split on whitespace. Relative paths resolve from the repo root
+                    (scetool runs there), so use an absolute path; same for PS3.
+  CLANG_FORMAT      clang-format command for the format mode, default: clang-format. Must be
+                    version 20, e.g. CLANG_FORMAT=clang-format-20 or the path to an LLVM 20 install.
+
+The format mode also runs ruff over the Python scripts through uvx, if uv is installed: ruff format,
+then ruff check --fix, which also applies lint fixes. An unfixable lint error, or uvx failing to
+fetch ruff (e.g. without network on the first run), ends it with exit 1 after clang-format ran.
+"""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent
+NAME = "Silinium"
+SRC_DIR = REPO_ROOT / "src"
+# Must match clang-format-version in .github/workflows/format.yml, other versions format
+# differently.
+CLANG_FORMAT_VERSION = "20"
+# Must match the ruff version in .github/workflows/format.yml and ruff.toml, the formatter style
+# changes between versions.
+RUFF_VERSION = "0.17.8"
+
+CFLAGS = (
+    "-std=c99",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-fno-builtin-printf",
+    "-nodefaultlibs",
+    "-Wno-shadow",
+    "-Wno-unused-parameter",
+)
+CONFIG_CFLAGS = {"debug": ("-O0", "-g"), "release": ("-O2",)}
+LDFLAGS = ("-mprx", "-zgenprx")
+LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
+# Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
+SCETOOL_ARGS = (
+    "--sce-type=SELF",
+    "--compress-data=TRUE",
+    "--skip-sections=FALSE",
+    "--self-add-shdrs=TRUE",
+    "--key-revision=04",
+    "--self-auth-id=1010000001000003",
+    "--self-vendor-id=01000002",
+    "--self-type=APP",
+    "--self-app-version=0001000000000000",
+    "--encrypt",
+)
+
+
+class BuildError(Exception):
+    pass
+
+
+def log(message: str) -> None:
+    print(f"# {message}", flush=True)
+
+
+def relative(path: Path) -> str:
+    """Repo-relative path, so compiler messages link to the file in the editor."""
+    return path.relative_to(REPO_ROOT).as_posix()
+
+
+def run(command: list[str]) -> None:
+    result = subprocess.run(command, cwd=REPO_ROOT, check=False)
+    if result.returncode != 0:
+        raise BuildError(f"{Path(command[0]).name} failed with exit code {result.returncode}")
+
+
+def clean() -> None:
+    for directory in ("bin", "objs"):
+        shutil.rmtree(REPO_ROOT / directory, ignore_errors=True)
+    log("cleaned bin/ and objs/")
+
+
+def check_clang_format(clang_format: str) -> None:
+    if not shutil.which(clang_format):
+        raise BuildError(f"clang-format not found ({clang_format}), set CLANG_FORMAT")
+    output = subprocess.run(
+        [clang_format, "--version"], capture_output=True, text=True, check=False
+    ).stdout
+    version_line = output.splitlines()[0] if output else ""
+    match = re.search(r"clang-format version (\d+)\.", version_line)
+    if not match or match.group(1) != CLANG_FORMAT_VERSION:
+        raise BuildError(
+            f"clang-format {CLANG_FORMAT_VERSION} required (CI checks with it), found: "
+            f"{version_line}\n       install it and point CLANG_FORMAT at it"
+        )
+
+
+def format_sources() -> None:
+    clang_format = os.environ.get("CLANG_FORMAT") or "clang-format"
+    check_clang_format(clang_format)
+    sources = sorted([*SRC_DIR.glob("*.c"), *SRC_DIR.glob("*.h")])
+    run([clang_format, "-i", *(relative(source) for source in sources)])
+    log(f"formatted {relative(SRC_DIR)}/")
+    if not shutil.which("uvx"):
+        log("uvx not found, skipped ruff (Python scripts)")
+        return
+    run(["uvx", f"ruff@{RUFF_VERSION}", "format"])
+    run(["uvx", f"ruff@{RUFF_VERSION}", "check", "--fix"])
+    log("formatted Python scripts")
+
+
+def scetool_command() -> list[str]:
+    value = os.environ.get("SCETOOL") or "scetool"
+    command = [value] if Path(value).is_file() else value.split()
+    if not command or not shutil.which(command[0]):
+        raise BuildError(f"scetool not found ({value}), set SCETOOL")
+    return command
+
+
+class Toolchain:
+    def __init__(self) -> None:
+        sdk_root = os.environ.get("SCE_PS3_ROOT")
+        if not sdk_root:
+            raise BuildError("SCE_PS3_ROOT is not set (path to the PS3 SDK)")
+        is_windows = sys.platform.startswith(("win32", "cygwin", "msys"))
+        default_host = "host-win32" if is_windows else "host-linux"
+        host_dir = os.environ.get("PS3_HOST_DIR") or str(Path(sdk_root) / default_host)
+        if not Path(host_dir).is_dir():
+            raise BuildError(f"toolchain not found at {host_dir} (set PS3_HOST_DIR)")
+        # An empty PS3_EXE_SUFFIX is a valid choice, only an unset one gets the default.
+        suffix = os.environ.get("PS3_EXE_SUFFIX", ".exe" if "host-win32" in host_dir else "")
+        self.wrapper = os.environ.get("PS3_TOOL_WRAPPER", "").split()
+        self.cc = f"{host_dir}/ppu/bin/ppu-lv2-gcc{suffix}"
+        self.prx_strip = f"{host_dir}/bin/ppu-lv2-prx-strip{suffix}"
+        self.make_fself = f"{host_dir}/bin/make_fself{suffix}"
+
+    def run(self, tool: str, *args: str) -> None:
+        run([*self.wrapper, tool, *args])
+
+
+def build(config: str, hen: bool) -> None:
+    # Check scetool before compiling, so a missing one fails fast.
+    scetool = scetool_command() if hen else []
+    toolchain = Toolchain()
+    obj_dir = REPO_ROOT / "objs" / config
+    out_dir = REPO_ROOT / "bin" / config
+    obj_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    objects = []
+    for source in sorted(SRC_DIR.glob("*.c")):
+        obj = relative(obj_dir / f"{source.stem}.o")
+        log(f"compiling {relative(source)}")
+        toolchain.run(
+            toolchain.cc, *CFLAGS, *CONFIG_CFLAGS[config], "-c", relative(source), "-o", obj
+        )
+        objects.append(obj)
+
+    prx = relative(out_dir / f"{NAME}.prx")
+    sprx = relative(out_dir / f"{NAME}.sprx")
+    log(f"linking {prx}")
+    toolchain.run(toolchain.cc, *LDFLAGS, *objects, *LDLIBS, "-o", prx)
+    if config == "release":
+        log(f"stripping {prx}")
+        toolchain.run(toolchain.prx_strip, prx, "-o", prx)
+    log(f"signing {sprx}")
+    toolchain.run(toolchain.make_fself, prx, sprx)
+    log(f"done: {sprx}")
+
+    if hen:
+        sign_hen(scetool, prx, out_dir / f"{NAME}_hen.sprx")
+
+
+def sign_hen(scetool: list[str], prx: str, hen_sprx: Path) -> None:
+    log(f"signing {relative(hen_sprx)}")
+    hen_sprx.unlink(missing_ok=True)
+    run([*scetool, *SCETOOL_ARGS, prx, relative(hen_sprx)])
+    # scetool can exit 0 without writing anything, e.g. when its keys are missing.
+    if not hen_sprx.is_file():
+        raise BuildError(f"scetool did not write {relative(hen_sprx)} (keys missing?)")
+    log(f"done: {relative(hen_sprx)}")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Builds Silinium with the PS3 toolchain.",
+        epilog="See the module docstring of build.py for the environment variables.",
+    )
+    parser.add_argument(
+        "config", nargs="?", default="debug", choices=("debug", "release", "clean", "format")
+    )
+    parser.add_argument("target", nargs="?", choices=("hen",))
+    args = parser.parse_args()
+    if args.target and args.config in ("clean", "format"):
+        parser.error(f"{args.target} only applies to debug and release")
+    return args
+
+
+def main() -> int:
+    args = parse_args()
+    try:
+        if args.config == "clean":
+            clean()
+        elif args.config == "format":
+            format_sources()
+        else:
+            build(args.config, args.target == "hen")
+    except BuildError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
