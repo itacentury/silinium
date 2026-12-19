@@ -108,7 +108,7 @@ else
     CFLAGS+=(-O0 -g)
 fi
 LDFLAGS=(-mprx -zgenprx)
-LDLIBS=(-lc -lfs_stub -llv2_stub)
+LDLIBS=(-lc -lfs_stub -llv2_stub -lsysutil_stub)
 
 mkdir -p "$OBJ_DIR" "$OUT_DIR"
 

@@ -7,6 +7,7 @@
 #include <sys/synchronization.h>
 #include <sys/sys_time.h>
 #include <sys/timer.h>
+#include <sysutil/sysutil_sysparam.h>
 
 #include "anti_god_class.h"
 #include "host_menu.h"
@@ -46,8 +47,11 @@ static const float divider[4] = {1, 1, 1, 0.18f};
 static const float barBackground[4] = {0.031f, 0.039f, 0.047f, 0.86f};
 static const float barDivider[4] = {1, 1, 1, 0.2f};
 
-// Panel layout in screen units. Derived from a 1280x720 mockup (factor ~0.55); start
-// values, only verifiable on a console.
+// Panel layout in 1280x720 layout units, scaled to the display in draw_shader and
+// draw_text_font. Derived from a 1280x720 mockup (factor ~0.55); start values, only
+// verifiable on a console.
+#define LAYOUT_WIDTH 1280.0f
+#define LAYOUT_HEIGHT 720.0f
 #define PANEL_CENTER_X 650.0f
 #define PANEL_TOP 200.0f
 // panel_width doesn't measure the option rows (text plus value or toggle), this minimum
@@ -289,6 +293,32 @@ static void reset_reveal_band() {
     revealBottom = REVEAL_UNBOUNDED;
 }
 
+// Layout units to display pixels, 1 until init_display_scale() succeeds.
+static float displayScaleX = 1;
+static float displayScaleY = 1;
+static bool displayScaleQueried = false;
+
+// Assumes the game draws its 2D UI at the video out resolution, unverified: if the menu
+// is distorted at 1080p, read the size the game passes to cellGcmSetDisplayBuffer
+// instead.
+static void init_display_scale() {
+    CellVideoOutState state;
+    int result = cellVideoOutGetState(CELL_VIDEO_OUT_PRIMARY, 0, &state);
+    if (result != CELL_OK) {
+        printf(T5WARNING "Host menu: cellVideoOutGetState failed (0x%x).", result);
+        return;
+    }
+    CellVideoOutResolution resolution;
+    result = cellVideoOutGetResolution(state.displayMode.resolutionId, &resolution);
+    if (result != CELL_OK || !resolution.width || !resolution.height) {
+        printf(T5WARNING "Host menu: cellVideoOutGetResolution failed (0x%x).", result);
+        return;
+    }
+    displayScaleX = resolution.width / LAYOUT_WIDTH;
+    displayScaleY = resolution.height / LAYOUT_HEIGHT;
+    printf(T5INFO "Host menu: display %ux%u.", resolution.width, resolution.height);
+}
+
 // Cut to the reveal band; a texture is cropped with it instead of squashed.
 static void draw_shader(float x, float y, float w, float h, const float* color,
                         void* material) {
@@ -300,7 +330,8 @@ static void draw_shader(float x, float y, float w, float h, const float* color,
     float t0 = (top - y) / h;
     float t1 = (bottom - y) / h;
     float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha};
-    R_AddCmdDrawStretchPic(x, top, w, bottom - top, 0, t0, 1, t1, faded, material);
+    R_AddCmdDrawStretchPic(x * displayScaleX, top * displayScaleY, w * displayScaleX,
+                           (bottom - top) * displayScaleY, 0, t0, 1, t1, faded, material);
 }
 
 // Text can't be clipped, so it fades by the share of its line inside the reveal band.
@@ -315,7 +346,8 @@ static void draw_text_font(const char* text, void* textFont, float x, float y,
         return;
     }
     float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha * reveal};
-    R_AddCmdDrawText(text, 0x7FFFFFFF, textFont, x, y, scale, scale, 0, faded, 0);
+    R_AddCmdDrawText(text, 0x7FFFFFFF, textFont, x * displayScaleX, y * displayScaleY,
+                     scale * displayScaleX, scale * displayScaleY, 0, faded, 0);
 }
 
 static void draw_text(const char* text, float x, float y, float scale,
@@ -2716,6 +2748,10 @@ void host_menu_ui_draw() {
     }
     if (!arrowMaterial) {
         arrowMaterial = Material_RegisterHandle("ui_arrow_right", 0);
+    }
+    if (!displayScaleQueried) {
+        displayScaleQueried = true;
+        init_display_scale();
     }
     frameTime = sys_time_get_system_time();
     // closing first: close_menu() clears it only after open, so a finished close can't
