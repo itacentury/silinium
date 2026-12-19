@@ -10,6 +10,8 @@ with files from `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`, patches the script
 checksums so modded hosts can play with others, removes the dvar protections, adds
 custom GSC functions and contains a host menu (MP only). Written in C99 against
 the PS3 SDK. There is no test suite; behavior can only be verified on a console.
+User-facing features and host menu options are documented in `FEATURES.md`; update it
+with every new or changed feature.
 
 ## Code Style
 
