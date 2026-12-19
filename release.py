@@ -5,7 +5,7 @@
 # ///
 """Builds the release assets of a tag into dist/<tag>/.
 
-Builds Silinium.sprx and Silinium_hen.sprx from the tag in a clean worktree (./build.sh release
+Builds Silinium.sprx and Silinium_hen.sprx from the tag in a clean worktree (build.py release
 hen), downloads EBOOT.BIN and EBOOT_HEN.BIN from an earlier GitHub release (they do not change
 between releases), drafts the release notes and writes SHA256SUMS. See RELEASING.md.
 
@@ -98,20 +98,6 @@ def github_repo() -> str:
     return match.group(1) if match else DEFAULT_GITHUB_REPO
 
 
-def find_bash() -> str:
-    """bash for build.sh. On Windows plain "bash" can resolve to WSL, so prefer Git Bash."""
-    if bash := os.environ.get("RELEASE_BASH"):
-        return bash
-    if os.name == "nt":
-        # git --exec-path is <git>/mingw64/libexec/git-core, bash.exe is in <git>/bin.
-        git_bash = Path(git("--exec-path")).parents[2] / "bin" / "bash.exe"
-        if git_bash.is_file():
-            return str(git_bash)
-    if bash := shutil.which("bash"):
-        return bash
-    raise ReleaseError("bash not found, set RELEASE_BASH (Git Bash on Windows)")
-
-
 def build_environment() -> dict[str, str]:
     environment = dict(os.environ)
     # The worktree has no data/ (scetool's default key folder), point scetool at the repo's.
@@ -129,7 +115,6 @@ def remove_worktree(worktree: Path) -> None:
 
 
 def build_sprx(tag: str, output_dir: Path) -> None:
-    bash = find_bash()
     # Cleanup is best effort: on Windows an antivirus can still hold a file, and a failed cleanup
     # must neither hide a build error nor fail a successful build.
     with tempfile.TemporaryDirectory(
@@ -139,15 +124,17 @@ def build_sprx(tag: str, output_dir: Path) -> None:
         log(f"checking out {tag} into {worktree}")
         git("worktree", "add", "--detach", str(worktree), tag)
         try:
-            log(f"building {tag} with {bash}")
+            if not (worktree / "build.py").is_file():
+                raise ReleaseError(f"{tag} has no build.py, tags before the switch cannot be built")
+            log(f"building {tag}")
             result = subprocess.run(
-                [bash, "build.sh", "release", "hen"],
+                [sys.executable, "build.py", "release", "hen"],
                 cwd=worktree,
                 env=build_environment(),
                 check=False,
             )
             if result.returncode != 0:
-                raise ReleaseError(f"build.sh failed with exit code {result.returncode}")
+                raise ReleaseError(f"build.py failed with exit code {result.returncode}")
             for name in SPRX_FILES:
                 shutil.copy2(worktree / "bin" / "release" / name, output_dir / name)
         finally:
