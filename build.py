@@ -17,8 +17,8 @@ Environment:
                     which is gitignored). Not run through PS3_TOOL_WRAPPER; include a wrapper
                     yourself, e.g. "wine scetool.exe". A path to an existing file is used as is,
                     anything else is split on whitespace. A relative path to scetool resolves from
-                    the repo root, where scetool runs; so do relative paths it reads itself, such
-                    as PS3, so better use absolute paths there.
+                    the repo root, where scetool runs. Relative paths that scetool reads itself,
+                    such as PS3, resolve from there too, so prefer absolute paths for them.
   CLANG_FORMAT      clang-format command for the format mode, default: clang-format. Must be
                     version 20, e.g. CLANG_FORMAT=clang-format-20 or the path to an LLVM 20 install.
                     Resolved like SCETOOL: a path to an existing file is used as is, anything else
