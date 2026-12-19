@@ -298,9 +298,9 @@ static float displayScaleX = 1;
 static float displayScaleY = 1;
 static bool displayScaleQueried = false;
 
-// Assumes the game draws its 2D UI at the video out resolution, unverified: if the menu
-// is distorted at 1080p, read the size the game passes to cellGcmSetDisplayBuffer
-// instead.
+// The video out resolution is the size of the game's buffer, not of the output: at 1080p
+// it is 1280x1080 and the hardware scaler stretches it horizontally, hence separate X
+// and Y factors (checked on a console at 720p and 1080p).
 static void init_display_scale() {
     CellVideoOutState state;
     int result = cellVideoOutGetState(CELL_VIDEO_OUT_PRIMARY, 0, &state);
