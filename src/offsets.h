@@ -192,7 +192,10 @@
 // anyway (static, unverified on console). The Blackbird check at 0xEBE5C only runs while perk_blackbirdShowsGpsJammer
 // is 0 (default 1), so the Blackbird shows Ghost anyway and is not patched. 0xEB4F8, called from 0xEB938 while the UAV
 // flag at cg + 0x4F448 is set, loops over all clients, writes the same actor array and has its own Ghost check on the
-// UAV sweep, on the same perk mask; it seems to handle the clients outside the snapshot (unverified).
+// UAV sweep, on the same perk mask; it seems to handle the clients outside the snapshot (unverified). It takes the ping
+// position from actor + 4 / + 8 (0xEB7AC-0xEB7C8), which it doesn't write itself. No writer of that position for
+// players outside the snapshot was found statically, so their dot might show an old position (unverified, test on
+// console).
 #define T5_GhostRadar_UavPatch 0xEC264 // original: bne cr1 (0x4086FB84)
 #define T5_GhostRadar_UavClientsPatch 0xEB8B8 // original: bne cr7 (0x409EFF48)
 
