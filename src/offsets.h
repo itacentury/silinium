@@ -183,10 +183,11 @@
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
 // UAV Shows Ghost (MP only). 0xEBC28 updates one compass actor (enemy dot) per radar type. It is called from 0xEC290
-// for each player entity of the snapshot, which copies the entity's 64-bit perk mask to actor + 0x3C, and from
-// 0xEC788, 0xECBC8 and 0xECDC0, which seem to use other actor arrays and don't write actor + 0x3C (unverified), so the
-// patch changes nothing there. Bit 25 is specialty_gpsjammer (index in the perk name table at 0xB30B0C). The UAV sweep
-// skips the ping update of a player with that bit. The other perk checks of 0xEBC28 stay (bit 33
+// for each player entity of the snapshot, which copies the entity's 64-bit perk mask to actor + 0x3C. It is also
+// called from 0xEC788, 0xECBC8 and 0xECDC0, which write the same actor array (including actor + 0x3C) and seem to add
+// event pings (actor + 0x24 = time + duration, unverified); the patch applies there too. Bit 25 is specialty_gpsjammer
+// (index in the perk name table at 0xB30B0C). The UAV sweep skips the ping update of a player with that bit. The other
+// perk checks of 0xEBC28 stay (bit 33
 // specialty_nomotionsensor at 0xEBFA8, bit 38 specialty_quieter behind a distance check at 0xEC218). The check is on
 // the client, the snapshot carries the position anyway (static, unverified on console). The Blackbird check at 0xEBE5C
 // only runs while perk_blackbirdShowsGpsJammer is 0 (default 1), so the Blackbird shows Ghost anyway and is not
