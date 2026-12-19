@@ -75,7 +75,7 @@ def require_tag(tag: str) -> None:
     try:
         git("rev-parse", "-q", "--verify", f"refs/tags/{tag}")
     except ReleaseError:
-        raise ReleaseError(f"tag {tag} does not exist, create and push it first") from None
+        raise ReleaseError(f"tag {tag} does not exist, create it first") from None
 
 
 def previous_tag(tag: str) -> str | None:
