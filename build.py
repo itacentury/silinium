@@ -85,7 +85,10 @@ def relative(path: Path) -> str:
 
 
 def run(command: list[str]) -> None:
-    result = subprocess.run(command, cwd=REPO_ROOT, check=False)
+    try:
+        result = subprocess.run(command, cwd=REPO_ROOT, check=False)
+    except OSError as error:
+        raise BuildError(f"cannot run {command[0]}: {error}") from None
     if result.returncode != 0:
         raise BuildError(f"{Path(command[0]).name} failed with exit code {result.returncode}")
 
