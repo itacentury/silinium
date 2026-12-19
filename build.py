@@ -21,6 +21,8 @@ Environment:
                     as PS3, so better use absolute paths there.
   CLANG_FORMAT      clang-format command for the format mode, default: clang-format. Must be
                     version 20, e.g. CLANG_FORMAT=clang-format-20 or the path to an LLVM 20 install.
+                    Resolved like SCETOOL: a path to an existing file is used as is, anything else
+                    is split on whitespace, and relative paths resolve from the repo root.
 
 The format mode also runs ruff over the Python scripts through uvx, if uv is installed: ruff format,
 then ruff check --fix, which also applies lint fixes. An unfixable lint error, or uvx failing to
@@ -100,11 +102,12 @@ def clean() -> None:
     log("cleaned bin/ and objs/")
 
 
-def check_clang_format(clang_format: str) -> None:
-    if not shutil.which(clang_format):
-        raise BuildError(f"clang-format not found ({clang_format}), set CLANG_FORMAT")
+def check_clang_format(value: str) -> list[str]:
+    clang_format = tool_command(value)
+    if not clang_format or not shutil.which(clang_format[0]):
+        raise BuildError(f"clang-format not found ({value}), set CLANG_FORMAT")
     output = subprocess.run(
-        [clang_format, "--version"], capture_output=True, text=True, check=False
+        [*clang_format, "--version"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
     ).stdout
     version_line = output.splitlines()[0] if output else ""
     match = re.search(r"clang-format version (\d+)\.", version_line)
@@ -113,13 +116,13 @@ def check_clang_format(clang_format: str) -> None:
             f"clang-format {CLANG_FORMAT_VERSION} required (CI checks with it), found: "
             f"{version_line}\n       install it and point CLANG_FORMAT at it"
         )
+    return clang_format
 
 
 def format_sources() -> None:
-    clang_format = os.environ.get("CLANG_FORMAT") or "clang-format"
-    check_clang_format(clang_format)
+    clang_format = check_clang_format(os.environ.get("CLANG_FORMAT") or "clang-format")
     sources = sorted([*SRC_DIR.glob("*.c"), *SRC_DIR.glob("*.h")])
-    run([clang_format, "-i", *(relative(source) for source in sources)])
+    run([*clang_format, "-i", *(relative(source) for source in sources)])
     log(f"formatted {relative(SRC_DIR)}/")
     if not shutil.which("uvx"):
         log("uvx not found, skipped ruff (Python scripts)")
@@ -129,14 +132,19 @@ def format_sources() -> None:
     log("formatted Python scripts")
 
 
-def scetool_command() -> list[str]:
-    value = os.environ.get("SCETOOL") or "scetool"
-    # scetool runs from the repo root, so check relative paths there too, not in the current
-    # folder. An absolute value stays as it is.
-    path = REPO_ROOT / value
-    command = [str(path)] if path.is_file() else value.split()
+def tool_command(value: str) -> list[str]:
+    """Tools run from REPO_ROOT, so relative paths resolve there, not in the current folder."""
+    if (REPO_ROOT / value).is_file():
+        return [str(REPO_ROOT / value)]
+    command = value.split()
     if command and Path(command[0]).parent != Path():
         command[0] = str(REPO_ROOT / command[0])
+    return command
+
+
+def scetool_command() -> list[str]:
+    value = os.environ.get("SCETOOL") or "scetool"
+    command = tool_command(value)
     if not command or not shutil.which(command[0]):
         raise BuildError(f"scetool not found ({value}), set SCETOOL")
     return command
