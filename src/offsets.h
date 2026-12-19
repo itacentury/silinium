@@ -186,8 +186,11 @@
 // each player entity of the snapshot, which copies the entity's 64-bit perk mask to actor + 0x3C. Bit 25 is
 // specialty_gpsjammer (index in the perk name table at 0xB30B0C). The UAV sweep skips the ping update of a player with
 // that bit; the Blackbird only checks it while perk_blackbirdShowsGpsJammer is 0 (default 1). Both checks are on the
-// client, the snapshot carries the position anyway (static, unverified on console).
+// client, the snapshot carries the position anyway (static, unverified on console). 0xEB4F8, called from 0xEB938 while
+// the UAV flag at cg + 0x4F448 is set, loops over all clients, writes the same actor array and has its own Ghost check
+// on the UAV sweep; it seems to handle the clients outside the snapshot (unverified).
 #define T5_GhostRadar_UavPatch 0xEC264 // original: bne cr1 (0x4086FB84)
+#define T5_GhostRadar_UavClientsPatch 0xEB8B8 // original: bne cr7 (0x409EFF48)
 #define T5_GhostRadar_BlackbirdPatch 0xEBE5C // original: bne cr7 (0x409E005C)
 
 // Built-in keyboards: the clan tag callback (0x3FEB30, editclanname) and the ui_keyboard callback (0x3FEFC0) the class
