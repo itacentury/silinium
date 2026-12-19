@@ -944,7 +944,8 @@ static void run_save_stats() {
 }
 
 // Prestige Unlocks is taken over as saved: stats with prestige items picked through it
-// lose them on the next lobby join without it (see DDL_SetFromString_Hook).
+// lose them on the next lobby join without it (see DDL_SetFromString_Hook). An Inphect
+// file doesn't hold it, so it stays as it is.
 static void run_load_stats() {
     char text[64];
     uint32_t flags;
@@ -954,11 +955,14 @@ static void run_load_stats() {
         report_stats_result(text, false);
         return;
     }
+    hostMenu.loadedHasProfile = !(flags & STATS_FILE_NO_PROFILE);
     // Stats and clan tag have to be visible before the flag that marks them ready.
     __lwsync();
     hostMenu.statsLoadPending = true;
-    hostMenu.prestigeUnlocks = flags & STATS_FILE_PRESTIGE_UNLOCKS;
-    prestige_unlocks();
+    if (hostMenu.loadedHasProfile) {
+        hostMenu.prestigeUnlocks = flags & STATS_FILE_PRESTIGE_UNLOCKS;
+        prestige_unlocks();
+    }
     snprintf(text, sizeof(text), "Stats '%s' loaded", hostMenu.statsActionName);
     report_stats_result(text, true);
 }

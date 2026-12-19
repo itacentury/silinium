@@ -118,6 +118,7 @@ typedef struct HostMenu {
     // Load and Delete wait while set, save and load share the file buffer.
     bool statsLoadPending;
     StatsFileProfile loadedProfile;
+    bool loadedHasProfile;  // false for an Inphect file, the names stay as they are
 
     // Host performance.
     bool showPerformance;   // performance overlay, see performance.h
