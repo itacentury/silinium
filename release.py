@@ -28,6 +28,7 @@ DIST_DIR = REPO_ROOT / "dist"
 SPRX_FILES = ("Silinium.sprx", "Silinium_hen.sprx")
 EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN")
 DEFAULT_GITHUB_REPO = "itacentury/silinium"
+RELEASE_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+")
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a download fails
 
 INSTALL_NOTES = """## Notes
@@ -69,6 +70,8 @@ def git(*args: str) -> str:
 
 
 def require_tag(tag: str) -> None:
+    if not RELEASE_TAG_PATTERN.fullmatch(tag):
+        raise ReleaseError(f"{tag} is not a release tag, expected vX.Y.Z (e.g. v0.3.0)")
     try:
         git("rev-parse", "-q", "--verify", f"refs/tags/{tag}")
     except ReleaseError:
@@ -76,9 +79,10 @@ def require_tag(tag: str) -> None:
 
 
 def previous_tag(tag: str) -> str | None:
-    """The newest tag before tag, None for the first release."""
+    """The newest release tag (vX.Y.Z) before tag, None for the first release."""
     try:
-        return git("describe", "--tags", "--abbrev=0", f"{tag}^")
+        # --match skips other tags, e.g. local test tags, which have no release to take EBOOTs from.
+        return git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", f"{tag}^")
     except ReleaseError:
         return None
 
