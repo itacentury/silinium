@@ -2,6 +2,12 @@
 
 Silinium by Century is a PS3 module for Black Ops 1 that allows you to load custom game scripts, call C functions from them and makes it possible to connect to other players by patching client/server checksum. It is a fork of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader) by iMCSx.
 
+| MAIN | PATCHES |
+|---|---|
+| [![Host menu: MAIN tab](docs/images/host-menu-main.jpg)](docs/images/host-menu-main.jpg) | [![Host menu: PATCHES tab](docs/images/host-menu-patches.jpg)](docs/images/host-menu-patches.jpg) |
+| **ACCOUNT** | **PLAYERS** |
+| [![Host menu: ACCOUNT tab](docs/images/host-menu-account.jpg)](docs/images/host-menu-account.jpg) | [![Host menu: PLAYERS tab](docs/images/host-menu-players.jpg)](docs/images/host-menu-players.jpg) |
+
 ## Build
 * Clone the project and open a terminal/cmd on it.
 * Type `make release`.
