@@ -780,7 +780,9 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         __lwsync();
         stats_file_apply_loaded();
         hostMenu.prestige = *(uint8_t*)T5_Stats_Prestige;
-        apply_loaded_profile_names(&hostMenu.loadedProfile);
+        if (hostMenu.loadedHasProfile) {
+            apply_loaded_profile_names(&hostMenu.loadedProfile);
+        }
         // The file buffer is released only once it was read.
         __lwsync();
         hostMenu.statsLoadPending = false;
