@@ -15,6 +15,9 @@
 // flags, only returned by stats_file_load: an Inphect file, which holds neither profile
 // names nor the Prestige Unlocks state.
 #define STATS_FILE_NO_PROFILE 0x2
+// The list entry of the Inphect Package's own stats.bin. Not a valid file name, so no
+// saved file can have it.
+#define STATS_FILE_INPHECT_NAME "Inphect"
 
 // Saved with the stats, but kept by the game in the gamer profile, not the stats buffer.
 // The strings are NUL-terminated.
@@ -27,6 +30,7 @@ typedef struct StatsFileProfile {
 #define STATS_FILE_ERROR_INVALID_NAME -1
 // Neither an intact stats file of this version nor an Inphect file of its size.
 #define STATS_FILE_ERROR_FORMAT -2
+#define STATS_FILE_ERROR_FOREIGN -3  // Inphect's own file, which is not deleted
 
 // Turns text into a file name: lowercase, anything but a-z 0-9 _ - becomes _, at most
 // STATS_FILE_NAME_MAX characters. out must hold STATS_FILE_NAME_MAX + 1 bytes.
@@ -42,7 +46,8 @@ int stats_file_load(const char* name, StatsFileProfile* profile, uint32_t* flags
 // stats code runs; no save or load may run until it returned, they share the buffer.
 void stats_file_apply_loaded();
 int stats_file_delete(const char* name);
-// Fills names with up to max saved names (without .bin), returns how many.
+// Fills names with up to max saved names (without .bin), returns how many. Includes
+// STATS_FILE_INPHECT_NAME if Inphect's stats.bin exists.
 int stats_file_list(char (*names)[STATS_FILE_NAME_MAX + 1], int max);
 // Short reason for an error, for the menu.
 const char* stats_file_error_text(int error);

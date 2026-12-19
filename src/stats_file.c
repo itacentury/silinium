@@ -22,6 +22,7 @@
 // bytes around it keep their current values.
 #define INPHECT_STATS_OFFSET 0x200
 #define INPHECT_STATS_SIZE 0x9383
+#define INPHECT_STATS_PATH "/dev_hdd0/tmp/inphect/assets/BO1/stats.bin"
 
 // Big endian like the PPU writes it. A later version can append the emblem after the
 // stats.
@@ -104,6 +105,19 @@ static bool valid_name(const char* name) {
 
 static void file_path(const char* name, char* out) {
     sprintf(out, STATS_DIR "/%s" STATS_FILE_EXTENSION, name);
+}
+
+// Returns whether name can be loaded and sets its path.
+static bool load_path(const char* name, char* out) {
+    if (strcmp(name, STATS_FILE_INPHECT_NAME) == 0) {
+        strcpy(out, INPHECT_STATS_PATH);
+        return true;
+    }
+    if (!valid_name(name)) {
+        return false;
+    }
+    file_path(name, out);
+    return true;
 }
 
 static void temp_file_path(const char* name, char* out) {
@@ -322,11 +336,10 @@ static int read_stats_file(int fd, uint64_t size, StatsFileProfile* profile,
 }
 
 int stats_file_load(const char* name, StatsFileProfile* profile, uint32_t* flags) {
-    if (!valid_name(name)) {
+    char path[CELL_FS_MAX_FS_PATH_LENGTH];
+    if (!load_path(name, path)) {
         return STATS_FILE_ERROR_INVALID_NAME;
     }
-    char path[CELL_FS_MAX_FS_PATH_LENGTH];
-    file_path(name, path);
     CellFsStat status;
     int err = cellFsStat(path, &status);
     int fd;
@@ -367,6 +380,9 @@ void stats_file_apply_loaded() {
 }
 
 int stats_file_delete(const char* name) {
+    if (strcmp(name, STATS_FILE_INPHECT_NAME) == 0) {
+        return STATS_FILE_ERROR_FOREIGN;
+    }
     if (!valid_name(name)) {
         return STATS_FILE_ERROR_INVALID_NAME;
     }
@@ -513,8 +529,7 @@ static void recover_temp_files() {
     }
 }
 
-int stats_file_list(char (*names)[STATS_FILE_NAME_MAX + 1], int max) {
-    recover_temp_files();
+static int list_saved_files(char (*names)[STATS_FILE_NAME_MAX + 1], int max) {
     int fd;
     if (cellFsOpendir(STATS_DIR, &fd) != CELL_FS_SUCCEEDED) {
         return 0;  // nothing saved yet
@@ -531,6 +546,17 @@ int stats_file_list(char (*names)[STATS_FILE_NAME_MAX + 1], int max) {
     return count;
 }
 
+int stats_file_list(char (*names)[STATS_FILE_NAME_MAX + 1], int max) {
+    recover_temp_files();
+    int count = list_saved_files(names, max);
+    CellFsStat status;
+    if (cellFsStat(INPHECT_STATS_PATH, &status) == CELL_FS_SUCCEEDED &&
+        status.st_size == INPHECT_STATS_SIZE) {
+        count = insert_name(names, count, max, STATS_FILE_INPHECT_NAME);
+    }
+    return count;
+}
+
 const char* stats_file_error_text(int error) {
     switch (error) {
         case 0:
@@ -539,6 +565,8 @@ const char* stats_file_error_text(int error) {
             return "invalid name";
         case STATS_FILE_ERROR_FORMAT:
             return "not a stats file";
+        case STATS_FILE_ERROR_FOREIGN:
+            return "Inphect's file, not deleted";
         case CELL_FS_ENOENT:
             return "file not found";
         case CELL_FS_ENOSPC:
