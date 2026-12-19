@@ -551,6 +551,18 @@ static void depatch_bounces() {
     host_menu_set_bounce_dvars(hostMenu.depatchBounces);
 }
 
+// The Ghost checks are client-side, so this also works in matches the console doesn't
+// host.
+static void uav_shows_ghost() {
+    static const InstructionPatch patches[] = {
+        {T5_GhostRadar_UavPatch, 0x4086FB84, PPC_NOP},
+        {T5_GhostRadar_BlackbirdPatch, 0x409E005C, PPC_NOP},
+    };
+    for (int i = 0; i < sizeof(patches) / sizeof(*patches); i++) {
+        apply_instruction_patch(&patches[i], hostMenu.uavShowsGhost);
+    }
+}
+
 // The plevel branches either become a nop (branch to locked) or an unconditional b
 // (branch past the lock).
 static const InstructionPatch prestigeUnlockPatches[] = {
@@ -1201,6 +1213,8 @@ int host_menu_ui_init() {
                &hostMenu.disableVoiceChat, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
                &hostMenu.depatchBounces, 0, 0, depatch_bounces);
+    add_option(HOST_MENU_PATCHES, "UAV Shows Ghost", HOST_MENU_TYPE_BOOL,
+               &hostMenu.uavShowsGhost, 0, 0, uav_shows_ghost);
     add_option(HOST_MENU_PATCHES, "Disable DLC", HOST_MENU_TYPE_BOOL,
                &hostMenu.disableDlc, 0, 0, disable_dlc);
     add_option(HOST_MENU_PATCHES, "Anti Godmode Classes", HOST_MENU_TYPE_BOOL,
