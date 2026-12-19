@@ -54,8 +54,14 @@ def log(message: str) -> None:
 
 
 def git(*args: str) -> str:
+    # git writes commit subjects as UTF-8, the locale encoding (cp1252 on Windows) garbles them.
     result = subprocess.run(
-        ["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+        ["git", *args],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
     if result.returncode != 0:
         raise ReleaseError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
