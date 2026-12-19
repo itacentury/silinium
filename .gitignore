@@ -6,3 +6,4 @@ objs/*
 /data/
 # Save Stats dumps hold a player's online ID and stats, never commit them
 *.bin
+dist/

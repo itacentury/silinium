@@ -1,0 +1,209 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""Builds the release assets of a tag into dist/<tag>/.
+
+Builds Silinium.sprx and Silinium_hen.sprx from the tag in a clean worktree (./build.sh release
+hen), downloads EBOOT.BIN and EBOOT_HEN.BIN from an earlier GitHub release (they do not change
+between releases) and drafts the release notes. See RELEASING.md.
+
+Usage: uv run release.py <tag> [--eboot-from <tag>]
+"""
+
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent
+DIST_DIR = REPO_ROOT / "dist"
+SPRX_FILES = ("Silinium.sprx", "Silinium_hen.sprx")
+EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN")
+DEFAULT_GITHUB_REPO = "itacentury/silinium"
+
+INSTALL_NOTES = """## Notes
+
+### CFW
+
+- Put `Silinium.sprx` in `/dev_hdd0/tmp/`
+- Put `EBOOT.BIN` in `/dev_hdd0/game/<Title-ID>/USRDIR/`
+- Mods go in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>` (lowercase names)
+
+### HEN
+
+- Rename `Silinium_hen.sprx` to `Silinium.sprx` and put it in `/dev_hdd0/tmp/`
+- Rename `EBOOT_HEN.BIN` to `EBOOT.BIN` and put it in the game folder (as above)
+"""
+
+
+class ReleaseError(Exception):
+    pass
+
+
+def log(message: str) -> None:
+    print(f"# {message}", flush=True)
+
+
+def git(*args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise ReleaseError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def require_tag(tag: str) -> None:
+    try:
+        git("rev-parse", "-q", "--verify", f"refs/tags/{tag}")
+    except ReleaseError:
+        raise ReleaseError(f"tag {tag} does not exist, create and push it first") from None
+
+
+def previous_tag(tag: str) -> str | None:
+    """The newest tag before tag, None for the first release."""
+    try:
+        return git("describe", "--tags", "--abbrev=0", f"{tag}^")
+    except ReleaseError:
+        return None
+
+
+def github_repo() -> str:
+    """owner/name of the origin remote, for ssh and https URLs."""
+    try:
+        url = git("remote", "get-url", "origin")
+    except ReleaseError:
+        return DEFAULT_GITHUB_REPO
+    match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    return match.group(1) if match else DEFAULT_GITHUB_REPO
+
+
+def find_bash() -> str:
+    """bash for build.sh. On Windows plain "bash" can resolve to WSL, so prefer Git Bash."""
+    if bash := os.environ.get("BASH"):
+        return bash
+    if os.name == "nt":
+        # git --exec-path is <git>/mingw64/libexec/git-core, bash.exe is in <git>/bin.
+        git_bash = Path(git("--exec-path")).parents[2] / "bin" / "bash.exe"
+        if git_bash.is_file():
+            return str(git_bash)
+    if bash := shutil.which("bash"):
+        return bash
+    raise ReleaseError("bash not found, set BASH (Git Bash on Windows)")
+
+
+def build_environment() -> dict[str, str]:
+    environment = dict(os.environ)
+    # The worktree has no data/ (scetool's default key folder), point scetool at the repo's.
+    key_dir = REPO_ROOT / "data"
+    if "PS3" not in environment and key_dir.is_dir():
+        environment["PS3"] = str(key_dir)
+    return environment
+
+
+def build_sprx(tag: str, output_dir: Path) -> None:
+    bash = find_bash()
+    with tempfile.TemporaryDirectory(prefix="silinium-release-") as temp_dir:
+        worktree = Path(temp_dir) / "worktree"
+        log(f"checking out {tag} into {worktree}")
+        git("worktree", "add", "--detach", str(worktree), tag)
+        try:
+            log(f"building {tag} with {bash}")
+            result = subprocess.run(
+                [bash, "build.sh", "release", "hen"],
+                cwd=worktree,
+                env=build_environment(),
+                check=False,
+            )
+            if result.returncode != 0:
+                raise ReleaseError(f"build.sh failed with exit code {result.returncode}")
+            for name in SPRX_FILES:
+                shutil.copy2(worktree / "bin" / "release" / name, output_dir / name)
+        finally:
+            git("worktree", "remove", "--force", str(worktree))
+
+
+def download_eboots(eboot_tag: str, output_dir: Path) -> None:
+    repo = github_repo()
+    for name in EBOOT_FILES:
+        url = f"https://github.com/{repo}/releases/download/{eboot_tag}/{name}"
+        log(f"downloading {url}")
+        try:
+            with urllib.request.urlopen(url) as response, (output_dir / name).open("wb") as file:
+                shutil.copyfileobj(response, file)
+        except urllib.error.URLError as error:
+            raise ReleaseError(f"download of {url} failed: {error}") from None
+
+
+def write_release_notes(tag: str, previous: str | None, output_dir: Path) -> Path:
+    commit_range = f"{previous}..{tag}" if previous else tag
+    subjects = git("log", "--format=- %s", commit_range)
+    notes = (
+        "## Highlights\n\n"
+        "<!-- Draft from the commit subjects, rewrite as user-facing highlights. -->\n"
+        f"{subjects}\n\n{INSTALL_NOTES}"
+    )
+    path = output_dir / "release-notes.md"
+    path.write_text(notes, encoding="utf-8", newline="\n")
+    return path
+
+
+def sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Builds the release assets of a tag.")
+    parser.add_argument("tag", help="existing release tag, e.g. v0.3.0")
+    parser.add_argument(
+        "--eboot-from",
+        metavar="TAG",
+        help="release to take EBOOT.BIN / EBOOT_HEN.BIN from (default: the previous tag)",
+    )
+    return parser.parse_args()
+
+
+def release(tag: str, eboot_from: str | None) -> None:
+    require_tag(tag)
+    previous = previous_tag(tag)
+    eboot_tag = eboot_from or previous
+    if not eboot_tag:
+        raise ReleaseError(f"no tag before {tag} to take the EBOOTs from, pass --eboot-from")
+
+    output_dir = DIST_DIR / tag
+    shutil.rmtree(output_dir, ignore_errors=True)
+    output_dir.mkdir(parents=True)
+
+    build_sprx(tag, output_dir)
+    download_eboots(eboot_tag, output_dir)
+    notes = write_release_notes(tag, previous, output_dir)
+
+    log(f"assets in {output_dir}:")
+    for name in (*SPRX_FILES, *EBOOT_FILES):
+        print(f"  {sha256(output_dir / name)}  {name}")
+    log(f"release notes draft: {notes}")
+    log(f"next: edit the notes, create the {tag} release on GitHub and upload the 4 files")
+
+
+def main() -> int:
+    arguments = parse_arguments()
+    try:
+        release(arguments.tag, arguments.eboot_from)
+    except ReleaseError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
