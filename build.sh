@@ -26,6 +26,8 @@ OBJ_DIR="objs/$CONFIG"
 OUT_DIR="bin/$CONFIG"
 # Must match clang-format-version in .github/workflows/format.yml, other versions format differently.
 CLANG_FORMAT_VERSION="20"
+# Must match the ruff version in .github/workflows/format.yml and ruff.toml, the formatter style changes between versions.
+RUFF_VERSION="0.17.8"
 
 cd "$(dirname "$0")"
 
@@ -67,8 +69,8 @@ if [ "$CONFIG" = "format" ]; then
     "$CLANG_FORMAT" -i "$SRC_DIR"/*.c "$SRC_DIR"/*.h
     echo "# formatted $SRC_DIR/"
     if command -v uvx >/dev/null; then
-        uvx ruff format
-        uvx ruff check --fix
+        uvx "ruff@$RUFF_VERSION" format
+        uvx "ruff@$RUFF_VERSION" check --fix
         echo "# formatted Python scripts"
     else
         echo "# uvx not found, skipped ruff (Python scripts)"

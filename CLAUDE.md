@@ -27,7 +27,7 @@ See @docs/code-style.md for code style and convention rules (applies on every ma
 ./build.sh format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
 make release / make format         # same via the SDK makefiles, if available
 uv run release.py <tag>            # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
-uvx ruff format && uvx ruff check  # format / lint the Python scripts (ruff.toml)
+uvx ruff@0.17.8 format && uvx ruff@0.17.8 check  # format / lint the Python scripts (ruff.toml, version pinned)
 ```
 
 CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
