@@ -1,0 +1,6 @@
+# Python tooling (release.py), checked in CI. Run: uvx ruff format && uvx ruff check
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "RUF"]
