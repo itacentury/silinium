@@ -29,7 +29,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files:
    ```
    uv run release.py v0.3.0
    ```
-   This checks out the tag into a temporary worktree, so uncommitted changes never end up in a release. It runs `./build.sh release hen` there and downloads the EBOOTs from the previous release (see below). Then it writes `dist/v0.3.0/release-notes.md` and prints the SHA-256 of the four files.
+   This first downloads the EBOOTs from the previous release (see below), so a missing release fails before the build. Then it checks out the tag into a temporary worktree, so uncommitted changes never end up in a release, and runs `./build.sh release hen` there. Then it writes `dist/v0.3.0/release-notes.md` and prints the SHA-256 of the four files.
 4. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the install notes below them stay as they are. Running `release.py` again keeps the edited file; `--new-notes` redrafts it.
 5. On GitHub, draft a new release from the tag. Use the tag as the title, tick "Set as a pre-release", paste the notes and upload the four files from `dist/v0.3.0/`.
 

@@ -20,7 +20,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -29,6 +28,7 @@ DIST_DIR = REPO_ROOT / "dist"
 SPRX_FILES = ("Silinium.sprx", "Silinium_hen.sprx")
 EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN")
 DEFAULT_GITHUB_REPO = "itacentury/silinium"
+DOWNLOAD_TIMEOUT = 60  # seconds without data before a download fails
 
 INSTALL_NOTES = """## Notes
 
@@ -144,9 +144,13 @@ def download_eboots(eboot_tag: str, output_dir: Path) -> None:
         url = f"https://github.com/{repo}/releases/download/{eboot_tag}/{name}"
         log(f"downloading {url}")
         try:
-            with urllib.request.urlopen(url) as response, (output_dir / name).open("wb") as file:
+            with (
+                urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response,
+                (output_dir / name).open("wb") as file,
+            ):
                 shutil.copyfileobj(response, file)
-        except urllib.error.URLError as error:
+        # OSError also covers URLError and errors while reading (timeout, connection reset).
+        except OSError as error:
             raise ReleaseError(f"download of {url} failed: {error}") from None
 
 
@@ -198,8 +202,9 @@ def release(tag: str, eboot_from: str | None, new_notes: bool) -> None:
     output_dir = DIST_DIR / tag
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    build_sprx(tag, output_dir)
+    # The download is quick, fail on a missing EBOOT release before the long build.
     download_eboots(eboot_tag, output_dir)
+    build_sprx(tag, output_dir)
     notes = write_release_notes(tag, previous, output_dir, new_notes)
 
     log(f"assets in {output_dir}:")
