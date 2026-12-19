@@ -99,7 +99,7 @@ def github_repo() -> str:
 
 def find_bash() -> str:
     """bash for build.sh. On Windows plain "bash" can resolve to WSL, so prefer Git Bash."""
-    if bash := os.environ.get("BASH"):
+    if bash := os.environ.get("RELEASE_BASH"):
         return bash
     if os.name == "nt":
         # git --exec-path is <git>/mingw64/libexec/git-core, bash.exe is in <git>/bin.
@@ -108,7 +108,7 @@ def find_bash() -> str:
             return str(git_bash)
     if bash := shutil.which("bash"):
         return bash
-    raise ReleaseError("bash not found, set BASH (Git Bash on Windows)")
+    raise ReleaseError("bash not found, set RELEASE_BASH (Git Bash on Windows)")
 
 
 def build_environment() -> dict[str, str]:

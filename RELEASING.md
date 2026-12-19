@@ -14,7 +14,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files:
 ## Prerequisites
 
 - The build setup from the README: `SCE_PS3_ROOT` for the PS3 SDK, and scetool with its keys for the HEN build (`SCETOOL` and `PS3`, as absolute paths). If `PS3` is unset, `release.py` uses `data/` in the repo root.
-- bash for `build.sh`. On Windows `release.py` uses Git Bash, even when started from PowerShell or cmd, because `bash` there may be WSL's. Set `BASH` to use another one.
+- bash for `build.sh`. On Windows `release.py` uses Git Bash, even when started from PowerShell or cmd, because `bash` there may be WSL's. Set `RELEASE_BASH` to use another one.
 - [uv](https://docs.astral.sh/uv/). It provides the Python for `release.py`, nothing else needs to be installed.
 
 ## Steps
