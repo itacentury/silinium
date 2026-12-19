@@ -33,6 +33,10 @@ CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
 over `src/` and ruff over the Python scripts; it does not build, because the PS3 SDK cannot be redistributed.
 Build and run `uv run build.py format` locally before pushing.
 
+## Commits
+
+Commit messages never get a `Co-Authored-By` trailer (or any other AI attribution line).
+
 ## Architecture
 
 All sources are in `src/`.
