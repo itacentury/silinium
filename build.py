@@ -3,7 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Builds Silinium without make / SDK samples by calling the PS3 toolchain directly.
+"""Builds Silinium by calling the PS3 toolchain directly.
 
 Usage: uv run build.py [debug|release|clean|format] [hen]
   hen: also sign bin/<config>/Silinium_hen.sprx for PS3HEN with scetool

@@ -4,7 +4,7 @@ Style conventions for this repository. These apply on every machine and do not d
 
 ## Project-specific rules (non-obvious — read these first)
 
-Formatting is owned by `clang-format` (`.clang-format`, checked in CI with version 20 over `src/`). Run `uv run build.py format` or `make format` before committing; layout questions (indentation, column limit, brace placement, pointer alignment, include order) are answered by the tool, not by this file. The rules below are the ones the toolchain does **not** enforce.
+Formatting is owned by `clang-format` (`.clang-format`, checked in CI with version 20 over `src/`). Run `uv run build.py format` before committing; layout questions (indentation, column limit, brace placement, pointer alignment, include order) are answered by the tool, not by this file. The rules below are the ones the toolchain does **not** enforce.
 
 **Engineering principles**
 

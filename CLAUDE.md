@@ -25,7 +25,6 @@ See @docs/code-style.md for code style and convention rules (applies on every ma
 uv run build.py [debug|release|clean]   # build; output bin/<config>/Silinium.sprx
 uv run build.py release hen             # additionally sign Silinium_hen.sprx with scetool
 uv run build.py format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
-make release / make format              # same via the SDK makefiles, if available
 uv run release.py <tag>                 # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
 uvx ruff@0.17.8 format && uvx ruff@0.17.8 check  # format / lint the Python scripts (ruff.toml, version pinned)
 ```
