@@ -212,6 +212,10 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def release(tag: str, eboot_from: str | None, new_notes: bool) -> None:
+    # The checks below treat any git error as their own failure, a missing git would read as a
+    # missing tag.
+    if not shutil.which("git"):
+        raise ReleaseError("git not found, install it or add it to PATH")
     require_tag(tag)
     require_build_script(tag)
     previous = previous_tag(tag)
