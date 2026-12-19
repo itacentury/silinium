@@ -182,6 +182,14 @@
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
+// UAV Shows Ghost (MP only). 0xEBC28 updates one compass actor (enemy dot) per radar type, called from 0xEC290 for
+// each player entity of the snapshot, which copies the entity's 64-bit perk mask to actor + 0x3C. Bit 25 is
+// specialty_gpsjammer (index in the perk name table at 0xB30B0C). The UAV sweep skips the ping update of a player with
+// that bit; the Blackbird only checks it while perk_blackbirdShowsGpsJammer is 0 (default 1). Both checks are on the
+// client, the snapshot carries the position anyway (static, unverified on console).
+#define T5_GhostRadar_UavPatch 0xEC264 // original: bne cr1 (0x4086FB84)
+#define T5_GhostRadar_BlackbirdPatch 0xEBE5C // original: bne cr7 (0x409E005C)
+
 // Built-in keyboards: the clan tag callback (0x3FEB30, editclanname) and the ui_keyboard callback (0x3FEFC0) the class
 // names are entered with. The character check 0x46B3B0 rejects ^ { } @ % \ ; " and is also used for the email entry.
 #define T5_ClanTagInvalidChars_Patch 0x3FEDE4 // character check failed -> MENU_INVALIDCHARS, original: beq cr4 (0x4192011C)
