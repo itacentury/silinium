@@ -214,6 +214,29 @@ static CellFsErrno enable_mod_file(const char* pathMods, const char* folder) {
     return CELL_FS_SUCCEEDED;
 }
 
+// The first "*.mod" in the folder other than keep, "" if there is none.
+static CellFsErrno find_other_mod_file(const char* pathMods, const char* keep,
+                                       char* name) {
+    *name = 0;
+    int fd;
+    CellFsErrno err = cellFsOpendir(pathMods, &fd);
+    if (err != CELL_FS_SUCCEEDED) {
+        return err;
+    }
+    CellFsDirent entry;
+    uint64_t read;
+    while (cellFsReaddir(fd, &entry, &read) == CELL_FS_SUCCEEDED && read) {
+        size_t len = strlen(entry.d_name);
+        if (len > 4 && !strcmp(entry.d_name + len - 4, ".mod") &&
+            strcmp(entry.d_name, keep) != 0) {
+            strcpy(name, entry.d_name);
+            break;
+        }
+    }
+    cellFsClosedir(fd);
+    return CELL_FS_SUCCEEDED;
+}
+
 int mod_file_select(const char* folder) {
     char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
     sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
@@ -227,36 +250,31 @@ int mod_file_select(const char* folder) {
     char keep[MOD_NAME_MAX + 5];
     snprintf(keep, sizeof(keep), "%s.mod", folder);
 
-    int fd;
-    err = cellFsOpendir(pathMods, &fd);
+    // One other .mod per pass, renamed only after the directory is closed, so the listing
+    // isn't changed while it is read. Stops at the first failure, the file would be found
+    // again.
+    char other[sizeof(((CellFsDirent*)0)->d_name)];
+    while ((err = find_other_mod_file(pathMods, keep, other)) == CELL_FS_SUCCEEDED &&
+           *other) {
+        if ((err = disable_mod_file(pathMods, other)) != CELL_FS_SUCCEEDED) {
+            return err;
+        }
+    }
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5ERROR "Cannot open '%s' (0x%08X).", pathMods, err);
         return err;
     }
-    // Renamed only after the directory is closed, so the listing isn't changed while it
-    // is read. More than this many .mod files are left for the next selection.
-    char others[MOD_FILE_DISABLE_MAX][MOD_NAME_MAX + 5];
-    int count = 0;
-    CellFsDirent entry;
-    uint64_t read;
-    while (count < MOD_FILE_DISABLE_MAX &&
-           cellFsReaddir(fd, &entry, &read) == CELL_FS_SUCCEEDED && read) {
-        size_t len = strlen(entry.d_name);
-        if (len <= 4 || len >= sizeof(*others) ||
-            strcmp(entry.d_name + len - 4, ".mod") != 0 || !strcmp(entry.d_name, keep)) {
-            continue;
-        }
-        strcpy(others[count++], entry.d_name);
-    }
-    cellFsClosedir(fd);
 
-    for (int i = 0; i < count; i++) {
-        CellFsErrno renameErr = disable_mod_file(pathMods, others[i]);
-        if (renameErr != CELL_FS_SUCCEEDED && err == CELL_FS_SUCCEEDED) {
-            err = renameErr;
-        }
+    // The loader takes the alphabetically first .mod, so anything else left would win.
+    char enabled[sizeof(loader.currentModName)];
+    if ((err = find_mod_file(enabled, NULL)) != CELL_FS_SUCCEEDED) {
+        return err;
     }
-    return err;
+    if (strcmp(enabled, *folder ? keep : "") != 0) {
+        printf(T5ERROR "'%s' is still enabled.", enabled);
+        return CELL_FS_EEXIST;
+    }
+    return CELL_FS_SUCCEEDED;
 }
 
 void get_or_create_mod_path(char* path) {
