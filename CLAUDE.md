@@ -27,7 +27,14 @@ uv run build.py release hen             # additionally sign Silinium_hen.sprx wi
 uv run build.py format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
 uv run release.py <tag>                 # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
 uvx ruff@0.17.8 format && uvx ruff@0.17.8 check  # format / lint the Python scripts (ruff.toml, version pinned)
+uv run console.py run --until "Host menu: display"  # exit the game, upload bin/release/Silinium.sprx, start BO1, print the log
+uv run console.py {deploy,quit,start,log,pad}       # the single steps
 ```
+
+`console.py` drives a PS3 with webMAN MOD (HTTP, FTP) and reads the TTY through the
+ProDG Target Manager (`ps3ctrl`). `PS3_HOST` names the console (its Target Manager entry
+is found by the same host), `PS3_GAME` optionally the game folder for webMAN's `/play.ps3`.
+It does not build; run `uv run build.py release` first.
 
 CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
 over `src/` and ruff over the Python scripts; it does not build, because the PS3 SDK cannot be redistributed.
