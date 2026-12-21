@@ -3,6 +3,8 @@
 Everything Silinium does, by area. Building, installing and writing a mod are described in the [README](README.md).
 
 - [Mod loader](#mod-loader)
+- [No voice chat](#no-voice-chat)
+- [No video recording module](#no-video-recording-module)
 - [GSC functions](#gsc-functions)
 - [Host menu](#host-menu)
 - [Always on in multiplayer](#always-on-in-multiplayer)
@@ -14,6 +16,19 @@ Multiplayer and zombies.
 - Replaces the game scripts (GSC/CSC) with the files of the enabled mod in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`. Setup and rules are in the README's [Usage](README.md#usage).
 - Patches the script checksums, so a host with a mod can still play with others ([Patching Checksum](README.md#patching-checksum)).
 - Removes the dvar protections (read only, write protected, cheat) and the out-of-memory error in `Hunk_AllocateTempMemoryHigh`, which is used for the replaced files.
+
+## No voice chat
+Multiplayer and zombies, always on.
+
+- In-game voice chat is removed on your own console: you hear no one and no one hears you, in the lobby and in matches. Others still hear each other. The game does not show its "chat is restricted" message for it. PS3 system party chat is not affected.
+- The game no longer loads its voice library at boot. Its memory stays free for Silinium, whose size otherwise made that load fail and the game crash in its voice code.
+- Only takes effect if Silinium loads before the game sets up voice at boot; otherwise the log says that voice chat stays loaded.
+
+## No video recording module
+Multiplayer only, always on.
+
+- The game no longer loads its video recording library at boot (the `recordvid` console command), which takes as much memory as the voice library. Recording does not seem to be reachable in the game anyway.
+- Like the voice library, only takes effect if Silinium loads before the game loads it; otherwise the log says that video recording stays loaded.
 
 ## GSC functions
 Functions the scripts of a mod can call. How to add your own is described in the README's [Calling C functions](README.md#calling-c-functions).
@@ -55,7 +70,6 @@ Screenshots of the four tabs are at the top of the [README](README.md).
 
 | Option | Effect |
 |---|---|
-| Disable Voice Chat | Off by default, multiplayer only. Turns voice chat off on your own console, in the lobby and in matches: you hear no one and no one hears you. Uses the switch the game itself sets for a PSN account with chat restriction. Others are not affected. Turning it off restores voice chat. Not saved to your config. |
 | Depatch Bounces | Restores the bounce exploit and disables fall damage. |
 | UAV Shows Ghost | Off by default, multiplayer only. Enemies with Ghost appear on your minimap during a Spy Plane like every other enemy. The Blackbird already shows them. Only your own console sees them, and it also works in matches you don't host. The other effects of Ghost stay. |
 | Disable DLC | Hides the DLC maps by clearing `ui_showDLCMaps` and `dlc2`–`dlc5`, and keeps them cleared if the game sets them again. Turning it off restores them. |

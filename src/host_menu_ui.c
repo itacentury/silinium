@@ -1221,8 +1221,6 @@ int host_menu_ui_init() {
                &hostMenu.showControls, 0, 0, nothing);
 
     init_tab(HOST_MENU_PATCHES, "PATCHES");
-    add_option(HOST_MENU_PATCHES, "Disable Voice Chat", HOST_MENU_TYPE_BOOL,
-               &hostMenu.disableVoiceChat, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
                &hostMenu.depatchBounces, 0, 0, depatch_bounces);
     add_option(HOST_MENU_PATCHES, "UAV Shows Ghost", HOST_MENU_TYPE_BOOL,

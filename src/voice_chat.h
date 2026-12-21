@@ -2,24 +2,17 @@
 #define VOICE_CHAT_H
 
 /*
-    Disable Voice Chat (MP only): sets the flag the game sets for a PSN account with chat
-    restriction, so incoming voice no longer reaches libvoice and the microphone is no
-    longer read. Only the own console: no one is heard and no one hears the player.
-    Turning it off restores the value from before.
+    Voice chat removal (MP and ZM, always on): the game's voice init no longer loads
+    libvoice, so its memory stays in the game's budget, and every cellVoice import stub
+    returns 0 instead of calling into it. The init still runs against the stubs and sets
+    up the game's voice state as on success. The flag the game sets for a PSN account
+    with chat restriction stays set, so the microphone is never read and incoming voice
+    is dropped; the popup the menu shows for that restriction is skipped.
 */
 
-#include <stdint.h>
-
-#include "defines.h"
-
-t5nhd(void, Voice_SetDisabled, (int disabled));
-
-// Installs the setter hook, which keeps the flag set while the game writes it (every
-// writer during a match, e.g. StartServer on the load screen). Returns the negative hook
-// error.
-int voice_chat_init();
-// Applies hostMenu.disableVoiceChat. Main thread, every frame: turns the option on and
-// off.
-void voice_chat_update();
+// Patches the voice init, the cellVoice stubs and the flag. Has to run before the game's
+// voice init at boot; if that already ran or any patch site holds something unexpected,
+// it logs a warning, changes nothing and returns 0. Returns the negative write error.
+int voice_chat_remove();
 
 #endif /* VOICE_CHAT_H */

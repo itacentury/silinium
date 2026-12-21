@@ -27,7 +27,14 @@ uv run build.py release hen             # additionally sign Silinium_hen.sprx wi
 uv run build.py format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
 uv run release.py <tag>                 # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
 uvx ruff@0.17.8 format && uvx ruff@0.17.8 check  # format / lint the Python scripts (ruff.toml, version pinned)
+uv run console.py run --until "Host menu: display"  # exit the game, upload bin/release/Silinium.sprx, start BO1, print the log
+uv run console.py {deploy,quit,start,log,pad}       # the single steps
 ```
+
+`console.py` drives a PS3 with webMAN MOD (HTTP, FTP) and reads the TTY through the
+ProDG Target Manager (`ps3ctrl`). `PS3_HOST` names the console (its Target Manager entry
+is found by the same host), `PS3_GAME` optionally the game folder for webMAN's `/play.ps3`.
+It does not build; run `uv run build.py release` first.
 
 CI (`.github/workflows/format.yml`) only checks formatting with clang-format 20
 over `src/` and ruff over the Python scripts; it does not build, because the PS3 SDK cannot be redistributed.
@@ -41,9 +48,11 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 
 All sources are in `src/`.
 
-- `main.c`: module entry. Starts a launcher thread that waits until the eboot's
-  modules are loaded (so import OPDs are resolved), then calls `init_game()`.
-- `t5.c` / `t5.h`: `init_game()` detects MP/ZM (`isMultiplayer`), sets the native
+- `main.c`: module entry. The patched EBOOT starts the module right before the game's
+  main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
+  until the eboot's modules are loaded (so import OPDs are resolved) and calls `init_game()`.
+- `t5.c` / `t5.h`: `init_boot()` detects MP/ZM (`isMultiplayer`) and runs the voice chat
+  and video recording removals before any game code. `init_game()` sets the native
   offsets (`init_offsets()`), installs the core hooks (`init_hooks()`), applies
   the instruction patches (`apply_patches()`) and resolves the active mod path.
 - `hooks.c`: the core hooks. `Scr_LoadRawFile_FastFile` serves replaced files from
@@ -56,7 +65,12 @@ All sources are in `src/`.
 - `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
   friends menu calls per friend per frame (it stalled the host's server).
   `performance.c`: Show Performance overlay, frame and server wait times via the
-  `SV_WakeServer` / `SV_WaitServer` hooks. `voice_chat.c`: Disable Voice Chat (all MP only).
+  `SV_WakeServer` / `SV_WaitServer` hooks (all MP only).
+- `voice_chat.c`: removes voice chat (MP and ZM): the voice init no longer loads libvoice,
+  the cellVoice import stubs return 0 and the chat restriction flag stays set. Applied
+  from `init_boot()`, before the game's main, so it always precedes the voice init.
+- `video_record.c`: no longer loads the video recording module cellRec (sysmodule 0x35,
+  MP only), whose recording paths look unreachable in the retail game; its stubs return 0.
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
@@ -97,6 +111,12 @@ All sources are in `src/`.
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.
 - The module's segments take memory in 64 KB pages from the game's budget. Avoid
-  large static buffers: one page too many and the game's runtime load of libvoice
-  fails with ENOMEM (`0x80010004` in the log), then it crashes in its voice code.
-  `build.py` fails the build above `MAX_MODULE_PAGES` (4) pages in total.
+  large static buffers. The game loads system modules at runtime from what is left
+  (sysmodule loader 0x565718); one that doesn't fit fails with ENOMEM (`0x80010004` in
+  the log). Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only
+  one fit, so cellRec always failed; growing the module made libvoice fail too, and the
+  game then crashed in its voice code. `voice_chat.c` and `video_record.c` now skip both
+  loads. With the current size (2 text + 2 data pages) 248 kB are free in the main menu;
+  1, 2 and 3 extra pages still booted with 184, 116 and 56 kB left (a match, the store's
+  NP commerce module 0x44 and ZM were not measured).
+  `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.

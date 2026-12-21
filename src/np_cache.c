@@ -18,9 +18,8 @@ typedef char NpCacheDetailsSizeCheck[sizeof(SceNpBasicPresenceDetails) == 0x188 
 // Every caller (see T5_Np_GetFriendPresenceByNpId) reads only the first 16 bytes of
 // data, the game's own presence blob, so only those are kept (from disassembly). The
 // whole struct per entry would add ~40 KB of BSS: the module's segments take memory in
-// 64 KB pages that the game then lacks when it loads libvoice at runtime (ENOMEM), and
-// its voice code crashes on the missing port (0x56B3F8). For the same reason the time
-// is kept in 32 bits.
+// 64 KB pages from the game's budget (see the memory note in CLAUDE.md). For the same
+// reason the time is kept in 32 bits.
 #define NP_CACHE_DATA_SIZE 16
 
 typedef struct NpCacheEntry {

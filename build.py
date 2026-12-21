@@ -61,15 +61,16 @@ CFLAGS = (
 CONFIG_CFLAGS = {"debug": ("-O0", "-g"), "release": ("-O2",)}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
-# The module's LOAD segments take memory in 64 KB pages from the game's budget. With one
-# page more the game's runtime load of libvoice fails with ENOMEM and the game crashes at
-# boot in its voice code (measured: 4 pages worked, 5 crashed, counted per segment as
-# below; the segment layouts of those builds were not recorded).
+# The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
+# the game also loads system modules at runtime; one that doesn't fit fails with ENOMEM.
+# voice_chat.c and video_record.c skip the libvoice and cellRec loads, which made room:
+# measured in MP, 7 pages (counted per segment as below) still booted with 56 kB left in
+# the main menu. A match, ZM and the store's NP commerce module were not measured.
 # Unconfirmed model: each segment is allocated on its own, its size rounded up to 64 KB
 # (inferred from the PRX relocating its segments one by one). If the loader allocates
 # text and data as one block, the per-segment sum overcounts by up to one page.
 PAGE_SIZE = 0x10000
-MAX_MODULE_PAGES = 4
+MAX_MODULE_PAGES = 7
 PT_LOAD = 1
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 SCETOOL_ARGS = (
@@ -213,7 +214,7 @@ def check_pages(prx: str) -> None:
     if sum(pages) > MAX_MODULE_PAGES:
         raise BuildError(
             f"the module takes {sum(pages)} pages of 64 KB, at most {MAX_MODULE_PAGES} fit: "
-            "the game's libvoice load would fail at boot, shrink static buffers "
+            "the game's runtime module loads may fail with ENOMEM, shrink static buffers "
             "(the per-segment page model is unconfirmed, see PAGE_SIZE in build.py)"
         )
 

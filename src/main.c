@@ -66,6 +66,12 @@ int start(void) {
     printf("            Silinium by Century             ");
     printf("        fork of T5GSCLoader by iMCSx        ");
     printf("********************************************\n");
+
+    // The patched EBOOT loads and starts this module right before the game's main, so
+    // this runs before any game code.
+    if (init_boot() < 0) {
+        return SYS_PRX_RESIDENT;
+    }
     printf(T5INFO "Waiting modules...");
 
     // Create a thread that wait eboot's modules are getting loaded to be sure that
