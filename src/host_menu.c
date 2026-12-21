@@ -148,7 +148,9 @@ static void refresh_lobby_player_count() {
 // (0x200A14), which set party_maxplayers themselves (logged on the console), yet it keeps
 // the host's value (seen on two consoles, why is not traced), so the LobbyParty gets
 // partystate in any lobby. The GameParty keeps the private match only path the rename
-// uses too.
+// uses too. At the match start a member runs its own stock rules again (NetMsg_go,
+// 0x1F5348 -> 0x440910) and shows their maximum in the match (seen: 18 in the lobby, 12
+// after the start). Only its display; the limit is the host's sv_maxclients.
 // In game the match start (0x2066A0) fixed sv_maxclients to party_maxplayers; the server
 // loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
 // depend on it, so it stays and party_maxplayers is capped to it. No partystate there:
