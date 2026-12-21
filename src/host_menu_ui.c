@@ -1114,6 +1114,9 @@ static void select_mod() {
         strcpy(folder, modNames[modNamesActive][i - 1]);
     }
     int err = mod_file_select(folder);
+    // Also after a failure, the folder may have changed partly. Without it a script load
+    // after the last match could keep the old mod for the next one.
+    hooks_reload_mod_path();
     rescan_lobby_mod();
 
     char text[64];

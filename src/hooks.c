@@ -14,6 +14,10 @@
 static char modPath[CELL_FS_MAX_FS_PATH_LENGTH];
 static bool modPathResolved = false;
 
+// Written by the menu thread, read by the game thread on the next script load. Change Mod
+// is lobby only, so no match load is running meanwhile.
+void hooks_reload_mod_path() { modPathResolved = false; }
+
 // The host sets sv_running in SV_SpawnServer before it compiles the server scripts. A
 // non-host compiles them only for the checksum check, and only while sv_running is false
 // (CG_RegisterGraphics). Traced in MP, inferred for ZM. A host through migration takes
@@ -37,9 +41,13 @@ char* Scr_LoadRawFile_FastFile_Hook(scriptInstance_t inst, const char* filename,
         get_or_create_mod_path(modPath);
         modPathResolved = true;
 
+        // The first file is logged, so a load that resolves the mod without a checksum
+        // call after it (which would keep the mod for the next load) can be found.
+        const char* instName = inst == SCRIPTINSTANCE_SERVER ? "server" : "client";
         if (*modPath) {
-            printf(T5INFO "Active mod: '%.*s'.", (int)(strlen(loader.currentModName) - 4),
-                   loader.currentModName);
+            printf(T5INFO "Active mod: '%.*s' (resolved by %s script '%s').",
+                   (int)(strlen(loader.currentModName) - 4), loader.currentModName,
+                   instName, extFilename);
             // Assumes the first script of a load comes after SV_SpawnServer on the host;
             // a CSC loaded earlier would log this wrongly. Only the log is affected,
             // every file checks sv_running again.
@@ -47,7 +55,8 @@ char* Scr_LoadRawFile_FastFile_Hook(scriptInstance_t inst, const char* filename,
                 printf(T5INFO "Not hosting, server scripts are not replaced.");
             }
         } else {
-            printf(T5INFO "No mod active.");
+            printf(T5INFO "No mod active (resolved by %s script '%s').", instName,
+                   extFilename);
         }
     }
 

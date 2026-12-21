@@ -40,6 +40,8 @@ int mod_folder_list(char (*names)[MOD_NAME_MAX + 1], int max);
 // first file system error.
 int mod_file_select(const char* folder);
 void get_or_create_mod_path(char* path);
+// Makes the next script load resolve the mod from the folder again.
+void hooks_reload_mod_path();
 int apply_patches();
 // Detects MP/ZM and removes voice chat and video recording. Runs in module_start, before
 // the game's main; returns -1 if the process is not Black Ops 1.13.
