@@ -7,9 +7,14 @@
 #include <sys/tty.h>
 
 #include "defines.h"
+#include "offsets.h"
 
 #define PPC_ORIS_R12_R12 0x658C0000
 #define PPC_LWZ_R12_R12 0x818C0000
+#define PPC_LI_R12_0 0x39800000
+// Size of a PRX import stub (li, oris, lwz, std, mflr, std, lwz, lwz, mtctr, bctrl, ld,
+// mtlr, ld, blr).
+#define IMPORT_STUB_SIZE 0x38
 
 int sys_dbg_process_write(uint64_t address, const void* data, size_t size) {
     system_call_4(905, sys_process_getpid(), address, size, (uintptr_t)data);
@@ -34,6 +39,35 @@ int apply_instruction_patch(const InstructionPatch* patch, bool apply) {
         return 0;
     }
     return sys_dbg_process_write(patch->address, &to, 4);
+}
+
+int apply_instruction_patch_set(const InstructionPatch* patches, int count) {
+    for (int i = 0; i < count; i++) {
+        int current = *(volatile int*)patches[i].address;
+        if (current != patches[i].original && current != patches[i].patched) {
+            printf(T5WARNING "Skipped patch set: found 0x%08X at 0x%X, expected 0x%08X.",
+                   current, patches[i].address, patches[i].original);
+            return 1;
+        }
+    }
+    int res;
+    for (int i = 0; i < count; i++) {
+        if ((res = apply_instruction_patch(&patches[i], true)) < 0) {
+            return res;
+        }
+    }
+    return 0;
+}
+
+int import_stub_return_zero_patches(int firstStub, int count, int oris,
+                                    InstructionPatch* out) {
+    int written = 0;
+    for (int i = 0; i < count; i++) {
+        int stub = firstStub + i * IMPORT_STUB_SIZE;
+        out[written++] = (InstructionPatch){stub + 4, oris, PPC_BLR};
+        out[written++] = (InstructionPatch){stub, PPC_LI_R12_0, PPC_LI_R3_0};
+    }
+    return written;
 }
 
 popd32 resolve_import_stub(uint32_t stub) {

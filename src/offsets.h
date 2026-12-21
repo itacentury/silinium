@@ -663,7 +663,6 @@
 #define T5_CellVoice_Stubs_ZM 0x7D9978
 #define T5_CellVoice_StubOris 0x658C00B4
 #define T5_CellVoice_StubOris_ZM 0x658C00A4
-#define T5_CellVoice_StubSize 0x38
 #define T5_CellVoice_StubCount 12
 
 #define PPC_NOP 0x60000000

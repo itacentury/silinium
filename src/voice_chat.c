@@ -8,7 +8,6 @@
 #include "t5.h"
 #include "utils.h"
 
-#define PPC_LI_R12_0 0x39800000
 // The flag patches, the popup skip, two per cellVoice stub and the load skip.
 #define VOICE_PATCH_COUNT (2 + 1 + 2 * T5_CellVoice_StubCount + 1)
 
@@ -23,29 +22,11 @@ static int build_patches(InstructionPatch* patches) {
     patches[count++] = (InstructionPatch){
         t5o(Voice_RestrictedPopupCheck), 0x419AFFA4,
         PPC_B(t5o(Voice_RestrictedPopupCheck), t5o(Voice_RestrictedPopupSkip))};
-    for (int i = 0; i < T5_CellVoice_StubCount; i++) {
-        int stub = t5o(CellVoice_Stubs) + i * T5_CellVoice_StubSize;
-        patches[count++] = (InstructionPatch){stub + 4, t5o(CellVoice_StubOris), PPC_BLR};
-        patches[count++] = (InstructionPatch){stub, PPC_LI_R12_0, PPC_LI_R3_0};
-    }
+    count += import_stub_return_zero_patches(t5o(CellVoice_Stubs), T5_CellVoice_StubCount,
+                                             t5o(CellVoice_StubOris), &patches[count]);
     patches[count++] = (InstructionPatch){
         t5o(Voice_Init_LoadModule), isMultiplayer ? 0x4BFFA8D1 : 0x4BFFA5F1, PPC_LI_R3_0};
     return count;
-}
-
-// apply_instruction_patch skips a mismatch on its own, but a partly applied set would
-// let the init skip the load while a stub still jumps into the missing libvoice.
-static bool patches_match(const InstructionPatch* patches, int count) {
-    for (int i = 0; i < count; i++) {
-        int current = *(volatile int*)patches[i].address;
-        if (current != patches[i].original && current != patches[i].patched) {
-            printf(T5WARNING
-                   "Voice chat stays loaded: found 0x%08X at 0x%X, expected 0x%08X.",
-                   current, patches[i].address, patches[i].original);
-            return false;
-        }
-    }
-    return true;
 }
 
 int voice_chat_remove() {
@@ -56,16 +37,18 @@ int voice_chat_remove() {
 
     InstructionPatch patches[VOICE_PATCH_COUNT];
     int count = build_patches(patches);
-    if (!patches_match(patches, count)) {
+    // All or nothing: a partly applied set would let the init skip the load while a stub
+    // still jumps into the missing libvoice.
+    int res = apply_instruction_patch_set(patches, count);
+    if (res == 1) {
+        printf(T5WARNING "Voice chat stays loaded.");
         return 0;
     }
-
-    *(volatile uint8_t*)t5o(Voice_Disabled) = 1;
-    int res;
-    for (int i = 0; i < count; i++) {
-        if ((res = apply_instruction_patch(&patches[i], true)) < 0) {
-            return res;
-        }
+    if (res < 0) {
+        return res;
     }
+    // After the patches, so a skipped set leaves the game's flag alone; the setter and
+    // the init's store can no longer clear it.
+    *(volatile uint8_t*)t5o(Voice_Disabled) = 1;
     return 0;
 }

@@ -31,6 +31,16 @@ typedef struct InstructionPatch {
 // otherwise 0: a written, already-applied and skipped patch all return 0, so a < 0 check
 // (t5.c) only catches failed writes, not skips.
 int apply_instruction_patch(const InstructionPatch* patch, bool apply);
+// Applies all patches or none: first checks that every address holds its original or
+// patched instruction, for sets where a partly applied state would crash. 1 when a
+// mismatch (logged) left everything unwritten, else like apply_instruction_patch.
+int apply_instruction_patch_set(const InstructionPatch* patches, int count);
+// Writes 2 * count patches to out that turn count consecutive import stubs into
+// li r3,0 / blr, so callers get 0 (CELL_OK) without the library and out parameters stay
+// unwritten. oris is the stubs' second word (oris r12,r12,<slot high>). Returns 2 *
+// count.
+int import_stub_return_zero_patches(int firstStub, int count, int oris,
+                                    InstructionPatch* out);
 // The function an import stub calls, read from the import slot the stub loads like
 // cs_hook_resolve_import_opd does. The stub itself can't be called from the plugin: it
 // saves r2 into the caller's TOC save slot, so the caller would restore the game's TOC
