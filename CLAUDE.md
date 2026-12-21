@@ -56,7 +56,10 @@ All sources are in `src/`.
 - `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
   friends menu calls per friend per frame (it stalled the host's server).
   `performance.c`: Show Performance overlay, frame and server wait times via the
-  `SV_WakeServer` / `SV_WaitServer` hooks. `voice_chat.c`: Disable Voice Chat (all MP only).
+  `SV_WakeServer` / `SV_WaitServer` hooks (all MP only).
+- `voice_chat.c`: removes voice chat (MP and ZM): the voice init no longer loads libvoice,
+  the cellVoice import stubs return 0 and the chat restriction flag stays set. Applied
+  from `init_game()`, only if that runs before the game's voice init at boot.
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
@@ -97,6 +100,8 @@ All sources are in `src/`.
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.
 - The module's segments take memory in 64 KB pages from the game's budget. Avoid
-  large static buffers: one page too many and the game's runtime load of libvoice
-  fails with ENOMEM (`0x80010004` in the log), then it crashes in its voice code.
+  large static buffers. Before `voice_chat.c`, one page too many made the game's runtime
+  load of libvoice fail with ENOMEM (`0x80010004` in the log) and crash in its voice
+  code; libvoice is no longer loaded, but how much headroom that leaves is not measured
+  and the game still loads other modules at runtime.
   `build.py` fails the build above `MAX_MODULE_PAGES` (4) pages in total.

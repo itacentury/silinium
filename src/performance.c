@@ -189,7 +189,7 @@ static void read_temperatures() {
 // Below the host menu thread (1000): a busy webMAN can block a read for a long time,
 // which must not hold up the pad input.
 #define TEMPERATURE_THREAD_PRIORITY 2000
-// Taken from the game's memory budget (see the libvoice note in CLAUDE.md), so kept
+// Taken from the game's memory budget (see the memory note in CLAUDE.md), so kept
 // small: the deepest frame holds the 512 byte chunk, the request and the scan window.
 #define TEMPERATURE_THREAD_STACK 0x2000
 #define TEMPERATURE_THREAD_SLEEP_US 100000
