@@ -46,8 +46,9 @@ typedef struct HostMenuOption {
     signed char min;
     signed char max;
     void (*func)(void);
-    bool lobbyOnly;   // hidden while in game
-    bool inGameOnly;  // hidden while in lobby
+    bool applyOnChange;  // func also runs on left / right (INT)
+    bool lobbyOnly;      // hidden while in game
+    bool inGameOnly;     // hidden while in lobby
     // Extra condition for showing it, 0 = none.
     bool (*visible)(const struct HostMenuOption* option, bool inGame);
     void (*valueText)(char* out, int size);  // text shown on the right, 0 = none
@@ -70,7 +71,9 @@ typedef struct HostMenu {
     bool closing;  // the close fade runs while buttons are still hidden from the game
     bool showControls;
     bool changeNamePending;
-    bool resetNamePending;  // set by Reset Name, run by Menu_PaintAll
+    bool resetNamePending;   // set by Reset Name, run by Menu_PaintAll
+    bool maxPlayersPending;  // set by Max Players, run by Menu_PaintAll
+    bool maxPlayersCapped;  // capped to sv_maxclients in game, applied again in the lobby
     bool selectMapPending;
     bool selectGametypePending;
     bool endGamePending;

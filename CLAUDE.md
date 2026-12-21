@@ -79,6 +79,10 @@ All sources are in `src/`.
 
 ## Key conventions
 
+- Game functions that format with `va()` (the `Dvar_Set*` setters among them) take a
+  thread-local buffer through `Sys_GetValue` and crash on the module's own threads (the
+  host menu thread included). Queue such work from the menu thread and run it in
+  `Menu_PaintAll_Hook`.
 - Every new address needs an MP and a `_ZM` offset in `offsets.h`, or is
   explicitly MP-only (`t5nmi` / `t5nmhi`). Code must not run MP-only natives in
   zombies.

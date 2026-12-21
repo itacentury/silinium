@@ -83,8 +83,8 @@ int host_menu_lobby_party() {
 }
 
 // The party copies the name into the local member only when it's added; members only
-// see the new one with the next partystate (see send_party_rename). The host index is
-// unverified, so the slot must still hold the old name.
+// see the new one with the next partystate (see send_private_lobby_party_state). The host
+// index is unverified, so the slot must still hold the old name.
 static bool rename_local_party_member(int party, const char* oldName, const char* name) {
     if (!host_menu_party_is_local_host(party)) {
         return false;
@@ -98,16 +98,93 @@ static bool rename_local_party_member(int party, const char* oldName, const char
     return true;
 }
 
-// Party_UpdateState also copies ui_mapname / ui_gametype into the party before sending.
+// Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
+// ui_gametype into the party before sending.
 // In a private match those are the stock map / mode selection the stock lobby menus send
 // on load anyway; in other lobbies they may not be what the party advertises, so the
-// name only shows up with the next partystate there. That xblive_privatematch marks the
+// change only shows up with the next partystate there. That xblive_privatematch marks the
 // private match on 1.13 is unverified; without the dvar nothing is sent.
-static void send_party_rename(int party) {
+static void send_private_lobby_party_state(int party) {
     if (Dvar_GetBool("cl_ingame") || !Dvar_GetBool("xblive_privatematch")) {
         return;
     }
     Party_UpdateState(party);
+}
+
+// Max Players sends partystate in any lobby, not in a match. Members take the value from
+// it (0x1FFAE8) and rebuild their count string; seen on the console that a member in a
+// public lobby keeps it, its own stock rules don't set it back.
+static void send_lobby_party_state(int party) {
+    if (Dvar_GetBool("cl_ingame")) {
+        return;
+    }
+    Party_UpdateState(party);
+}
+
+static bool party_can_show_player_count(int party) {
+    return host_menu_party_is_local_host(party) && Party_GetMemberCount(party) > 0;
+}
+
+// Rebuilds the lobby's "count/max" string once. A party without members would clear it,
+// and the last call wins, so only a party with members builds it, the LobbyParty first.
+// The GameParty only while no lobby is active: in a lobby someone else hosts it would
+// overwrite the lobby's count with the private party's.
+static void refresh_lobby_player_count() {
+    if (party_can_show_player_count(T5_LobbyParty)) {
+        Party_UpdatePlayerCountStrings(T5_LobbyParty);
+    } else if (!host_menu_party_active(T5_LobbyParty) &&
+               party_can_show_player_count(T5_GameParty)) {
+        Party_UpdatePlayerCountStrings(T5_GameParty);
+    }
+}
+
+// The rule strings of Max Players only run in Playlist_SetRotationEntry (0x440910) on the
+// next map or playlist change, while the party join check (0x213608) reads the
+// party_maxplayers dvar, so set it right away. The lobby shows the string dvar
+// party_lobbyPlayerCount, which Party_UpdatePlayerCountStrings only rebuilds on party
+// changes, so rebuild it too, after the partystates (Party_UpdateState rebuilds it for
+// its own party). Members take the host's dvar from partystate (sent at
+// 0x2092D8, set at 0x1FFAE8). In a public lobby a member then runs its own stock rules
+// (0x200A14), which set party_maxplayers themselves (logged on the console), yet it keeps
+// the host's value (seen on two consoles, why is not traced), so the LobbyParty gets
+// partystate in any lobby. The GameParty keeps the private match only path the rename
+// uses too. At the match start a member runs its own stock rules again (NetMsg_go,
+// 0x1F5348 -> 0x440910) and shows their maximum in the match (seen: 18 in the lobby, 12
+// after the start). Only its display; the limit is the host's sv_maxclients.
+// In game the match start (0x2066A0) fixed sv_maxclients to party_maxplayers; the server
+// loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
+// depend on it, so it stays and party_maxplayers is capped to it. No partystate there:
+// nobody checked what members do with one during a match.
+// Main thread only: Dvar_SetInt formats the value with va(), whose buffer is a game
+// thread-local slot (Sys_GetValue); on our own threads it faults on address 4.
+static void apply_max_players(bool inGame) {
+    if (inGame && !Dvar_GetBool("sv_running")) {
+        return;
+    }
+    dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
+    if (!maxPlayers) {
+        return;
+    }
+    if (inGame) {
+        int value = hostMenu.maxPlayers;
+        int matchSlots = host_menu_max_clients();
+        if (matchSlots > 0 && value > matchSlots) {
+            value = matchSlots;
+            hostMenu.maxPlayersCapped = true;
+            host_menu_ui_show_status("Applies from the next map");
+        }
+        Dvar_SetInt(maxPlayers, value);
+        return;
+    }
+    Dvar_SetInt(maxPlayers, hostMenu.maxPlayers);
+    hostMenu.maxPlayersCapped = false;
+    if (host_menu_party_is_local_host(T5_LobbyParty)) {
+        send_lobby_party_state(T5_LobbyParty);
+    }
+    if (host_menu_party_is_local_host(T5_GameParty)) {
+        send_private_lobby_party_state(T5_GameParty);
+    }
+    refresh_lobby_player_count();
 }
 
 void host_menu_set_local_name(const char* name) {
@@ -118,10 +195,10 @@ void host_menu_set_local_name(const char* name) {
     strcpy((char*)T5_PlayerName2, name);
 
     if (rename_local_party_member(T5_LobbyParty, oldName, name)) {
-        send_party_rename(T5_LobbyParty);
+        send_private_lobby_party_state(T5_LobbyParty);
     }
     if (rename_local_party_member(T5_GameParty, oldName, name)) {
-        send_party_rename(T5_GameParty);
+        send_private_lobby_party_state(T5_GameParty);
     }
 
     // The userinfo takes the name from PlayerName2; the flag makes the client send it
@@ -742,6 +819,7 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
 
 void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     static bool unbanAllWarned;
+    static bool maxPlayersWarned;
     Menu_PaintAll_Trampoline(a1, uiContext);
     if (!uiContext) {
         return;
@@ -804,6 +882,19 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
             host_menu_set_local_name(hostMenu.originalName);
         }
         hostMenu.originalName[0] = 0;
+    }
+    // Also back in the lobby after a match that capped it: a private match may never run
+    // the playlist rules that hold the full value.
+    // Waits like Unban All if Menu_PaintAll ever runs off the main thread.
+    if (hostMenu.maxPlayersPending || (!inGame && hostMenu.maxPlayersCapped)) {
+        if (Sys_IsMainThread()) {
+            hostMenu.maxPlayersPending = false;
+            apply_max_players(inGame);
+        } else if (!maxPlayersWarned) {
+            maxPlayersWarned = true;
+            printf(T5WARNING
+                   "Menu_PaintAll is not on the main thread, Max Players is waiting.");
+        }
     }
 
     // Lobby menus can only be opened from the UI thread, and party state is only changed
@@ -1042,6 +1133,8 @@ static void init_host_menu_offsets() {
     t5nmi(Party_KickMember);
     t5nmi(Live_IsLocalXuid);
     t5nmi(Party_UpdateState);
+    t5nmi(Party_UpdatePlayerCountStrings);
+    t5nmi(Party_GetMemberCount);
     t5nmi(Party_BanName);
     t5nmi(Party_IsBanned);
     t5nmi(ClanTag_Format);

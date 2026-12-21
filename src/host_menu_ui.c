@@ -525,7 +525,7 @@ static void set_max_players() {
         // apply or playlist reload).
         if (rules != playlistRuleBuffer[i]) {
             savedPlaylistRules[i] = rules;
-            savedPlaylistMax[i] = *(int*)(PLAYLIST_ENTRY(i) + 0x58);
+            savedPlaylistMax[i] = *(int*)(PLAYLIST_ENTRY(i) + T5_PlaylistMaxPartyOffset);
         }
 
         int len = snprintf(playlistRuleBuffer[i], sizeof(playlistRuleBuffer[i]),
@@ -535,16 +535,20 @@ static void set_max_players() {
             // Too long for our buffer: keep the game's rules untouched rather than cut
             // them off.
             *(const char**)PLAYLIST_ENTRY(i) = savedPlaylistRules[i];
-            *(int*)(PLAYLIST_ENTRY(i) + 0x58) = savedPlaylistMax[i];
+            *(int*)(PLAYLIST_ENTRY(i) + T5_PlaylistMaxPartyOffset) = savedPlaylistMax[i];
             continue;
         }
 
-        *(int*)(PLAYLIST_ENTRY(i) + 0x58) = HOST_MENU_MAX_CLIENTS;
+        *(int*)(PLAYLIST_ENTRY(i) + T5_PlaylistMaxPartyOffset) = HOST_MENU_MAX_CLIENTS;
         *(char**)PLAYLIST_ENTRY(i) = playlistRuleBuffer[i];
         applied = true;
     }
     // Only let the TDM scorelimit follow Max Players when some playlist actually got it.
     hostMenu.maxPlayersSet = applied;
+    // Dvar and partystate on the UI thread, where the party code runs.
+    if (applied) {
+        hostMenu.maxPlayersPending = true;
+    }
 }
 
 static void depatch_bounces() {
@@ -1197,7 +1201,8 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
     add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
-               HOST_MENU_MAX_CLIENTS, set_max_players);
+               HOST_MENU_MAX_CLIENTS, set_max_players)
+        ->applyOnChange = true;
     HostMenuOption* option = add_option(HOST_MENU_MAIN, "Select Map",
                                         HOST_MENU_TYPE_ACTION, 0, 0, 0, select_map);
     option->lobbyOnly = true;
@@ -1401,6 +1406,9 @@ void host_menu_ui_handle_input() {
             if (--*value < option->min) {
                 *value = option->max;
             }
+            if (option->applyOnChange) {
+                option->func();
+            }
         }
         sys_timer_usleep(125000);
     } else if (digital1 & CELL_PAD_CTRL_RIGHT) {
@@ -1408,6 +1416,9 @@ void host_menu_ui_handle_input() {
             signed char* value = (signed char*)option->value;
             if (++*value > option->max) {
                 *value = option->min;
+            }
+            if (option->applyOnChange) {
+                option->func();
             }
         }
         sys_timer_usleep(125000);
