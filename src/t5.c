@@ -15,6 +15,7 @@
 #include "string.h"
 #include "utils.h"
 #include "variable_zoom.h"
+#include "video_record.h"
 #include "voice_chat.h"
 
 bool isMultiplayer;
@@ -193,6 +194,12 @@ int init_game() {
     // libvoice stays unloaded only if this runs before the game's voice init at boot.
     if ((err = voice_chat_remove()) < 0) {
         printf(T5ERROR "Voice chat removal failed (0x%08X), it may be partially applied.",
+               err);
+    }
+    // MP only, ZM doesn't load cellRec.
+    if (isMultiplayer && (err = video_record_remove()) < 0) {
+        printf(T5ERROR
+               "Video recording removal failed (0x%08X), it may be partially applied.",
                err);
     }
 

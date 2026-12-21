@@ -4,6 +4,7 @@ Everything Silinium does, by area. Building, installing and writing a mod are de
 
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)
+- [No video recording module](#no-video-recording-module)
 - [GSC functions](#gsc-functions)
 - [Host menu](#host-menu)
 - [Always on in multiplayer](#always-on-in-multiplayer)
@@ -22,6 +23,12 @@ Multiplayer and zombies, always on.
 - In-game voice chat is removed on your own console: you hear no one and no one hears you, in the lobby and in matches. Others still hear each other. The game does not show its "chat is restricted" message for it. PS3 system party chat is not affected.
 - The game no longer loads its voice library at boot. Its memory stays free for Silinium, whose size otherwise made that load fail and the game crash in its voice code.
 - Only takes effect if Silinium loads before the game sets up voice at boot; otherwise the log says that voice chat stays loaded.
+
+## No video recording module
+Multiplayer only, always on.
+
+- The game no longer loads its video recording library at boot (the `recordvid` console command), which takes as much memory as the voice library. Recording does not seem to be reachable in the game anyway.
+- Like the voice library, only takes effect if Silinium loads before the game loads it; otherwise the log says that video recording stays loaded.
 
 ## GSC functions
 Functions the scripts of a mod can call. How to add your own is described in the README's [Calling C functions](README.md#calling-c-functions).
