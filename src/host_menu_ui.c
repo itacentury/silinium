@@ -2487,6 +2487,13 @@ static void bar_add_segment(BarRow* row, const char* label, const char* value,
 static float bar_performance(const PerformanceValues* values, float x, float baseline,
                              bool draw) {
     BarRow row = {x, baseline, draw, 0};
+    // Color codes stripped, they would recolor the segments after it.
+    const char* hostName = dvar_string("party_hostname");
+    char host[64];
+    strip_color_codes(hostName, (int)strlen(hostName), host, sizeof(host));
+    if (*host) {
+        bar_add_segment(&row, "HOST", host, "");
+    }
     char value[16];
     snprintf(value, sizeof(value), "%d", values->fps);
     bar_add_segment(&row, "FPS", value, "");
