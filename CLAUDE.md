@@ -99,3 +99,4 @@ All sources are in `src/`.
 - The module's segments take memory in 64 KB pages from the game's budget. Avoid
   large static buffers: one page too many and the game's runtime load of libvoice
   fails with ENOMEM (`0x80010004` in the log), then it crashes in its voice code.
+  `build.py` fails the build above `MAX_MODULE_PAGES` (4) pages in total.
