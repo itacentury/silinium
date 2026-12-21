@@ -1,47 +1,67 @@
 #include "voice_chat.h"
 
 #include <stdint.h>
+#include <stdio.h>
 
-#include "cshook.h"
-#include "host_menu_ui.h"
+#include "defines.h"
 #include "offsets.h"
+#include "t5.h"
+#include "utils.h"
 
-#define VOICE_DISABLED (*(volatile uint8_t*)T5_Voice_Disabled)
+#define PPC_LI_R12_0 0x39800000
+// The flag patches, two per cellVoice stub and the load skip.
+#define VOICE_PATCH_COUNT (2 + 2 * T5_CellVoice_StubCount + 1)
 
-static bool applied;
-static uint8_t savedValue;
-
-static void set_voice_disabled(bool disable) {
-    if (disable) {
-        if (!applied) {
-            savedValue = VOICE_DISABLED;
-            applied = true;
-        }
-        if (VOICE_DISABLED != 1) {
-            VOICE_DISABLED = 1;
-        }
-        return;
+// In write order: the flag can no longer be cleared, every stub becomes li r3,0 / blr
+// (CELL_OK without touching the out parameters), and only then the init skips the load.
+static int build_patches(InstructionPatch* patches) {
+    int count = 0;
+    patches[count++] = (InstructionPatch){t5o(Voice_SetDisabled), 0x3D2001B3, PPC_BLR};
+    patches[count++] = (InstructionPatch){
+        t5o(Voice_Init_DisabledStore), isMultiplayer ? 0x9BE69451 : 0x9BE65E89, PPC_NOP};
+    for (int i = 0; i < T5_CellVoice_StubCount; i++) {
+        int stub = t5o(CellVoice_Stubs) + i * T5_CellVoice_StubSize;
+        patches[count++] = (InstructionPatch){stub + 4, t5o(CellVoice_StubOris), PPC_BLR};
+        patches[count++] = (InstructionPatch){stub, PPC_LI_R12_0, PPC_LI_R3_0};
     }
-    if (applied) {
-        VOICE_DISABLED = savedValue;
-        applied = false;
-    }
+    patches[count++] = (InstructionPatch){
+        t5o(Voice_Init_LoadModule), isMultiplayer ? 0x4BFFA8D1 : 0x4BFFA5F1, PPC_LI_R3_0};
+    return count;
 }
 
-void voice_chat_update() { set_voice_disabled(hostMenu.disableVoiceChat); }
-
-// May run off the main thread; only byte stores, so a race with voice_chat_update at
-// worst restores an older game value once.
-void Voice_SetDisabled_Hook(int disabled) {
-    if (!applied) {
-        Voice_SetDisabled_Trampoline(disabled);
-        return;
+// apply_instruction_patch skips a mismatch on its own, but a partly applied set would
+// let the init skip the load while a stub still jumps into the missing libvoice.
+static bool patches_match(const InstructionPatch* patches, int count) {
+    for (int i = 0; i < count; i++) {
+        int current = *(volatile int*)patches[i].address;
+        if (current != patches[i].original && current != patches[i].patched) {
+            printf(T5WARNING
+                   "Voice chat stays loaded: found 0x%08X at 0x%X, expected 0x%08X.",
+                   current, patches[i].address, patches[i].original);
+            return false;
+        }
     }
-    // Restored when the option is turned off, the flag itself stays set.
-    savedValue = (uint8_t)disabled;
+    return true;
 }
 
-int voice_chat_init() {
-    t5nmhi(Voice_SetDisabled);
-    return cs_hook_install(Voice_SetDisabled, CS_HOOK_TYPE_CTR);
+int voice_chat_remove() {
+    if (*(volatile uint8_t*)t5o(Voice_Initialized)) {
+        printf(T5WARNING "The voice init already ran, voice chat stays loaded.");
+        return 0;
+    }
+
+    InstructionPatch patches[VOICE_PATCH_COUNT];
+    int count = build_patches(patches);
+    if (!patches_match(patches, count)) {
+        return 0;
+    }
+
+    *(volatile uint8_t*)t5o(Voice_Disabled) = 1;
+    int res;
+    for (int i = 0; i < count; i++) {
+        if ((res = apply_instruction_patch(&patches[i], true)) < 0) {
+            return res;
+        }
+    }
+    return 0;
 }

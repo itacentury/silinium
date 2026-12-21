@@ -15,6 +15,7 @@
 #include "string.h"
 #include "utils.h"
 #include "variable_zoom.h"
+#include "voice_chat.h"
 
 bool isMultiplayer;
 GSCLoader loader;
@@ -188,6 +189,11 @@ int init_game() {
     if ((err = apply_patches()) < 0) {
         printf(T5ERROR "Patches failed (0x%08X).", err);
         return -3;
+    }
+    // libvoice stays unloaded only if this runs before the game's voice init at boot.
+    if ((err = voice_chat_remove()) < 0) {
+        printf(T5ERROR "Voice chat removal failed (0x%08X), it may be partially applied.",
+               err);
     }
 
     // The Host menu and the anti-freeze only exist for MP, the loader keeps running if

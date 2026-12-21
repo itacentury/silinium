@@ -125,8 +125,7 @@ typedef struct HostMenu {
     bool loadedHasProfile;  // false for an Inphect file, the names stay as they are
 
     // Host performance.
-    bool showPerformance;   // performance overlay, see performance.h
-    bool disableVoiceChat;  // see voice_chat.h
+    bool showPerformance;  // performance overlay, see performance.h
 } HostMenu;
 
 extern HostMenu hostMenu;
