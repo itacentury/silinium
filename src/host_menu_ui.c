@@ -12,6 +12,7 @@
 #include "anti_god_class.h"
 #include "host_menu.h"
 #include "notify.h"
+#include "party_map.h"
 #include "performance.h"
 #include "t5.h"
 #include "utils.h"
@@ -511,6 +512,28 @@ static void set_players_to_start() {
     }
 }
 
+// The rule strings only run in Playlist_SetRotationEntry (0x440910) on the next map or
+// playlist change, while the lobby UI reads the party_maxplayers dvar, so set it right
+// away. Members take the host's dvar from partystate (sent at 0x2092D8, set at 0x1FFAE8).
+// In a public lobby a member then runs its own stock rules (0x200A14), which may set it
+// back if they contain party_maxplayers (unverified).
+static void apply_lobby_max_players() {
+    if (Dvar_GetBool("cl_ingame")) {
+        return;
+    }
+    dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
+    if (!maxPlayers) {
+        return;
+    }
+    Dvar_SetInt(maxPlayers, hostMenu.maxPlayers);
+    if (host_menu_party_is_local_host(T5_LobbyParty)) {
+        Party_UpdateState(T5_LobbyParty);
+    }
+    if (host_menu_party_is_local_host(T5_GameParty)) {
+        Party_UpdateState(T5_GameParty);
+    }
+}
+
 // Appends "party_maxplayers N" to every playlist rule string.
 static void set_max_players() {
     bool applied = false;
@@ -545,6 +568,9 @@ static void set_max_players() {
     }
     // Only let the TDM scorelimit follow Max Players when some playlist actually got it.
     hostMenu.maxPlayersSet = applied;
+    if (applied) {
+        apply_lobby_max_players();
+    }
 }
 
 static void depatch_bounces() {
