@@ -80,19 +80,24 @@ def target() -> str:
     result = subprocess.run(
         [ps3ctrl(), "-nc", "list"], capture_output=True, text=True, errors="replace"
     )
-    name = None
-    matches = False
-    for line in result.stdout.splitlines():
+    for block in target_blocks(result.stdout):
+        # Host carries the port, e.g. 192.168.0.10:1000.
+        if block.get("Host", "").rsplit(":", 1)[0] == host() and block.get("Name"):
+            return block["Name"]
+    raise ConsoleError(f"no Target Manager target with host {host()}")
+
+
+def target_blocks(listing: str) -> list[dict[str, str]]:
+    """The fields of each target in `ps3ctrl -nc list`, whose blocks start with a "-" line."""
+    blocks: list[dict[str, str]] = []
+    for line in listing.splitlines():
         line = line.strip()
-        if line.startswith("Host:"):
-            target_host = line.split(":", 1)[1].strip().rsplit(":", 1)[0]
-            matches = target_host == host()
-        elif line.startswith("Name:") and matches:
-            name = line.split(":", 1)[1].strip()
-            break
-    if not name:
-        raise ConsoleError(f"no Target Manager target with host {host()}")
-    return name
+        if line == "-":
+            blocks.append({})
+        elif ":" in line and blocks:
+            key, value = line.split(":", 1)
+            blocks[-1][key.strip()] = value.strip()
+    return blocks
 
 
 def running_pid() -> str | None:
