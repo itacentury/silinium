@@ -1155,7 +1155,7 @@ static void move_cursor_off_hidden(int m, bool inGame) {
 
 // The tabs in the order of the tab bar, menus without a parent.
 static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
-                                  HOST_MENU_PLAYERS};
+                                  HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
 #define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
 
 static bool is_tab(int m) { return hostMenu.parent[m] == -1; }
@@ -1218,12 +1218,6 @@ int host_menu_ui_init() {
     option->valueText = gametype_value_text;
     add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
         ->inGameOnly = true;
-    // Last, so the default-on Show Controls is one scroll up from the top (the cursor
-    // wraps).
-    add_option(HOST_MENU_MAIN, "Show Performance", HOST_MENU_TYPE_BOOL,
-               &hostMenu.showPerformance, 0, 0, nothing);
-    add_option(HOST_MENU_MAIN, "Show Controls", HOST_MENU_TYPE_BOOL,
-               &hostMenu.showControls, 0, 0, nothing);
 
     init_tab(HOST_MENU_PATCHES, "PATCHES");
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
@@ -1260,6 +1254,12 @@ int host_menu_ui_init() {
                change_name);
     add_option(HOST_MENU_ACCOUNT, "Reset Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                reset_name);
+
+    init_tab(HOST_MENU_SETTINGS, "SETTINGS");
+    add_option(HOST_MENU_SETTINGS, "Show Controls", HOST_MENU_TYPE_BOOL,
+               &hostMenu.showControls, 0, 0, nothing);
+    add_option(HOST_MENU_SETTINGS, "Show Performance", HOST_MENU_TYPE_BOOL,
+               &hostMenu.showPerformance, 0, 0, nothing);
 
     init_tab(HOST_MENU_PLAYERS, "PLAYERS");
     for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
@@ -1662,6 +1662,15 @@ static void draw_spaced_text(const char* text, void* textFont, float x, float y,
         draw_text_font(c, textFont, x, y, scale, color);
         x += text_width_font(c, textFont, scale) + spacing;
     }
+}
+
+// The tab labels with the gaps between them, as draw_header lays them out.
+static float tab_bar_width() {
+    float width = (TAB_COUNT - 1) * TAB_GAP;
+    for (int i = 0; i < TAB_COUNT; i++) {
+        width += text_width(hostMenu.title[tabs[i]], TAB_SCALE);
+    }
+    return width;
 }
 
 // Title, info line and the tab bar with activeTab (index in tabs) highlighted.
@@ -2342,8 +2351,12 @@ static void draw_panel(float lineGrow, float expand) {
     float infoWidth = build_info_line(inGame, info, sizeof(info));
     float footerWidth = small_text_width(controls, SMALL_TEXT_PX) + PANEL_PADDING +
                         small_text_width(position, SMALL_TEXT_PX);
-    int width = panel_width((infoWidth > footerWidth ? infoWidth : footerWidth) +
-                            PANEL_PADDING * 2);
+    float contentWidth = infoWidth > footerWidth ? infoWidth : footerWidth;
+    float tabsWidth = tab_bar_width();
+    if (tabsWidth > contentWidth) {
+        contentWidth = tabsWidth;
+    }
+    int width = panel_width(contentWidth + PANEL_PADDING * 2);
 
     // The player list grows around the center, so the tabs and the modal stay centered.
     // It keeps its widest width until the list is left, so names don't shift sideways

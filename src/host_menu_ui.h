@@ -7,7 +7,7 @@
 #include "defines.h"
 #include "stats_file.h"
 
-#define HOST_MENU_MAX_MENUS 7
+#define HOST_MENU_MAX_MENUS 8
 #define HOST_MENU_MAX_OPTIONS 30
 #define HOST_MENU_KICK_BAN \
     0x40  // or'd into kickClient and lobbyKickMember, above any client num or member
@@ -30,7 +30,8 @@ typedef enum HostMenuId {
                             // as a modal over it
     HOST_MENU_STATS_LIST = 5,  // saved stats files
     HOST_MENU_STATS_FILE =
-        6  // actions for the file selected in HOST_MENU_STATS_LIST, a modal
+        6,  // actions for the file selected in HOST_MENU_STATS_LIST, a modal
+    HOST_MENU_SETTINGS = 7  // menu display
 } HostMenuId;
 
 typedef enum HostMenuStatsAction {
