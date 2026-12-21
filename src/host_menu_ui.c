@@ -2155,7 +2155,7 @@ static bool modalClosing;
 static Tween modalOpen = {.linear = true};
 static int modalOpenDuration = ANIM_OPEN_US;
 static Tween modalBar;
-// The first row the modal shows; it only moves when the cursor leaves the window.
+// The first row the modal shows, frozen while it closes.
 static int modalFirstRow;
 static Tween modalScroll;
 // Frozen while the modal closes: by then a delete may have rebuilt the stats list (and
@@ -2167,21 +2167,18 @@ static char modalTitle[32];
 // collapsing modal with it (a kick can shrink the list too).
 static float modalCenterY;
 
-// Keeps the cursor of modal m inside the MODAL_MAX_ROWS rows from modalFirstRow.
-static void update_modal_first_row(int m, bool inGame) {
-    int row = cursor_row(m, inGame);
-    if (row < modalFirstRow) {
-        modalFirstRow = row;
-    } else if (row >= modalFirstRow + MODAL_MAX_ROWS) {
-        modalFirstRow = row - MODAL_MAX_ROWS + 1;
-    }
+// The first row modal m shows: the cursor stays on the middle row, except near the start
+// and the end of the list.
+static int modal_first_row(int m, bool inGame) {
+    int first = cursor_row(m, inGame) - MODAL_MAX_ROWS / 2;
     int last = visible_option_count(m, inGame) - MODAL_MAX_ROWS;
-    if (modalFirstRow > last) {
-        modalFirstRow = last;
+    if (first > last) {
+        first = last;
     }
-    if (modalFirstRow < 0) {
-        modalFirstRow = 0;
+    if (first < 0) {
+        first = 0;
     }
+    return first;
 }
 
 // Darkens the panel behind the modal by amount (0..1).
@@ -2206,8 +2203,7 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
         tween_to(&modalOpen, 1, modalOpenDuration);
         modalOpenDuration = ANIM_OPEN_US;
         tween_snap(&modalBar, cursor_row(m, inGame));
-        modalFirstRow = 0;
-        update_modal_first_row(m, inGame);
+        modalFirstRow = modal_first_row(m, inGame);
         tween_snap(&modalScroll, modalFirstRow);
     } else if (!modal && shownModal != -1 && !modalClosing) {
         modalClosing = true;
@@ -2226,7 +2222,7 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
     float barRow =
         tween_follow(&modalBar, cursor_row(shownModal, inGame), ANIM_SCROLL_US);
     if (!modalClosing) {
-        update_modal_first_row(shownModal, inGame);
+        modalFirstRow = modal_first_row(shownModal, inGame);
         const char* title =
             shownModal == HOST_MENU_PLAYER
                 ? player_name(party, inGame, hostMenu.cursor[HOST_MENU_PLAYERS])
