@@ -664,6 +664,20 @@
 #define T5_CellVoice_StubOris 0x658C00B4
 #define T5_CellVoice_StubOris_ZM 0x658C00A4
 #define T5_CellVoice_StubCount 12
+// Video recording, MP only (ZM imports no cellRec and has no recordvid). 0x567390, called from main 0x566150 right
+// after 0x3A48D0 (after the voice init), registers the recordvid command (handler 0x5679C8: start, stop, youtube,
+// low, medium, high) and then tail-calls the sysmodule loader 0x565718 with 0x35 (CELL_SYSMODULE_SYSUTIL_REC), which
+// takes 128 kB of the game's memory (measured). Every cellRec call (Open 0x56785C, QueryMemSize 0x5677BC, Stop
+// 0x5676E8, Close 0x567984 in the callback 0x5678A0; Start has no caller) is guarded by the byte 0x1B28A08, which is
+// BSS and only ever set to 0 (in that callback): no store of a 1 found, so recording looks unreachable in the retail
+// game (unverified, a store through an unresolved base register would be missed). The removal makes 0x567390 return
+// 0 without the load.
+#define T5_Rec_Init_LoadId 0x5673C4     // li r3,0x35 before the tail call
+#define T5_Rec_Init_LoadModule 0x5673D0 // b 0x565718
+// The 5 cellRec import stubs (Open, Close, Stop, Start, QueryMemSize), contiguous, same form as the cellVoice ones.
+#define T5_CellRec_Stubs 0x8C4530
+#define T5_CellRec_StubOris 0x658C00B4
+#define T5_CellRec_StubCount 5
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
