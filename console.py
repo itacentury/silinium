@@ -137,9 +137,10 @@ def game_path() -> str:
     configured = os.environ.get("PS3_GAME")
     if configured:
         return configured
-    names = re.findall(r'href="([^"/]+)"', webman(GAMES_DIR))
-    for name in names:
-        decoded = urllib.parse.unquote_plus(name)
+    # The last segment, so links by full path and relative ones both match.
+    hrefs = re.findall(r'href="([^"]+)"', webman(GAMES_DIR))
+    for href in hrefs:
+        decoded = urllib.parse.unquote_plus(href.rstrip("/").rsplit("/", 1)[-1])
         if GAME_PATTERN.match(decoded):
             return f"{GAMES_DIR}/{decoded}"
     raise ConsoleError(f"no Black Ops folder in {GAMES_DIR}, set PS3_GAME")
