@@ -1115,8 +1115,9 @@ static void select_mod() {
     }
     int err = mod_file_select(folder);
     // Also after a failure, the folder may have changed partly. Without it a script load
-    // after the last match could keep the old mod for the next one.
-    hooks_reload_mod_path();
+    // after the last match could keep the old mod for the next one. Queued, a load may
+    // already run (cl_ingame is still false while the host compiles the server scripts).
+    hostMenu.modReloadPending = true;
     rescan_lobby_mod();
 
     char text[64];

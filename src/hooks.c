@@ -14,8 +14,8 @@
 static char modPath[CELL_FS_MAX_FS_PATH_LENGTH];
 static bool modPathResolved = false;
 
-// Written by the menu thread, read by the game thread on the next script load. Change Mod
-// is lobby only, so no match load is running meanwhile.
+// Main thread only, between loads: queued from Change Mod and run in Menu_PaintAll_Hook,
+// so it never lands inside a load.
 void hooks_reload_mod_path() { modPathResolved = false; }
 
 // The host sets sv_running in SV_SpawnServer before it compiles the server scripts. A

@@ -77,6 +77,7 @@ typedef struct HostMenu {
     bool maxPlayersPending;  // set by Max Players, run by Menu_PaintAll
     bool maxPlayersCapped;  // capped to sv_maxclients in game, applied again in the lobby
     bool selectMapPending;
+    bool modReloadPending;  // set by Change Mod, run by Menu_PaintAll between loads
     bool selectGametypePending;
     bool endGamePending;
     bool scorelimitPending;

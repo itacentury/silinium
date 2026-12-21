@@ -925,6 +925,15 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
             party_map_arm_sync(uiContext, openMenuCount);
         }
         party_map_sync(uiContext);
+        // The script loads run on the main thread too, so the reset can't land inside the
+        // mod resolution, and a host load sets sv_running before it compiles. Unverified:
+        // that Menu_PaintAll never runs in the middle of a client's load (loading
+        // screen). Waits like Unban All if Menu_PaintAll ever runs off the main thread.
+        if (hostMenu.modReloadPending && Sys_IsMainThread() &&
+            !Dvar_GetBool("sv_running")) {
+            hostMenu.modReloadPending = false;
+            hooks_reload_mod_path();
+        }
         if (hostMenu.saveStatsKeyboardPending && game_keyboard_closed()) {
             hostMenu.saveStatsKeyboardPending = false;
             host_menu_ui_open_stats_keyboard();
