@@ -182,6 +182,11 @@
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
+// UAV Shows Ghost (MP only): skips the specialty_gpsjammer checks of the UAV sweep on the compass enemy dots. Call
+// paths, the checks left in place and the open questions: bo1-re docs/re-journal.md, "UAV Shows Ghost (MP)".
+#define T5_GhostRadar_UavPatch 0xEC264 // original: bne cr1 (0x4086FB84)
+#define T5_GhostRadar_UavClientsPatch 0xEB8B8 // original: bne cr7 (0x409EFF48)
+
 // Built-in keyboards: the clan tag callback (0x3FEB30, editclanname) and the ui_keyboard callback (0x3FEFC0) the class
 // names are entered with. The character check 0x46B3B0 rejects ^ { } @ % \ ; " and is also used for the email entry.
 #define T5_ClanTagInvalidChars_Patch 0x3FEDE4 // character check failed -> MENU_INVALIDCHARS, original: beq cr4 (0x4192011C)

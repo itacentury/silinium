@@ -83,6 +83,7 @@ typedef struct HostMenu {
 
     bool forceHost;
     bool depatchBounces;
+    bool uavShowsGhost;  // enemies with Ghost on the own minimap during a UAV
     bool prestigeUnlocks;
     bool disableDlc;
     bool friendsAsParty;  // PSN friends in the party color (compass, names)
