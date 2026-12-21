@@ -121,6 +121,8 @@ static void send_private_lobby_party_state(int party) {
 // loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
 // depend on it, so it stays and party_maxplayers is capped to it. No partystate there:
 // nobody checked what members do with one during a match.
+// Main thread only: Dvar_SetInt formats the value with va(), whose buffer is a game
+// thread-local slot (Sys_GetValue); on our own threads it faults on address 4.
 static void apply_max_players(bool inGame) {
     if (inGame && !Dvar_GetBool("sv_running")) {
         return;
@@ -782,6 +784,7 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
 
 void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     static bool unbanAllWarned;
+    static bool maxPlayersWarned;
     Menu_PaintAll_Trampoline(a1, uiContext);
     if (!uiContext) {
         return;
@@ -847,9 +850,16 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     }
     // Also back in the lobby after a match that capped it: a private match may never run
     // the playlist rules that hold the full value.
+    // Waits like Unban All if Menu_PaintAll ever runs off the main thread.
     if (hostMenu.maxPlayersPending || (!inGame && hostMenu.maxPlayersCapped)) {
-        hostMenu.maxPlayersPending = false;
-        apply_max_players(inGame);
+        if (Sys_IsMainThread()) {
+            hostMenu.maxPlayersPending = false;
+            apply_max_players(inGame);
+        } else if (!maxPlayersWarned) {
+            maxPlayersWarned = true;
+            printf(T5WARNING
+                   "Menu_PaintAll is not on the main thread, Max Players is waiting.");
+        }
     }
 
     // Lobby menus can only be opened from the UI thread, and party state is only changed
