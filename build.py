@@ -34,6 +34,7 @@ import argparse
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -61,6 +62,12 @@ CONFIG_CFLAGS = {"debug": ("-O0", "-g"), "release": ("-O2",)}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
+# The module's LOAD segments take memory in 64 KB pages from the game's budget. With one
+# page more the game's runtime load of libvoice fails with ENOMEM and the game crashes at
+# boot in its voice code (measured: 4 pages worked, 5 crashed).
+PAGE_SIZE = 0x10000
+MAX_MODULE_PAGES = 4
+PT_LOAD = 1
 SCETOOL_ARGS = (
     "--sce-type=SELF",
     "--compress-data=TRUE",
@@ -175,6 +182,31 @@ class Toolchain:
         run([*self.wrapper, tool, *args])
 
 
+def load_segment_sizes(elf: bytes) -> list[int]:
+    """Memory sizes of the PT_LOAD segments of a big-endian ELF64."""
+    (phoff,) = struct.unpack_from(">Q", elf, 0x20)
+    phentsize, phnum = struct.unpack_from(">HH", elf, 0x36)
+    sizes = []
+    for i in range(phnum):
+        header = phoff + i * phentsize
+        (p_type,) = struct.unpack_from(">I", elf, header)
+        if p_type == PT_LOAD:
+            sizes.append(struct.unpack_from(">Q", elf, header + 0x28)[0])
+    return sizes
+
+
+def check_pages(prx: str) -> None:
+    sizes = load_segment_sizes((REPO_ROOT / prx).read_bytes())
+    pages = [-(-size // PAGE_SIZE) for size in sizes]
+    for i, (size, count) in enumerate(zip(sizes, pages, strict=True)):
+        log(f"segment {i}: 0x{size:X} bytes, {count} pages of 64 KB")
+    if sum(pages) > MAX_MODULE_PAGES:
+        raise BuildError(
+            f"the module takes {sum(pages)} pages of 64 KB, at most {MAX_MODULE_PAGES} fit: "
+            "the game's libvoice load would fail at boot, shrink static buffers"
+        )
+
+
 def build(config: str, hen: bool) -> None:
     # Check scetool before compiling, so a missing one fails fast.
     scetool = scetool_command() if hen else []
@@ -197,6 +229,7 @@ def build(config: str, hen: bool) -> None:
     sprx = relative(out_dir / f"{NAME}.sprx")
     log(f"linking {prx}")
     toolchain.run(toolchain.cc, *LDFLAGS, *objects, *LDLIBS, "-o", prx)
+    check_pages(prx)
     if config == "release":
         log(f"stripping {prx}")
         toolchain.run(toolchain.prx_strip, prx, "-o", prx)
