@@ -95,8 +95,15 @@ static int host_gclient() {
 }
 
 static int alive_players(int team) {
+    if (!SV_CLIENTS) {
+        return 0;
+    }
     int count = 0;
     for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+        // A player who left may still have a gentity that looks alive (unverified).
+        if (!SV_CLIENT_IN_USE(i)) {
+            continue;
+        }
         void* ent = G_ENTITY(i);
         int gclient = ENT_CLIENT(ent);
         if (gclient && GCLIENT_TEAM(gclient) == team &&
