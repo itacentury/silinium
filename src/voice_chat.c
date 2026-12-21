@@ -16,7 +16,8 @@
 // parameters), and only then the init skips the load.
 static int build_patches(InstructionPatch* patches) {
     int count = 0;
-    patches[count++] = (InstructionPatch){t5o(Voice_SetDisabled), 0x3D2001B3, PPC_BLR};
+    patches[count++] = (InstructionPatch){
+        t5o(Voice_SetDisabled), isMultiplayer ? 0x3D2001B3 : 0x3D20011E, PPC_BLR};
     patches[count++] = (InstructionPatch){
         t5o(Voice_Init_DisabledStore), isMultiplayer ? 0x9BE69451 : 0x9BE65E89, PPC_NOP};
     patches[count++] = (InstructionPatch){
