@@ -33,7 +33,7 @@ int find_mod_file(char* name, int* count);
 #define MOD_NAME_MAX 24
 // Other .mod files one mod_file_select disables at most.
 #define MOD_FILE_DISABLE_MAX 16
-// The lowercase subfolders of the mp/zm folder, sorted, at most max. Returns the count.
+// The subfolders of the mp/zm folder, sorted, at most max. Returns the count.
 int mod_folder_list(char (*names)[MOD_NAME_MAX + 1], int max);
 // Makes folder ("" for none) the only enabled mod: "<folder>.mod" is kept, renamed back
 // from "<folder>.mod.off" or created, every other .mod becomes .mod.off. Returns 0 or the

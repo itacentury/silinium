@@ -108,8 +108,9 @@ All sources are in `src/`.
   (`init_hooks()` or `host_menu_init()`).
 - Code patches always go through `InstructionPatch` / `apply_instruction_patch`,
   which checks the original instruction first.
-- Mod folder and file names must be lowercase (the game requests canonical names,
-  the PS3 HDD is case-sensitive).
+- Folder and file names inside a mod must be lowercase (the game requests canonical
+  names, the PS3 HDD is case-sensitive). The mod folder's own name comes from the
+  `.mod` file and may have capitals.
 - Many offsets and game function names are reverse engineered (the
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.

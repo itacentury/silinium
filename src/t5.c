@@ -126,15 +126,6 @@ int find_mod_file(char* name, int* count) {
     return CELL_FS_SUCCEEDED;
 }
 
-static bool is_lowercase_name(const char* name) {
-    for (const char* c = name; *c; c++) {
-        if (*c >= 'A' && *c <= 'Z') {
-            return false;
-        }
-    }
-    return true;
-}
-
 // Sorted insert like the stats list, names past max are dropped.
 static int insert_mod_name(char (*names)[MOD_NAME_MAX + 1], int count, int max,
                            const char* name) {
@@ -164,10 +155,10 @@ int mod_folder_list(char (*names)[MOD_NAME_MAX + 1], int max) {
     CellFsDirent entry;
     uint64_t read;
     while (cellFsReaddir(fd, &entry, &read) == CELL_FS_SUCCEEDED && read) {
-        // The game requests canonical (lowercase) names, a folder with capitals would
-        // never be read.
+        // Capitals are fine here: the mod folder's name comes from the .mod file, only
+        // the paths below it are requested lowercase by the game.
         if (entry.d_type != CELL_FS_TYPE_DIRECTORY || entry.d_name[0] == '.' ||
-            strlen(entry.d_name) > MOD_NAME_MAX || !is_lowercase_name(entry.d_name)) {
+            strlen(entry.d_name) > MOD_NAME_MAX) {
             continue;
         }
         count = insert_mod_name(names, count, max, entry.d_name);
