@@ -1100,7 +1100,7 @@ static void open_mod_modal() {
     hostMenu.current = HOST_MENU_MOD_LIST;
 }
 
-// The info line and the Change Mod row show the rescan, so a partly failed switch shows
+// The info line shows the rescan, so a partly failed switch shows
 // what is really enabled. The next match loads it, Scr_LoadRawFile_FastFile_Hook resolves
 // the mod on every load.
 static void select_mod() {
@@ -1126,16 +1126,6 @@ static void select_mod() {
         snprintf(text, sizeof(text), "Mod disabled");
     }
     report_result(text, !err);
-}
-
-// The mod the next match loads, like the info line in the lobby.
-static void mod_value_text(char* out, int size) {
-    size_t len = strlen(lobbyModName);
-    if (len > 4) {
-        snprintf(out, size, "%.*s", (int)(len - 4), lobbyModName);
-    } else {
-        snprintf(out, size, "None");
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1366,11 +1356,11 @@ int host_menu_ui_init() {
                &hostMenu.showControls, 0, 0, nothing);
     add_option(HOST_MENU_SETTINGS, "Show Performance", HOST_MENU_TYPE_BOOL,
                &hostMenu.showPerformance, 0, 0, nothing);
-    // An action like Select Map, the submenu arrow would cover the value.
-    option = add_option(HOST_MENU_SETTINGS, "Change Mod", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-                        open_mod_modal);
-    option->lobbyOnly = true;
-    option->valueText = mod_value_text;
+    // The info line already shows the enabled mod. An action like Select Map, the modal
+    // isn't a page of its own.
+    add_option(HOST_MENU_SETTINGS, "Change Mod", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               open_mod_modal)
+        ->lobbyOnly = true;
 
     hostMenu.parent[HOST_MENU_MOD_LIST] = HOST_MENU_SETTINGS;  // filled by open_mod_modal
 
