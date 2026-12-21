@@ -46,8 +46,9 @@ typedef struct HostMenuOption {
     signed char min;
     signed char max;
     void (*func)(void);
-    bool lobbyOnly;   // hidden while in game
-    bool inGameOnly;  // hidden while in lobby
+    bool applyOnChange;  // func also runs on left / right (INT)
+    bool lobbyOnly;      // hidden while in game
+    bool inGameOnly;     // hidden while in lobby
     // Extra condition for showing it, 0 = none.
     bool (*visible)(const struct HostMenuOption* option, bool inGame);
     void (*valueText)(char* out, int size);  // text shown on the right, 0 = none

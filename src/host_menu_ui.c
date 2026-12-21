@@ -1201,7 +1201,8 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
     add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
-               HOST_MENU_MAX_CLIENTS, set_max_players);
+               HOST_MENU_MAX_CLIENTS, set_max_players)
+        ->applyOnChange = true;
     HostMenuOption* option = add_option(HOST_MENU_MAIN, "Select Map",
                                         HOST_MENU_TYPE_ACTION, 0, 0, 0, select_map);
     option->lobbyOnly = true;
@@ -1405,6 +1406,9 @@ void host_menu_ui_handle_input() {
             if (--*value < option->min) {
                 *value = option->max;
             }
+            if (option->applyOnChange) {
+                option->func();
+            }
         }
         sys_timer_usleep(125000);
     } else if (digital1 & CELL_PAD_CTRL_RIGHT) {
@@ -1412,6 +1416,9 @@ void host_menu_ui_handle_input() {
             signed char* value = (signed char*)option->value;
             if (++*value > option->max) {
                 *value = option->min;
+            }
+            if (option->applyOnChange) {
+                option->func();
             }
         }
         sys_timer_usleep(125000);
