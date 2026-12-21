@@ -82,11 +82,14 @@ int apply_patches() {
 }
 
 // Read-only, so it can run at any time without changing which mod a load uses.
-int find_mod_file(char* name) {
+int find_mod_file(char* name, int* count) {
     char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
     sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
 
     *name = 0;
+    if (count) {
+        *count = 0;
+    }
 
     int fd;
     CellFsErrno err = cellFsOpendir(pathMods, &fd);
@@ -103,7 +106,15 @@ int find_mod_file(char* name) {
 
         // Only names ending in ".mod" count, so e.g. "welcome.mod.off" disables a mod.
         size_t len = strlen(ent.d_name);
-        if (len > 4 && strcmp(ent.d_name + len - 4, ".mod") == 0) {
+        if (len <= 4 || strcmp(ent.d_name + len - 4, ".mod") != 0) {
+            continue;
+        }
+        if (count) {
+            (*count)++;
+        }
+        // The readdir order is undefined, the alphabetically first one makes the choice
+        // stable when there are several.
+        if (!*name || strcmp(ent.d_name, name) < 0) {
             strcpy(name, ent.d_name);
         }
     }
@@ -137,11 +148,16 @@ void get_or_create_mod_path(char* path) {
     // Scan into a local buffer, so the menu (drawn during loads too) doesn't see the name
     // cleared or partly written for the whole directory scan.
     char name[sizeof(loader.currentModName)];
-    err = find_mod_file(name);
+    int count;
+    err = find_mod_file(name, &count);
     strcpy(loader.currentModName, name);
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5ERROR "Cannot open '%s' (0x%08X).", pathMods, err);
         return;
+    }
+    if (count > 1) {
+        printf(T5WARNING "%d .mod files in '%s', using '%.*s' (alphabetically first).",
+               count, pathMods, (int)(strlen(name) - 4), name);
     }
     if (!*name) {
         return;

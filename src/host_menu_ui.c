@@ -1323,7 +1323,7 @@ void host_menu_ui_handle_input() {
             waitRelease = true;
             wasInGame = Dvar_GetBool("cl_ingame");
             if (!wasInGame) {
-                find_mod_file(lobbyModName);
+                find_mod_file(lobbyModName, NULL);
             }
             sys_timer_usleep(200000);
         }
@@ -1346,7 +1346,7 @@ void host_menu_ui_handle_input() {
     bool inGame = Dvar_GetBool("cl_ingame");
     // The menu stays open when a match ends, so the lobby line needs a fresh scan.
     if (wasInGame && !inGame) {
-        find_mod_file(lobbyModName);
+        find_mod_file(lobbyModName, NULL);
     }
     wasInGame = inGame;
     hostMenu.current = fresh_menu(hostMenu.current, inGame);
