@@ -29,6 +29,14 @@ static char lobbyModName[256];
 // cl_ingame on the previous input poll while the menu was open.
 static bool wasInGame;
 
+// Scans into a local buffer, so the info line drawn meanwhile doesn't see the name
+// cleared or a candidate the scan later replaces.
+static void rescan_lobby_mod() {
+    char name[sizeof(lobbyModName)];
+    find_mod_file(name, NULL);
+    strcpy(lobbyModName, name);
+}
+
 static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
 static char playlistRuleBuffer[64][0x100];
@@ -1316,7 +1324,7 @@ void host_menu_ui_handle_input() {
             waitRelease = true;
             wasInGame = Dvar_GetBool("cl_ingame");
             if (!wasInGame) {
-                find_mod_file(lobbyModName, NULL);
+                rescan_lobby_mod();
             }
             sys_timer_usleep(200000);
         }
@@ -1339,7 +1347,7 @@ void host_menu_ui_handle_input() {
     bool inGame = Dvar_GetBool("cl_ingame");
     // The menu stays open when a match ends, so the lobby line needs a fresh scan.
     if (wasInGame && !inGame) {
-        find_mod_file(lobbyModName, NULL);
+        rescan_lobby_mod();
     }
     wasInGame = inGame;
     hostMenu.current = fresh_menu(hostMenu.current, inGame);
