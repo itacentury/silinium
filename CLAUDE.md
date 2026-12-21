@@ -48,9 +48,11 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 
 All sources are in `src/`.
 
-- `main.c`: module entry. Starts a launcher thread that waits until the eboot's
-  modules are loaded (so import OPDs are resolved), then calls `init_game()`.
-- `t5.c` / `t5.h`: `init_game()` detects MP/ZM (`isMultiplayer`), sets the native
+- `main.c`: module entry. The patched EBOOT starts the module right before the game's
+  main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
+  until the eboot's modules are loaded (so import OPDs are resolved) and calls `init_game()`.
+- `t5.c` / `t5.h`: `init_boot()` detects MP/ZM (`isMultiplayer`) and runs the voice chat
+  and video recording removals before any game code. `init_game()` sets the native
   offsets (`init_offsets()`), installs the core hooks (`init_hooks()`), applies
   the instruction patches (`apply_patches()`) and resolves the active mod path.
 - `hooks.c`: the core hooks. `Scr_LoadRawFile_FastFile` serves replaced files from
@@ -66,7 +68,7 @@ All sources are in `src/`.
   `SV_WakeServer` / `SV_WaitServer` hooks (all MP only).
 - `voice_chat.c`: removes voice chat (MP and ZM): the voice init no longer loads libvoice,
   the cellVoice import stubs return 0 and the chat restriction flag stays set. Applied
-  from `init_game()`, only if that runs before the game's voice init at boot.
+  from `init_boot()`, before the game's main, so it always precedes the voice init.
 - `video_record.c`: no longer loads the video recording module cellRec (sysmodule 0x35,
   MP only), whose recording paths look unreachable in the retail game; its stubs return 0.
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu

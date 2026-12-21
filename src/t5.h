@@ -30,6 +30,10 @@ t5nhd(popd32, Scr_GetFunction, (const char** pName, int* type));
 int find_mod_file(char* name, int* count);
 void get_or_create_mod_path(char* path);
 int apply_patches();
+// Detects MP/ZM and removes voice chat and video recording. Runs in module_start, before
+// the game's main; returns -1 if the process is not Black Ops 1.13.
+int init_boot();
+// The rest of the setup, once the eboot's modules are loaded. Needs init_boot() first.
 int init_game();
 
 #endif

@@ -169,7 +169,7 @@ void get_or_create_mod_path(char* path) {
     path[strlen(path) - 4] = 0;
 }
 
-int init_game() {
+int init_boot() {
     // Current process is Black Ops MP 1.13 MP or ZM?
     if (*(int*)(0x1002C) == 0xB5A4A0) {
         isMultiplayer = true;
@@ -180,6 +180,24 @@ int init_game() {
         return -1;
     }
 
+    // Both removals only patch eboot code and import stubs, so they need neither the
+    // launcher's wait for the modules nor resolved imports. Running them here, before the
+    // game's main, keeps them ahead of the voice init and the cellRec load on every boot.
+    int err;
+    if ((err = voice_chat_remove()) < 0) {
+        printf(T5ERROR "Voice chat removal failed (0x%08X), it may be partially applied.",
+               err);
+    }
+    // MP only, ZM doesn't load cellRec.
+    if (isMultiplayer && (err = video_record_remove()) < 0) {
+        printf(T5ERROR
+               "Video recording removal failed (0x%08X), it may be partially applied.",
+               err);
+    }
+    return 0;
+}
+
+int init_game() {
     // Init offsets / hooks / patches according MP/ZM
     int err;
     init_offsets();
@@ -190,17 +208,6 @@ int init_game() {
     if ((err = apply_patches()) < 0) {
         printf(T5ERROR "Patches failed (0x%08X).", err);
         return -3;
-    }
-    // libvoice stays unloaded only if this runs before the game's voice init at boot.
-    if ((err = voice_chat_remove()) < 0) {
-        printf(T5ERROR "Voice chat removal failed (0x%08X), it may be partially applied.",
-               err);
-    }
-    // MP only, ZM doesn't load cellRec.
-    if (isMultiplayer && (err = video_record_remove()) < 0) {
-        printf(T5ERROR
-               "Video recording removal failed (0x%08X), it may be partially applied.",
-               err);
     }
 
     // The Host menu and the anti-freeze only exist for MP, the loader keeps running if

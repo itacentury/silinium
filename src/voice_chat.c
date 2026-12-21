@@ -37,7 +37,8 @@ int voice_chat_remove() {
     }
     // The init sets Initialized last, but the stubs resolve as soon as its load returns:
     // patching in between would leave libvoice loaded and feed the rest of the init stubs
-    // that don't fill its out parameters. A load still inside the loader is not caught.
+    // that don't fill its out parameters. A load still inside the loader is not caught;
+    // init_boot() runs before the game's main, so neither happens with Silinium's EBOOT.
     if (resolve_import_stub(t5o(CellVoice_Stubs))) {
         printf(T5WARNING "libvoice is already loaded, voice chat stays loaded.");
         return 0;
