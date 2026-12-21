@@ -182,20 +182,8 @@
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
-// UAV Shows Ghost (MP only). 0xEBC28 updates one compass actor (enemy dot) per radar type. It is called from 0xEC290
-// for each player entity of the snapshot, which copies the client's 64-bit perk mask (cg + 0x5DB3C + clientNum * 0x5D0)
-// to actor + 0x3C. It is also called from 0xEC788, 0xECBC8 and 0xECDC0, which write the same actor array (including
-// actor + 0x3C) and seem to add event pings (actor + 0x24 = time + duration, unverified); the patch applies there too.
-// Bit 25 is specialty_gpsjammer (index in the perk name table at 0xB30B0C). The UAV sweep skips the ping update of a
-// player with that bit. The other perk checks of 0xEBC28 stay (bit 33 specialty_nomotionsensor at 0xEBFA8, bit 38
-// specialty_quieter behind a distance check at 0xEC218). The check is on the client, the snapshot carries the position
-// anyway (static, unverified on console). The Blackbird check at 0xEBE5C only runs while perk_blackbirdShowsGpsJammer
-// is 0 (default 1), so the Blackbird shows Ghost anyway and is not patched. 0xEB4F8, called from 0xEB938 while the UAV
-// flag at cg + 0x4F448 is set, loops over all clients, writes the same actor array and has its own Ghost check on the
-// UAV sweep, on the same perk mask; it seems to handle the clients outside the snapshot (unverified). It takes the ping
-// position from actor + 4 / + 8 (0xEB7AC-0xEB7C8), which it doesn't write itself. No writer of that position for
-// players outside the snapshot was found statically, so their dot might show an old position (unverified, test on
-// console).
+// UAV Shows Ghost (MP only): skips the specialty_gpsjammer checks of the UAV sweep on the compass enemy dots. Call
+// paths, the checks left in place and the open questions: bo1-re docs/re-journal.md, "UAV Shows Ghost (MP)".
 #define T5_GhostRadar_UavPatch 0xEC264 // original: bne cr1 (0x4086FB84)
 #define T5_GhostRadar_UavClientsPatch 0xEB8B8 // original: bne cr7 (0x409EFF48)
 
