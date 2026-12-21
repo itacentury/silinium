@@ -628,16 +628,39 @@
 // 0x56B3F8 no longer reads the microphone (cellVoiceReadFromOPort); 0x56AD20 then returns 0, likely "not talking"
 // (unverified). The game clears it on its own: StartServer (0x4362BC, 0x43636C), 0x435E34, 0x68E4EC and the voice
 // init (0x56AEF8), all through the setter 0x56A450 except the init. The init (0x56ADF0, loads libvoice) runs only once
-// at boot: main 0x565B30 -> 0x3A48D0 -> 0x3A1468 (likely Com_Init, unverified), before the main loop, while the option
-// is still off. So during a match only the setter writes the flag.
+// at boot: main 0x565B30 -> 0x3A48D0 -> 0x3A1468 (likely Com_Init, unverified), before the main loop. The voice
+// removal keeps it at 1: the mic read would otherwise call the stubbed cellVoiceReadFromOPort with its preset size of
+// 0xFF and send that much uninitialized data. ZM: same code (init 0x37F118 from 0x3A00B0, mic read 0x37F628, receive
+// 0x37EDA8), matched by the cellVoice stub callers.
 #define T5_Voice_Disabled 0x1B29451
+#define T5_Voice_Disabled_ZM 0x11E5E89
 // (disabled) -> stores the byte to T5_Voice_Disabled. Name inferred, called from all the writers above except the
-// init. Leaf of 4 words (lis, stb, blr, nop): the CTR hook overwrites exactly these, the copied blr returns before the
-// trampoline would jump past them.
+// init. Leaf of 4 words (lis, stb, blr, nop); the voice removal turns the lis into a blr.
 #define T5_Voice_SetDisabled 0x56A450
+#define T5_Voice_SetDisabled_ZM 0x37E888
+// Byte, set to 1 as the last store of a successful voice init, guards the voice shutdown (0x56A750, cellVoiceStop ...
+// cellVoiceEnd). Name inferred. Still 0 while the init has not run, which the voice removal checks.
+#define T5_Voice_Initialized 0x1B29450
+#define T5_Voice_Initialized_ZM 0x11E5E88
+// bl to the sysmodule loader 0x565718 (ZM 0x379760) with id 0x46 (cellVoice) in the voice init. Becomes li r3,0, so
+// the init runs on against the stubbed cellVoice and fills the game's voice state as on success.
+#define T5_Voice_Init_LoadModule 0x56AE48
+#define T5_Voice_Init_LoadModule_ZM 0x37F170
+// stb r31 (0, the cellVoiceSetNotifyEventQueue result) to T5_Voice_Disabled in the voice init.
+#define T5_Voice_Init_DisabledStore 0x56AEF8
+#define T5_Voice_Init_DisabledStore_ZM 0x37F220
+// The 12 cellVoice import stubs, contiguous in the order of bo1-re's imports.csv (cellVoiceStart first, cellVoiceEnd
+// last), each li r12,0 / oris r12,r12,<slot high> / lwz r12,<slot low>(r12) / ...
+#define T5_CellVoice_Stubs 0x8C4290
+#define T5_CellVoice_Stubs_ZM 0x7D9978
+#define T5_CellVoice_StubOris 0x658C00B4
+#define T5_CellVoice_StubOris_ZM 0x658C00A4
+#define T5_CellVoice_StubSize 0x38
+#define T5_CellVoice_StubCount 12
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
+#define PPC_LI_R3_0 0x38600000
 #define PPC_B(from, to) (0x48000000 | (((to) - (from)) & 0x03FFFFFC)) // b to (relative, no link)
 
 // Structs / Pointers
