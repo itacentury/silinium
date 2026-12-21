@@ -12,7 +12,6 @@
 #include "anti_god_class.h"
 #include "host_menu.h"
 #include "notify.h"
-#include "party_map.h"
 #include "performance.h"
 #include "t5.h"
 #include "utils.h"
@@ -512,41 +511,6 @@ static void set_players_to_start() {
     }
 }
 
-// The rule strings only run in Playlist_SetRotationEntry (0x440910) on the next map or
-// playlist change, while the lobby UI and the party join check (0x213608) read the
-// party_maxplayers dvar, so set it right away. Members take the host's dvar from
-// partystate (sent at 0x2092D8, set at 0x1FFAE8). In a public lobby a member then runs
-// its own stock rules (0x200A14), which may set it back if they contain party_maxplayers
-// (unverified).
-// In game the match start (0x2066A0) fixed sv_maxclients to party_maxplayers; the server
-// loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
-// depend on it, so it stays and party_maxplayers can't go above it until the next map.
-static void apply_max_players() {
-    bool inGame = Dvar_GetBool("cl_ingame");
-    if (inGame && !Dvar_GetBool("sv_running")) {
-        return;
-    }
-    dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
-    if (!maxPlayers) {
-        return;
-    }
-    int value = hostMenu.maxPlayers;
-    if (inGame) {
-        int matchSlots = host_menu_max_clients();
-        if (matchSlots > 0 && value > matchSlots) {
-            value = matchSlots;
-            host_menu_ui_show_status("Applies from the next map");
-        }
-    }
-    Dvar_SetInt(maxPlayers, value);
-    if (host_menu_party_is_local_host(T5_LobbyParty)) {
-        Party_UpdateState(T5_LobbyParty);
-    }
-    if (host_menu_party_is_local_host(T5_GameParty)) {
-        Party_UpdateState(T5_GameParty);
-    }
-}
-
 // Appends "party_maxplayers N" to every playlist rule string.
 static void set_max_players() {
     bool applied = false;
@@ -581,8 +545,9 @@ static void set_max_players() {
     }
     // Only let the TDM scorelimit follow Max Players when some playlist actually got it.
     hostMenu.maxPlayersSet = applied;
+    // Dvar and partystate on the UI thread, where the party code runs.
     if (applied) {
-        apply_max_players();
+        hostMenu.maxPlayersPending = true;
     }
 }
 

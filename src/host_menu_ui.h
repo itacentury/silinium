@@ -70,7 +70,9 @@ typedef struct HostMenu {
     bool closing;  // the close fade runs while buttons are still hidden from the game
     bool showControls;
     bool changeNamePending;
-    bool resetNamePending;  // set by Reset Name, run by Menu_PaintAll
+    bool resetNamePending;   // set by Reset Name, run by Menu_PaintAll
+    bool maxPlayersPending;  // set by Max Players, run by Menu_PaintAll
+    bool maxPlayersCapped;  // capped to sv_maxclients in game, applied again in the lobby
     bool selectMapPending;
     bool selectGametypePending;
     bool endGamePending;
