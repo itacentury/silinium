@@ -7,9 +7,9 @@
 
 #include "defines.h"
 
-bool isMultiplayer;
+extern bool isMultiplayer;
 
-GSCLoader loader;
+extern GSCLoader loader;
 
 t5nd(dvar_s*, Dvar_FindVar, (const char* name));
 t5nd(int, Scr_GetNumParam, (int scriptInstance));
@@ -25,6 +25,9 @@ t5nhd(char*, Scr_LoadRawFile_FastFile,
 t5nhd(void, Scr_GetChecksum, (scrChecksum_t * vmChecksum, scriptInstance_t inst));
 t5nhd(popd32, Scr_GetFunction, (const char** pName, int* type));
 
+// Writes the name of the alphabetically first .mod file in the mp/zm folder to name (""
+// if there is none); count (may be NULL) gets the number of .mod files.
+int find_mod_file(char* name, int* count);
 void get_or_create_mod_path(char* path);
 int apply_patches();
 int init_game();
