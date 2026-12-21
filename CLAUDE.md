@@ -117,4 +117,4 @@ All sources are in `src/`.
   loads. With the current size (2 text + 2 data pages) 248 kB are free in the main menu;
   1, 2 and 3 extra pages still booted with 184, 116 and 56 kB left (a match, the store's
   NP commerce module 0x44 and ZM were not measured).
-  `build.py` fails the build above `MAX_MODULE_PAGES` (4) pages in total.
+  `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
