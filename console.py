@@ -161,7 +161,22 @@ def press(button: str) -> None:
     webman(f"/pad.ps3?{button}")
 
 
-def start_log(seconds: int, until: str | None, out: Path | None) -> threading.Thread:
+class LogStream:
+    """The ps3ctrl console process and the thread that prints its output."""
+
+    def __init__(self, process: subprocess.Popen, thread: threading.Thread) -> None:
+        self.process = process
+        self.thread = thread
+
+    def join(self) -> None:
+        self.thread.join()
+
+    def stop(self) -> None:
+        self.process.terminate()
+        self.thread.join()
+
+
+def start_log(seconds: int, until: str | None, out: Path | None) -> LogStream:
     command = [ps3ctrl(), "-t", target(), "console", "-p", "ALL", "-y", str(seconds)]
     if until:
         command += ["-e", until]
@@ -177,9 +192,10 @@ def start_log(seconds: int, until: str | None, out: Path | None) -> threading.Th
                 file.write(line)
         process.wait()
 
-    thread = threading.Thread(target=pump)
+    # Daemon, so a pump left running can't keep the interpreter alive.
+    thread = threading.Thread(target=pump, daemon=True)
     thread.start()
-    return thread
+    return LogStream(process, thread)
 
 
 def parse_args() -> argparse.Namespace:
@@ -222,8 +238,12 @@ def main() -> int:
             quit_game()
             deploy(args.config, args.hen)
             log = start_log(args.seconds, args.until, args.out)
-            time.sleep(LOG_REGISTER_WAIT)
-            start_game()
+            try:
+                time.sleep(LOG_REGISTER_WAIT)
+                start_game()
+            except BaseException:
+                log.stop()
+                raise
             log.join()
     except ConsoleError as error:
         print(f"error: {error}", file=sys.stderr)
