@@ -56,7 +56,6 @@ static bool is_sniper(const char* weapon) {
 
 static bool is_bullet(const char* meansOfDeath) {
     return !strcmp(meansOfDeath, "MOD_RIFLE_BULLET") ||
-           !strcmp(meansOfDeath, "MOD_PISTOL_BULLET") ||
            !strcmp(meansOfDeath, "MOD_HEAD_SHOT");
 }
 
