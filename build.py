@@ -61,13 +61,17 @@ CFLAGS = (
 CONFIG_CFLAGS = {"debug": ("-O0", "-g"), "release": ("-O2",)}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
-# Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 # The module's LOAD segments take memory in 64 KB pages from the game's budget. With one
 # page more the game's runtime load of libvoice fails with ENOMEM and the game crashes at
-# boot in its voice code (measured: 4 pages worked, 5 crashed).
+# boot in its voice code (measured: 4 pages worked, 5 crashed, counted per segment as
+# below; the segment layouts of those builds were not recorded).
+# Unconfirmed model: each segment is allocated on its own, its size rounded up to 64 KB
+# (inferred from the PRX relocating its segments one by one). If the loader allocates
+# text and data as one block, the per-segment sum overcounts by up to one page.
 PAGE_SIZE = 0x10000
 MAX_MODULE_PAGES = 4
 PT_LOAD = 1
+# Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 SCETOOL_ARGS = (
     "--sce-type=SELF",
     "--compress-data=TRUE",
@@ -183,7 +187,11 @@ class Toolchain:
 
 
 def load_segment_sizes(elf: bytes) -> list[int]:
-    """Memory sizes of the PT_LOAD segments of a big-endian ELF64."""
+    """Memory sizes of the PT_LOAD segments of a big-endian ELF64.
+
+    p_vaddr is ignored on purpose: the linker packs the segments at 0x10 alignment and
+    the PRX loader relocates each one, so the link-time address says nothing about pages.
+    """
     (phoff,) = struct.unpack_from(">Q", elf, 0x20)
     phentsize, phnum = struct.unpack_from(">HH", elf, 0x36)
     sizes = []
@@ -200,10 +208,13 @@ def check_pages(prx: str) -> None:
     pages = [-(-size // PAGE_SIZE) for size in sizes]
     for i, (size, count) in enumerate(zip(sizes, pages, strict=True)):
         log(f"segment {i}: 0x{size:X} bytes, {count} pages of 64 KB")
+    # Logged to tell the two models apart on a build where they differ.
+    log(f"{sum(pages)} pages per segment, {-(-sum(sizes) // PAGE_SIZE)} as one block")
     if sum(pages) > MAX_MODULE_PAGES:
         raise BuildError(
             f"the module takes {sum(pages)} pages of 64 KB, at most {MAX_MODULE_PAGES} fit: "
-            "the game's libvoice load would fail at boot, shrink static buffers"
+            "the game's libvoice load would fail at boot, shrink static buffers "
+            "(the per-segment page model is unconfirmed, see PAGE_SIZE in build.py)"
         )
 
 
