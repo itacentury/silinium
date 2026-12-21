@@ -7,7 +7,7 @@
     returns 0 instead of calling into it. The init still runs against the stubs and sets
     up the game's voice state as on success. The flag the game sets for a PSN account
     with chat restriction stays set, so the microphone is never read and incoming voice
-    is dropped.
+    is dropped; the popup the menu shows for that restriction is skipped.
 */
 
 // Patches the voice init, the cellVoice stubs and the flag. Has to run before the game's

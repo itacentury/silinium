@@ -642,6 +642,14 @@
 // cellVoiceEnd). Name inferred. Still 0 while the init has not run, which the voice removal checks.
 #define T5_Voice_Initialized 0x1B29450
 #define T5_Voice_Initialized_ZM 0x11E5E88
+// beq cr6 to the return in 0x56ABF8 (ZM 0x37EF20), taken while T5_Voice_Disabled is 0. The function runs every frame
+// from 0x696D74 (ZM 0x60E9F4) and, once per session when menu_xboxlive is open (marker byte 0x1B29468), otherwise
+// shows XBOXLIVE_VOICECHATRESTRICTED in error_popmenu_party ("chat is restricted by parental controls", seen on the
+// console with the flag kept set). The voice removal makes it an unconditional b to the same return.
+#define T5_Voice_RestrictedPopupCheck 0x56AC78
+#define T5_Voice_RestrictedPopupCheck_ZM 0x37EFA0
+#define T5_Voice_RestrictedPopupSkip 0x56AC1C
+#define T5_Voice_RestrictedPopupSkip_ZM 0x37EF44
 // bl to the sysmodule loader 0x565718 (ZM 0x379760) with id 0x46 (cellVoice) in the voice init. Becomes li r3,0, so
 // the init runs on against the stubbed cellVoice and fills the game's voice state as on success.
 #define T5_Voice_Init_LoadModule 0x56AE48

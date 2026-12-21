@@ -9,16 +9,20 @@
 #include "utils.h"
 
 #define PPC_LI_R12_0 0x39800000
-// The flag patches, two per cellVoice stub and the load skip.
-#define VOICE_PATCH_COUNT (2 + 2 * T5_CellVoice_StubCount + 1)
+// The flag patches, the popup skip, two per cellVoice stub and the load skip.
+#define VOICE_PATCH_COUNT (2 + 1 + 2 * T5_CellVoice_StubCount + 1)
 
-// In write order: the flag can no longer be cleared, every stub becomes li r3,0 / blr
-// (CELL_OK without touching the out parameters), and only then the init skips the load.
+// In write order: the flag can no longer be cleared, the menu no longer reports it as a
+// chat restriction, every stub becomes li r3,0 / blr (CELL_OK without touching the out
+// parameters), and only then the init skips the load.
 static int build_patches(InstructionPatch* patches) {
     int count = 0;
     patches[count++] = (InstructionPatch){t5o(Voice_SetDisabled), 0x3D2001B3, PPC_BLR};
     patches[count++] = (InstructionPatch){
         t5o(Voice_Init_DisabledStore), isMultiplayer ? 0x9BE69451 : 0x9BE65E89, PPC_NOP};
+    patches[count++] = (InstructionPatch){
+        t5o(Voice_RestrictedPopupCheck), 0x419AFFA4,
+        PPC_B(t5o(Voice_RestrictedPopupCheck), t5o(Voice_RestrictedPopupSkip))};
     for (int i = 0; i < T5_CellVoice_StubCount; i++) {
         int stub = t5o(CellVoice_Stubs) + i * T5_CellVoice_StubSize;
         patches[count++] = (InstructionPatch){stub + 4, t5o(CellVoice_StubOris), PPC_BLR};

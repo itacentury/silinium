@@ -19,7 +19,7 @@ Multiplayer and zombies.
 ## No voice chat
 Multiplayer and zombies, always on.
 
-- In-game voice chat is removed on your own console: you hear no one and no one hears you, in the lobby and in matches. Others still hear each other. PS3 system party chat is not affected.
+- In-game voice chat is removed on your own console: you hear no one and no one hears you, in the lobby and in matches. Others still hear each other. The game does not show its "chat is restricted" message for it. PS3 system party chat is not affected.
 - The game no longer loads its voice library at boot. Its memory stays free for Silinium, whose size otherwise made that load fail and the game crash in its voice code.
 - Only takes effect if Silinium loads before the game sets up voice at boot; otherwise the log says that voice chat stays loaded.
 
