@@ -108,7 +108,7 @@ static int alive_players(int team) {
     return count;
 }
 
-static bool is_last_kill(int attacker) {
+static bool is_last_kill(int attacker, int victim) {
     const char* type = gametype();
     if (!strcmp(type, "dm")) {
         return is_one_kill_from_limit(GCLIENT_SCORE(attacker), FFA_KILL_SCORE);
@@ -120,6 +120,11 @@ static bool is_last_kill(int attacker) {
     }
     int team = GCLIENT_TEAM(attacker);
     if (team != GCLIENT_TEAM(host) || (team != T5_TeamAxis && team != T5_TeamAllies)) {
+        return false;
+    }
+    // With friendly fire on, Callback_PlayerDamage passes team damage on, to the teammate
+    // or reflected to the attacker.
+    if (GCLIENT_TEAM(victim) == team) {
         return false;
     }
     if (!strcmp(type, "tdm")) {
@@ -140,7 +145,7 @@ static int attacker_gclient() {
     return ENT_CLIENT(Scr_GetEntity(PARAM_ATTACKER));
 }
 
-static bool should_boost() {
+static bool should_boost(int victim) {
     if (!hostMenu.lastKillDamage || SCRIPT_PARAM_COUNT <= PARAM_WEAPON ||
         SCRIPT_PARAM_TYPE(PARAM_DAMAGE) != T5_VarInteger) {
         return false;
@@ -150,7 +155,10 @@ static bool should_boost() {
         return false;
     }
     int attacker = attacker_gclient();
-    return attacker && is_last_kill(attacker);
+    if (!attacker || attacker == victim) {
+        return false;
+    }
+    return is_last_kill(attacker, victim);
 }
 
 // The victim's gclient, 0 for anything but a player, which the game rejects itself.
@@ -164,7 +172,7 @@ static int victim_gclient(uint64_t entref) {
 
 void PlayerCmd_finishPlayerDamage_Hook(uint64_t entref) {
     int victim = victim_gclient(entref);
-    if (!victim || !should_boost()) {
+    if (!victim || !should_boost(victim)) {
         PlayerCmd_finishPlayerDamage_Trampoline(entref);
         return;
     }
