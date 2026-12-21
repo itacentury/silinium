@@ -847,7 +847,7 @@ void host_menu_ui_show_status(const char* text) { show_status(text); }
 
 // As a PS3 notification, or in the menu if webMAN didn't take it. Blocks while webMAN is
 // asked, so only the menu thread reports.
-static void report_stats_result(const char* text, bool success) {
+static void report_result(const char* text, bool success) {
     char popup[96];
     snprintf(popup, sizeof(popup), "Silinium: %s", text);
     bool shown = success ? notify_popup(popup, NOTIFY_ICON_INFO, NOTIFY_SOUND_OK)
@@ -929,7 +929,7 @@ static void queue_stats_action(HostMenuStatsAction action) {
         return;
     }
     if (hostMenu.statsAction != HOST_MENU_STATS_NONE) {
-        report_stats_result("Busy: another stats action is pending", false);
+        report_result("Busy: another stats action is pending", false);
         return;
     }
     strcpy(hostMenu.statsActionName, statsNames[statsNamesActive][i]);
@@ -956,6 +956,10 @@ static int fresh_menu(int current, bool inGame) {
     if (inGame && (current == HOST_MENU_STATS_LIST || current == HOST_MENU_STATS_FILE)) {
         return HOST_MENU_ACCOUNT;
     }
+    // So is the mod list: a match loads its mod when it starts.
+    if (inGame && current == HOST_MENU_MOD_LIST) {
+        return HOST_MENU_SETTINGS;
+    }
     return current;
 }
 
@@ -968,7 +972,7 @@ static void run_save_stats() {
     } else {
         snprintf(text, sizeof(text), "Stats '%s' saved", hostMenu.saveStatsName);
     }
-    report_stats_result(text, !err);
+    report_result(text, !err);
 }
 
 // Prestige Unlocks is taken over as saved: stats with prestige items picked through it
@@ -980,7 +984,7 @@ static void run_load_stats() {
     int err = stats_file_load(hostMenu.statsActionName, &hostMenu.loadedProfile, &flags);
     if (err) {
         snprintf(text, sizeof(text), "Load failed: %s", stats_file_error_text(err));
-        report_stats_result(text, false);
+        report_result(text, false);
         return;
     }
     hostMenu.loadedHasProfile = !(flags & STATS_FILE_NO_PROFILE);
@@ -992,7 +996,7 @@ static void run_load_stats() {
         prestige_unlocks();
     }
     snprintf(text, sizeof(text), "Stats '%s' loaded", hostMenu.statsActionName);
-    report_stats_result(text, true);
+    report_result(text, true);
 }
 
 static void run_delete_stats() {
@@ -1003,14 +1007,14 @@ static void run_delete_stats() {
     } else {
         snprintf(text, sizeof(text), "Stats '%s' deleted", hostMenu.statsActionName);
     }
-    report_stats_result(text, !err);
+    report_result(text, !err);
     build_stats_list();
 }
 
 void host_menu_ui_run_stats_actions(bool inGame) {
     if (saveSkippedPending) {
         saveSkippedPending = false;
-        report_stats_result("Save skipped: previous save still pending", false);
+        report_result("Save skipped: previous save still pending", false);
     }
     // Queued actions stay queued until Menu_PaintAll took the loaded stats over.
     if (hostMenu.statsLoadPending) {
@@ -1027,11 +1031,111 @@ void host_menu_ui_run_stats_actions(bool inGame) {
     if (action == HOST_MENU_STATS_LOAD && !inGame) {
         run_load_stats();
     } else if (action == HOST_MENU_STATS_LOAD) {
-        report_stats_result("Load skipped: stats can only be loaded in the lobby", false);
+        report_result("Load skipped: stats can only be loaded in the lobby", false);
     } else if (action == HOST_MENU_STATS_DELETE) {
         run_delete_stats();
     }
     hostMenu.statsAction = HOST_MENU_STATS_NONE;
+}
+
+// ---------------------------------------------------------------------------
+// Change Mod
+// ---------------------------------------------------------------------------
+
+// Few enough for the modal to fit on screen without scrolling, None included.
+#define MOD_LIST_MAX 12
+// The mod folders of HOST_MENU_MOD_LIST after its first row (None), double-buffered like
+// statsNames, so each drawn row is a complete old or new name.
+static char modNames[2][MOD_LIST_MAX][MOD_NAME_MAX + 1];
+static int modNamesActive;  // buffer the options of HOST_MENU_MOD_LIST point into
+static int modCount;
+
+static void select_mod();
+
+// In place instead of add_option, so the drawn option count never drops meanwhile.
+static void set_mod_option(int i, const char* text) {
+    HostMenuOption* option = &hostMenu.options[HOST_MENU_MOD_LIST][i];
+    option->text = text;
+    option->type = HOST_MENU_TYPE_ACTION;
+    option->value = 0;
+    option->min = 0;
+    option->max = 0;
+    option->func = select_mod;
+}
+
+// Row of the enabled mod in HOST_MENU_MOD_LIST, 0 (None) if it isn't listed.
+static int active_mod_row() {
+    size_t len = strlen(lobbyModName);
+    if (len <= 4) {
+        return 0;
+    }
+    for (int i = 0; i < modCount; i++) {
+        const char* name = modNames[modNamesActive][i];
+        if (strlen(name) == len - 4 && !strncmp(name, lobbyModName, len - 4)) {
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
+static void build_mod_list() {
+    int next = !modNamesActive;
+    int count = mod_folder_list(modNames[next], MOD_LIST_MAX - 1);
+    // The names have to be visible before the options pointing to them.
+    __lwsync();
+    set_mod_option(0, "None");
+    for (int i = 0; i < count; i++) {
+        set_mod_option(i + 1, modNames[next][i]);
+    }
+    __lwsync();
+    hostMenu.optionCount[HOST_MENU_MOD_LIST] = count + 1;
+    modNamesActive = next;
+    modCount = count;
+}
+
+static void open_mod_modal() {
+    rescan_lobby_mod();
+    build_mod_list();
+    hostMenu.cursor[HOST_MENU_MOD_LIST] = active_mod_row();
+    hostMenu.current = HOST_MENU_MOD_LIST;
+}
+
+// The info line and the Change Mod row show the rescan, so a partly failed switch shows
+// what is really enabled. The next match loads it, Scr_LoadRawFile_FastFile_Hook resolves
+// the mod on every load.
+static void select_mod() {
+    int i = hostMenu.cursor[HOST_MENU_MOD_LIST];
+    hostMenu.current = HOST_MENU_SETTINGS;
+    if (i > modCount || Dvar_GetBool("cl_ingame")) {
+        return;
+    }
+    char folder[MOD_NAME_MAX + 1] = "";
+    if (i > 0) {
+        strcpy(folder, modNames[modNamesActive][i - 1]);
+    }
+    int err = mod_file_select(folder);
+    rescan_lobby_mod();
+
+    char text[64];
+    if (err) {
+        snprintf(text, sizeof(text), "Mod change failed (0x%08X)", err);
+    } else if (*folder) {
+        // Fits the status line with the longest folder name.
+        snprintf(text, sizeof(text), "Mod '%s' set for the next match", folder);
+    } else {
+        snprintf(text, sizeof(text), "Mod disabled");
+    }
+    report_result(text, !err);
+}
+
+// The mod the next match loads, like the info line in the lobby.
+static void mod_value_text(char* out, int size) {
+    size_t len = strlen(lobbyModName);
+    if (len > 4) {
+        snprintf(out, size, "%.*s", (int)(len - 4), lobbyModName);
+    } else {
+        snprintf(out, size, "None");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1161,7 +1265,9 @@ static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_A
 static bool is_tab(int m) { return hostMenu.parent[m] == -1; }
 
 // Menus drawn as a modal over the list they were opened from.
-static bool is_modal(int m) { return m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE; }
+static bool is_modal(int m) {
+    return m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE || m == HOST_MENU_MOD_LIST;
+}
 
 // Index in tabs of the tab menu m belongs to.
 static int tab_index(int m) {
@@ -1260,6 +1366,13 @@ int host_menu_ui_init() {
                &hostMenu.showControls, 0, 0, nothing);
     add_option(HOST_MENU_SETTINGS, "Show Performance", HOST_MENU_TYPE_BOOL,
                &hostMenu.showPerformance, 0, 0, nothing);
+    // An action like Select Map, the submenu arrow would cover the value.
+    option = add_option(HOST_MENU_SETTINGS, "Change Mod", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+                        open_mod_modal);
+    option->lobbyOnly = true;
+    option->valueText = mod_value_text;
+
+    hostMenu.parent[HOST_MENU_MOD_LIST] = HOST_MENU_SETTINGS;  // filled by open_mod_modal
 
     init_tab(HOST_MENU_PLAYERS, "PLAYERS");
     for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
@@ -1986,6 +2099,14 @@ static void draw_modal(float centerY, int modalMenu, const char* title, bool inG
     if (width < MODAL_WIDTH) {
         width = MODAL_WIDTH;
     }
+    // And for its longest option, the mod list holds folder names of any width.
+    for (int i = 0; i < hostMenu.optionCount[modalMenu]; i++) {
+        float optionWidth = text_width(hostMenu.options[modalMenu][i].text, ROW_SCALE) +
+                            PANEL_PADDING * 2 + TOGGLE_BORDER * 2;
+        if (width < optionWidth) {
+            width = optionWidth;
+        }
+    }
     float y = centerY - height / 2;
     float left = PANEL_CENTER_X - width / 2;
     float listTop = y + TOGGLE_BORDER + MODAL_TITLE_HEIGHT;
@@ -2080,6 +2201,8 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
         const char* title =
             shownModal == HOST_MENU_PLAYER
                 ? player_name(party, inGame, hostMenu.cursor[HOST_MENU_PLAYERS])
+            : shownModal == HOST_MENU_MOD_LIST
+                ? "SELECT MOD"
                 : hostMenu
                       .options[HOST_MENU_STATS_LIST]
                               [hostMenu.cursor[HOST_MENU_STATS_LIST]]
@@ -2328,7 +2451,11 @@ static void draw_panel(float lineGrow, float expand) {
     bool players = m == HOST_MENU_PLAYERS || m == HOST_MENU_PLAYER;
     // The stats modal is drawn over the stats list the same way.
     bool stats = m == HOST_MENU_STATS_LIST || m == HOST_MENU_STATS_FILE;
-    int boxMenu = players ? HOST_MENU_PLAYERS : stats ? HOST_MENU_STATS_LIST : m;
+    // And the mod modal over the settings tab.
+    int boxMenu = players                   ? HOST_MENU_PLAYERS
+                  : stats                   ? HOST_MENU_STATS_LIST
+                  : m == HOST_MENU_MOD_LIST ? HOST_MENU_SETTINGS
+                                            : m;
     // Clients see the list too, only the host can open the player modal.
     int party = (players && !inGame) ? host_menu_lobby_view_party() : 0;
     bool notHost = players && !inGame && !party;  // not in a lobby

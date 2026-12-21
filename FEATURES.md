@@ -49,7 +49,7 @@ if (callkeyboard("Say something", self getEntityNumber()))
 ## Host menu
 In multiplayer the loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu.c](src/host_menu.c), [src/host_menu_ui.c](src/host_menu_ui.c)). It is not available in zombies.
 
-Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened while alive in a match, the game may still switch to the attachment under the barrel. The options are grouped in the tabs MAIN, PATCHES, ACCOUNT, SETTINGS and PLAYERS; **L1 / R1** switch to the previous / next tab, and the menu opens on the tab that was open last. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back, or closes the menu on a tab. The panel shows the mod (in the lobby the `.mod` file that is in the folder when the menu is opened, in game the mod loaded for the match; `None` if no mod was found, e.g. no `.mod` file or the scripts folder couldn't be opened) below the title, and the controls and the position in the list in its footer. If you are not the host, the mod reads `Local mod`, because it shows your console's mod, not the server's. While the menu is open the game doesn't receive any button presses except Select (the sticks still work).
+Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened while alive in a match, the game may still switch to the attachment under the barrel. The options are grouped in the tabs MAIN, PATCHES, ACCOUNT, SETTINGS and PLAYERS; **L1 / R1** switch to the previous / next tab, and the menu opens on the tab that was open last. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back, or closes the menu on a tab. The panel shows the mod (in the lobby the `.mod` file that is in the folder when the menu is opened or the mod is changed with Change Mod, in game the mod loaded for the match; `None` if no mod was found, e.g. no `.mod` file or the scripts folder couldn't be opened) below the title, and the controls and the position in the list in its footer. If you are not the host, the mod reads `Local mod`, because it shows your console's mod, not the server's. While the menu is open the game doesn't receive any button presses except Select (the sticks still work).
 
 Screenshots of the MAIN, PATCHES, ACCOUNT and PLAYERS tabs are at the top of the [README](README.md).
 
@@ -92,6 +92,7 @@ Screenshots of the MAIN, PATCHES, ACCOUNT and PLAYERS tabs are at the top of the
 |---|---|
 | Show Controls | Shows the open hint in the bar at the top left while the menu is closed. The controls in the footer are always shown. |
 | Show Performance | Multiplayer only. While the menu is open, the bar at the top left shows performance values, updated twice per second; this option, off by default, keeps them on screen while the menu is closed, left of the open hint. It shows the host's name (`HOST`, while you are in a lobby or match), frames per second, the average and longest frame, and the CPU and RSX temperature in °C. While you host, it adds the average and longest time the game waited for the server frame: a long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. In a match you don't host, it adds your own ping to the host instead. |
+| Change Mod | Lobby only. The row shows the enabled mod. ✕ opens a list with **None** and the mod folders in `/dev_hdd0/tmp/Silinium/mp` (sorted by name, at most 11; only lowercase names of up to 24 characters, the game can't load the others). The cursor starts on the enabled mod. Picking a mod makes its `<mod>.mod` the only enabled one: an existing `<mod>.mod.off` is renamed back to `<mod>.mod`, otherwise an empty `<mod>.mod` is created, and every other `.mod` file is renamed to `.mod.off` (nothing is deleted, except an older `.mod.off` of the same name). None renames every `.mod` file to `.mod.off`. The info line shows the new mod right away, the next match loads it. |
 
 **PLAYERS**
 
@@ -101,7 +102,7 @@ Screenshots of the MAIN, PATCHES, ACCOUNT and PLAYERS tabs are at the top of the
 
 Quick Recovery and Prestige write to your online stats, only in the lobby. Quick Recovery also sets the `rank` stat, which the menus show the level from.
 
-Save, Load and Delete Stats show their result as a PS3 notification when [webMAN MOD](https://github.com/aldostools/webMAN-MOD) is installed (sent to webMAN's `/popup.ps3` on `127.0.0.1`; a plugin in the game can't show XMB notifications itself). Without webMAN the result is shown for a few seconds in the top left corner instead.
+Save, Load and Delete Stats and Change Mod show their result as a PS3 notification when [webMAN MOD](https://github.com/aldostools/webMAN-MOD) is installed (sent to webMAN's `/popup.ps3` on `127.0.0.1`; a plugin in the game can't show XMB notifications itself). Without webMAN the result is shown for a few seconds in the top left corner instead.
 
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.
