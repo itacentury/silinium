@@ -141,13 +141,6 @@ static const DisplayName mapNames[] = {
     {"mp_silo", "Silo"},
 };
 
-static const DisplayName gametypeNames[] = {
-    {"tdm", "Team Deathmatch"}, {"dm", "Free-for-All"},   {"sd", "Search & Destroy"},
-    {"dom", "Domination"},      {"koth", "Headquarters"}, {"ctf", "Capture the Flag"},
-    {"sab", "Sabotage"},        {"dem", "Demolition"},    {"hlnd", "Sticks and Stones"},
-    {"gun", "Gun Game"},        {"shrp", "Sharpshooter"}, {"oic", "One in the Chamber"},
-};
-
 // For the Select Gametype row: the internal name uppercased, except koth and hlnd, which
 // don't read as their modes.
 static const DisplayName gametypeShortNames[] = {
@@ -430,14 +423,14 @@ static const char* lookup_name(const DisplayName* names, int count,
     return internal;
 }
 
-// In the lobby the map and gametype picked for the next match, in game the running ones.
-static const char* session_map(bool inGame) {
-    const char* map = inGame ? "" : dvar_string("ui_mapname");
+// The map and gametype picked in the lobby for the next match.
+static const char* lobby_map() {
+    const char* map = dvar_string("ui_mapname");
     return *map ? map : dvar_string("mapname");
 }
 
-static const char* session_gametype(bool inGame) {
-    const char* gametype = inGame ? "" : dvar_string("ui_gametype");
+static const char* lobby_gametype() {
+    const char* gametype = dvar_string("ui_gametype");
     return *gametype ? gametype : dvar_string("g_gametype");
 }
 
@@ -689,14 +682,14 @@ static void reset_name() { hostMenu.resetNamePending = true; }
 // Both options are lobby only, so these show the picks for the next match.
 static void map_value_text(char* out, int size) {
     const char* map =
-        lookup_name(mapNames, sizeof(mapNames) / sizeof(*mapNames), session_map(false));
+        lookup_name(mapNames, sizeof(mapNames) / sizeof(*mapNames), lobby_map());
     snprintf(out, size, "%s", *map ? map : "-");
 }
 
 static void gametype_value_text(char* out, int size) {
     const char* gametype = lookup_name(
         gametypeShortNames, sizeof(gametypeShortNames) / sizeof(*gametypeShortNames),
-        session_gametype(false));
+        lobby_gametype());
     snprintf(out, size, "%s", *gametype ? gametype : "-");
     for (char* c = out; *c; c++) {
         if (*c >= 'a' && *c <= 'z') {
@@ -1526,86 +1519,20 @@ static void player_clan_tag(int party, bool inGame, int i, char* out) {
     ClanTag_Format(PARTY_MEMBER_CLAN_FEATURE(party, i), cut, "", plain, out);
 }
 
-// The host's tag like player_clan_tag builds it, "" if the host isn't found. The host is
-// found by name, the party host index is unverified. In the lobby both parties are
-// searched, also when the local player isn't the host. out must hold CLAN_TAG_MAX bytes.
-static void host_clan_tag(bool inGame, const char* host, char* out) {
-    out[0] = 0;
-    if (inGame) {
-        if (!CG_CLIENTINFO_BASE) {
-            return;
-        }
-        for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
-            if (!strcmp(CG_CLIENT_NAME(i), host)) {
-                player_clan_tag(0, true, i, out);
-                return;
-            }
-        }
-        return;
-    }
-    static const int parties[] = {T5_LobbyParty, T5_GameParty};
-    for (int p = 0; p < 2; p++) {
-        int party = parties[p];
-        if (!host_menu_party_active(party)) {
-            continue;
-        }
-        for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
-            if (PARTY_MEMBER_USED(party, i) &&
-                !strcmp(PARTY_MEMBER_NAME(party, i), host)) {
-                player_clan_tag(party, false, i, out);
-                return;
-            }
-        }
-    }
-}
-
-// Appends part to the " - " separated line at *length, skipping empty parts.
-static void append_info_part(char* line, int size, int* length, const char* part) {
-    if (!*part || *length >= size) {
-        return;
-    }
-    *length +=
-        snprintf(line + *length, size - *length, "%s%s", *length ? " - " : "", part);
-}
-
-// The info line "host - map - gametype - mod" into line, leaving out empty parts, the
-// host's clan tag into tag (drawn apart, so its ^7 doesn't recolor the rest). The host
-// name loses its color codes, they would recolor map and gametype. Returns the width of
-// both together.
-static float build_info_line(bool inGame, char* tag, char* line, int size) {
-    const char* host = dvar_string("party_hostname");
-    tag[0] = 0;
-    if (*host) {
-        host_clan_tag(inGame, host, tag);
-    }
-    char plainHost[64];
-    strip_color_codes(host, (int)strlen(host), plainHost, sizeof(plainHost));
-    line[0] = 0;
-    int length = 0;
-    append_info_part(line, size, &length, plainHost);
-    append_info_part(
-        line, size, &length,
-        lookup_name(mapNames, sizeof(mapNames) / sizeof(*mapNames), session_map(inGame)));
-    append_info_part(
-        line, size, &length,
-        lookup_name(gametypeNames, sizeof(gametypeNames) / sizeof(*gametypeNames),
-                    session_gametype(inGame)));
-
+// The info line "Mod: <name>" into line. Returns its width.
+static float build_info_line(bool inGame, char* line, int size) {
     // In game the mod of the current match, in the lobby the one the next match will
     // load. Shown without the ".mod" extension. A non-host only knows its own mod, not
     // the server's.
     const char* mod = inGame ? loader.currentModName : lobbyModName;
     const char* label = can_manage_players(inGame) ? "Mod" : "Local mod";
-    char modPart[72];
     size_t len = strlen(mod);
     if (len > 4) {
-        snprintf(modPart, sizeof(modPart), "%s: %.*s", label, (int)(len - 4), mod);
+        snprintf(line, size, "%s: %.*s", label, (int)(len - 4), mod);
     } else {
-        snprintf(modPart, sizeof(modPart), "%s: None", label);
+        snprintf(line, size, "%s: None", label);
     }
-    append_info_part(line, size, &length, modPart);
-    return (*tag ? small_text_width(tag, SMALL_TEXT_PX) : 0) +
-           small_text_width(line, SMALL_TEXT_PX);
+    return small_text_width(line, SMALL_TEXT_PX);
 }
 
 // The rankId (level - 1) and prestige like the lobby list and the scoreboard show them,
@@ -1713,20 +1640,14 @@ static void draw_spaced_text(const char* text, void* textFont, float x, float y,
 }
 
 // Title, info line and the tab bar with activeTab (index in tabs) highlighted.
-static void draw_header(const PanelLayout* layout, const char* tag, const char* info,
-                        int activeTab) {
+static void draw_header(const PanelLayout* layout, const char* info, int activeTab) {
     float x = layout->left + PANEL_PADDING;
     draw_spaced_text("SILINIUM", font, x,
                      text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE), TITLE_SCALE,
                      TITLE_SPACING, white);
 
-    float infoX = x;
     float infoY = small_baseline(layout->top + TITLE_HEIGHT, INFO_HEIGHT, SMALL_TEXT_PX);
-    if (*tag) {
-        draw_small_text(tag, infoX, infoY, SMALL_TEXT_PX, valueColor);
-        infoX += small_text_width(tag, SMALL_TEXT_PX);
-    }
-    draw_small_text(info, infoX, infoY, SMALL_TEXT_PX, valueColor);
+    draw_small_text(info, x, infoY, SMALL_TEXT_PX, valueColor);
 
     // Tab positions relative to the panel's left edge, so a resizing panel doesn't make
     // the underline lag behind.
@@ -2392,9 +2313,8 @@ static void draw_panel(float lineGrow, float expand) {
         snprintf(position, sizeof(position), "%s%i / %i", list,
                  cursor_row(boxMenu, inGame) + 1, visible_option_count(boxMenu, inGame));
     }
-    char tag[CLAN_TAG_MAX];
-    char info[192];
-    float infoWidth = build_info_line(inGame, tag, info, sizeof(info));
+    char info[80];
+    float infoWidth = build_info_line(inGame, info, sizeof(info));
     float footerWidth = small_text_width(controls, SMALL_TEXT_PX) + PANEL_PADDING +
                         small_text_width(position, SMALL_TEXT_PX);
     int width = panel_width((infoWidth > footerWidth ? infoWidth : footerWidth) +
@@ -2457,7 +2377,7 @@ static void draw_panel(float lineGrow, float expand) {
     drawAlpha = 1;
     draw_shader(layout.left, layout.top, layout.width, layout.bottom - layout.top,
                 panelBackground, whiteMaterial);
-    draw_header(&layout, tag, info, tab_index(m));
+    draw_header(&layout, info, tab_index(m));
     draw_footer(&layout, controls, position);
 
     // The previous page's rows fade out quickly, sliding the other way, so the panel
