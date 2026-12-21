@@ -18,7 +18,9 @@
 // As in CenturyPackage; the kill path copes with the very negative health.
 #define LAST_KILL_DAMAGE 10000000
 // Score of one kill: _rank.gsc registers "kill" and "headshot" with 100 in team
-// gametypes and 50 otherwise (dm.gsc again with 50).
+// gametypes and 50 otherwise (dm.gsc again with 50). In FFA checkScoreLimit compares
+// self.score, the gclient score; assists add 1 point each in dm.gsc, but score + kill >=
+// limit stays exact.
 #define TEAM_KILL_SCORE 100
 #define FFA_KILL_SCORE 50
 

@@ -697,10 +697,10 @@
 // level.teamScores[team], int per sessionTeam value: getteamscore (0x30FCC0) returns 0x1216804 / 0x1216808 for the
 // teams 1 / 2, setteamscore (0x30FB80) writes them.
 #define T5_LevelTeamScores 0x1216800
-// Last stand: when the damage takes the health to 0 or below, finishPlayerDamage (0x2D1DF8) only goes into Second
-// Chance while this int is 0, the Second Chance perk bit is set (gclient + 0x52C, 64-bit, bit 26 from the MSB) and
-// gclient + 0x590 is 0. It then sets it to 1 and calls 0x31DBE8, likely the last stand callback. Name inferred
-// ("last stand used this life"), unverified.
+// Last stand: when the damage takes the health to 0 or below, the internal C damage function at 0x2D1DF8 (not the
+// builtin T5_PlayerCmd_finishPlayerDamage) only goes into Second Chance while this int is 0, the Second Chance perk
+// bit is set (gclient + 0x52C, 64-bit, bit 26 from the MSB) and gclient + 0x590 is 0. It then sets it to 1 and calls
+// 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
 
 #define PPC_NOP 0x60000000
