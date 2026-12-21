@@ -623,35 +623,28 @@
 // layout inferred (bo1-re). The ping only updates while the scoreboard is open (stays 0 otherwise, seen on console).
 #define T5_CG_GetLocalClientScore 0x13D1D8
 #define T5_ScorePingOffset 0x0
-// Byte, voice off while set. 0x26D218 sets it to sceNpManagerGetChatRestrictionFlag() != 0 (PSN chat restriction).
-// While set, 0x56AA80 (from the receive path 0x1E1780) no longer hands incoming voice to cellVoiceWriteToIPort and
-// 0x56B3F8 no longer reads the microphone (cellVoiceReadFromOPort); 0x56AD20 then returns 0, likely "not talking"
-// (unverified). The game clears it on its own: StartServer (0x4362BC, 0x43636C), 0x435E34, 0x68E4EC and the voice
-// init (0x56AEF8), all through the setter 0x56A450 except the init. The init (0x56ADF0, loads libvoice) runs only once
-// at boot: main 0x565B30 -> 0x3A48D0 -> 0x3A1468 (likely Com_Init, unverified), before the main loop. The voice
-// removal keeps it at 1: the mic read would otherwise call the stubbed cellVoiceReadFromOPort with its preset size of
-// 0xFF and send that much uninitialized data. ZM: same code (init 0x37F118 from 0x3A00B0, mic read 0x37F628, receive
-// 0x37EDA8), matched by the cellVoice stub callers.
+// Voice chat and video recording removal. Call chains, the other flag writers, why recording looks unreachable and
+// the measured module memory: bo1-re docs/re-journal.md, "Voice chat and runtime module loads" (51-54).
+// Byte, voice off while set (no mic read, incoming voice dropped). The removal keeps it at 1: the mic read would
+// otherwise call the stubbed cellVoiceReadFromOPort with its preset size of 0xFF and send uninitialized data.
 #define T5_Voice_Disabled 0x1B29451
 #define T5_Voice_Disabled_ZM 0x11E5E89
-// (disabled) -> stores the byte to T5_Voice_Disabled. Name inferred, called from all the writers above except the
-// init. Leaf of 4 words (lis, stb, blr, nop); the voice removal turns the lis into a blr.
+// (disabled) -> stores the byte to T5_Voice_Disabled, used by every writer but the init. Leaf of 4 words (lis, stb,
+// blr, nop); the removal turns the lis into a blr.
 #define T5_Voice_SetDisabled 0x56A450
 #define T5_Voice_SetDisabled_ZM 0x37E888
-// Byte, set to 1 as the last store of a successful voice init, guards the voice shutdown (0x56A750, cellVoiceStop ...
-// cellVoiceEnd). Name inferred. Still 0 while the init has not run, which the voice removal checks.
+// Byte, set to 1 as the last store of a successful voice init. Still 0 while the init has not run, which the removal
+// checks. Name inferred.
 #define T5_Voice_Initialized 0x1B29450
 #define T5_Voice_Initialized_ZM 0x11E5E88
-// beq cr6 to the return in 0x56ABF8 (ZM 0x37EF20), taken while T5_Voice_Disabled is 0. The function runs every frame
-// from 0x696D74 (ZM 0x60E9F4) and, once per session when menu_xboxlive is open (marker byte 0x1B29468), otherwise
-// shows XBOXLIVE_VOICECHATRESTRICTED in error_popmenu_party ("chat is restricted by parental controls", seen on the
-// console with the flag kept set). The voice removal makes it an unconditional b to the same return.
+// beq cr6 to the return of the chat restriction check, taken while T5_Voice_Disabled is 0. Otherwise the check shows
+// "chat is restricted by parental controls" once per session; the removal makes it an unconditional b to the return.
 #define T5_Voice_RestrictedPopupCheck 0x56AC78
 #define T5_Voice_RestrictedPopupCheck_ZM 0x37EFA0
 #define T5_Voice_RestrictedPopupSkip 0x56AC1C
 #define T5_Voice_RestrictedPopupSkip_ZM 0x37EF44
-// bl to the sysmodule loader 0x565718 (ZM 0x379760) with id 0x46 (cellVoice) in the voice init. Becomes li r3,0, so
-// the init runs on against the stubbed cellVoice and fills the game's voice state as on success.
+// bl to the sysmodule loader with id 0x46 (cellVoice) in the voice init. Becomes li r3,0, so the init runs on against
+// the stubbed cellVoice and fills the game's voice state as on success.
 #define T5_Voice_Init_LoadModule 0x56AE48
 #define T5_Voice_Init_LoadModule_ZM 0x37F170
 // stb r31 (0, the cellVoiceSetNotifyEventQueue result) to T5_Voice_Disabled in the voice init.
@@ -664,14 +657,9 @@
 #define T5_CellVoice_StubOris 0x658C00B4
 #define T5_CellVoice_StubOris_ZM 0x658C00A4
 #define T5_CellVoice_StubCount 12
-// Video recording, MP only (ZM imports no cellRec and has no recordvid). 0x567390, called from main 0x566150 right
-// after 0x3A48D0 (after the voice init), registers the recordvid command (handler 0x5679C8: start, stop, youtube,
-// low, medium, high) and then tail-calls the sysmodule loader 0x565718 with 0x35 (CELL_SYSMODULE_SYSUTIL_REC), which
-// takes 128 kB of the game's memory (measured). Every cellRec call (Open 0x56785C, QueryMemSize 0x5677BC, Stop
-// 0x5676E8, Close 0x567984 in the callback 0x5678A0; Start has no caller) is guarded by the byte 0x1B28A08, which is
-// BSS and only ever set to 0 (in that callback): no store of a 1 found, so recording looks unreachable in the retail
-// game (unverified, a store through an unresolved base register would be missed). The removal makes 0x567390 return
-// 0 without the load.
+// Video recording, MP only (ZM imports no cellRec). Rec_Init (0x567390) registers recordvid and tail-calls the
+// sysmodule loader with 0x35 (cellRec, 128 kB); the removal makes it return 0 without the load. Recording looks
+// unreachable in the retail game (unverified).
 #define T5_Rec_Init_LoadId 0x5673C4     // li r3,0x35 before the tail call
 #define T5_Rec_Init_LoadModule 0x5673D0 // b 0x565718
 // The 5 cellRec import stubs (Open, Close, Stop, Start, QueryMemSize), contiguous, same form as the cellVoice ones.
