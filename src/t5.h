@@ -28,6 +28,17 @@ t5nhd(popd32, Scr_GetFunction, (const char** pName, int* type));
 // Writes the name of the alphabetically first .mod file in the mp/zm folder to name (""
 // if there is none); count (may be NULL) gets the number of .mod files.
 int find_mod_file(char* name, int* count);
+
+// Longest mod folder name the mod list and mod_file_select accept.
+#define MOD_NAME_MAX 24
+// Other .mod files one mod_file_select disables at most.
+#define MOD_FILE_DISABLE_MAX 16
+// The lowercase subfolders of the mp/zm folder, sorted, at most max. Returns the count.
+int mod_folder_list(char (*names)[MOD_NAME_MAX + 1], int max);
+// Makes folder ("" for none) the only enabled mod: "<folder>.mod" is kept, renamed back
+// from "<folder>.mod.off" or created, every other .mod becomes .mod.off. Returns 0 or the
+// first file system error.
+int mod_file_select(const char* folder);
 void get_or_create_mod_path(char* path);
 int apply_patches();
 // Detects MP/ZM and removes voice chat and video recording. Runs in module_start, before

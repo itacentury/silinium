@@ -2,6 +2,7 @@
 
 #include <cell/error.h>
 #include <cell/fs/cell_fs_file_api.h>
+#include <stdio.h>
 #include <sys/memory.h>
 #include <sys/timer.h>
 
@@ -123,6 +124,148 @@ int find_mod_file(char* name, int* count) {
 
     cellFsClosedir(fd);
     return CELL_FS_SUCCEEDED;
+}
+
+static bool is_lowercase_name(const char* name) {
+    for (const char* c = name; *c; c++) {
+        if (*c >= 'A' && *c <= 'Z') {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Sorted insert like the stats list, names past max are dropped.
+static int insert_mod_name(char (*names)[MOD_NAME_MAX + 1], int count, int max,
+                           const char* name) {
+    int i = count;
+    while (i > 0 && strcmp(names[i - 1], name) > 0) {
+        if (i < max) {
+            strcpy(names[i], names[i - 1]);
+        }
+        i--;
+    }
+    if (i >= max) {
+        return count;
+    }
+    strcpy(names[i], name);
+    return count < max ? count + 1 : count;
+}
+
+int mod_folder_list(char (*names)[MOD_NAME_MAX + 1], int max) {
+    char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
+    sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
+
+    int fd;
+    if (cellFsOpendir(pathMods, &fd) != CELL_FS_SUCCEEDED) {
+        return 0;
+    }
+    int count = 0;
+    CellFsDirent entry;
+    uint64_t read;
+    while (cellFsReaddir(fd, &entry, &read) == CELL_FS_SUCCEEDED && read) {
+        // The game requests canonical (lowercase) names, a folder with capitals would
+        // never be read.
+        if (entry.d_type != CELL_FS_TYPE_DIRECTORY || entry.d_name[0] == '.' ||
+            strlen(entry.d_name) > MOD_NAME_MAX || !is_lowercase_name(entry.d_name)) {
+            continue;
+        }
+        count = insert_mod_name(names, count, max, entry.d_name);
+    }
+    cellFsClosedir(fd);
+    return count;
+}
+
+// "<name>.mod" -> "<name>.mod.off". cellFsRename doesn't replace an existing file, so an
+// older "<name>.mod.off" is removed first.
+static CellFsErrno disable_mod_file(const char* pathMods, const char* fileName) {
+    char from[CELL_FS_MAX_FS_PATH_LENGTH];
+    char to[CELL_FS_MAX_FS_PATH_LENGTH];
+    snprintf(from, sizeof(from), "%s/%s", pathMods, fileName);
+    snprintf(to, sizeof(to), "%s/%s.off", pathMods, fileName);
+    CellFsErrno err = cellFsRename(from, to);
+    if (err == CELL_FS_EEXIST && (err = cellFsUnlink(to)) == CELL_FS_SUCCEEDED) {
+        err = cellFsRename(from, to);
+    }
+    if (err != CELL_FS_SUCCEEDED) {
+        printf(T5ERROR "Cannot rename '%s' to '%s' (0x%08X).", from, to, err);
+    }
+    return err;
+}
+
+// Makes "<folder>.mod" exist: kept if it does, else its ".mod.off" is renamed back, else
+// an empty one is created.
+static CellFsErrno enable_mod_file(const char* pathMods, const char* folder) {
+    char path[CELL_FS_MAX_FS_PATH_LENGTH];
+    char offPath[CELL_FS_MAX_FS_PATH_LENGTH];
+    snprintf(path, sizeof(path), "%s/%s.mod", pathMods, folder);
+    snprintf(offPath, sizeof(offPath), "%s.off", path);
+
+    CellFsStat status;
+    if (cellFsStat(path, &status) == CELL_FS_SUCCEEDED) {
+        return CELL_FS_SUCCEEDED;
+    }
+    CellFsErrno err;
+    if (cellFsStat(offPath, &status) == CELL_FS_SUCCEEDED) {
+        err = cellFsRename(offPath, path);
+        if (err != CELL_FS_SUCCEEDED) {
+            printf(T5ERROR "Cannot rename '%s' to '%s' (0x%08X).", offPath, path, err);
+        }
+        return err;
+    }
+    int fd;
+    err = cellFsOpen(path, CELL_FS_O_CREAT | CELL_FS_O_WRONLY, &fd, NULL, 0);
+    if (err != CELL_FS_SUCCEEDED) {
+        printf(T5ERROR "Cannot create '%s' (0x%08X).", path, err);
+        return err;
+    }
+    cellFsClose(fd);
+    return CELL_FS_SUCCEEDED;
+}
+
+int mod_file_select(const char* folder) {
+    char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
+    sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
+
+    // The new one first, so a load meanwhile always finds a .mod (at worst the old one).
+    CellFsErrno err = CELL_FS_SUCCEEDED;
+    if (*folder && (err = enable_mod_file(pathMods, folder)) != CELL_FS_SUCCEEDED) {
+        return err;
+    }
+
+    char keep[MOD_NAME_MAX + 5];
+    snprintf(keep, sizeof(keep), "%s.mod", folder);
+
+    int fd;
+    err = cellFsOpendir(pathMods, &fd);
+    if (err != CELL_FS_SUCCEEDED) {
+        printf(T5ERROR "Cannot open '%s' (0x%08X).", pathMods, err);
+        return err;
+    }
+    // Renamed only after the directory is closed, so the listing isn't changed while it
+    // is read. More than this many .mod files are left for the next selection.
+    char others[MOD_FILE_DISABLE_MAX][MOD_NAME_MAX + 5];
+    int count = 0;
+    CellFsDirent entry;
+    uint64_t read;
+    while (count < MOD_FILE_DISABLE_MAX &&
+           cellFsReaddir(fd, &entry, &read) == CELL_FS_SUCCEEDED && read) {
+        size_t len = strlen(entry.d_name);
+        if (len <= 4 || len >= sizeof(*others) ||
+            strcmp(entry.d_name + len - 4, ".mod") != 0 || !strcmp(entry.d_name, keep)) {
+            continue;
+        }
+        strcpy(others[count++], entry.d_name);
+    }
+    cellFsClosedir(fd);
+
+    for (int i = 0; i < count; i++) {
+        CellFsErrno renameErr = disable_mod_file(pathMods, others[i]);
+        if (renameErr != CELL_FS_SUCCEEDED && err == CELL_FS_SUCCEEDED) {
+            err = renameErr;
+        }
+    }
+    return err;
 }
 
 void get_or_create_mod_path(char* path) {
