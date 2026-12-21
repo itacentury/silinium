@@ -67,6 +67,8 @@ All sources are in `src/`.
 - `voice_chat.c`: removes voice chat (MP and ZM): the voice init no longer loads libvoice,
   the cellVoice import stubs return 0 and the chat restriction flag stays set. Applied
   from `init_game()`, only if that runs before the game's voice init at boot.
+- `video_record.c`: no longer loads the video recording module cellRec (sysmodule 0x35,
+  MP only), whose recording paths look unreachable in the retail game; its stubs return 0.
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
@@ -107,8 +109,12 @@ All sources are in `src/`.
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.
 - The module's segments take memory in 64 KB pages from the game's budget. Avoid
-  large static buffers. Before `voice_chat.c`, one page too many made the game's runtime
-  load of libvoice fail with ENOMEM (`0x80010004` in the log) and crash in its voice
-  code; libvoice is no longer loaded, but how much headroom that leaves is not measured
-  and the game still loads other modules at runtime.
+  large static buffers. The game loads system modules at runtime from what is left
+  (sysmodule loader 0x565718); one that doesn't fit fails with ENOMEM (`0x80010004` in
+  the log). Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only
+  one fit, so cellRec always failed; growing the module made libvoice fail too, and the
+  game then crashed in its voice code. `voice_chat.c` and `video_record.c` now skip both
+  loads. With the current size (2 text + 2 data pages) 248 kB are free in the main menu;
+  1, 2 and 3 extra pages still booted with 184, 116 and 56 kB left (a match, the store's
+  NP commerce module 0x44 and ZM were not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (4) pages in total.
