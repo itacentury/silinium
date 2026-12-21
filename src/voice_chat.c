@@ -35,6 +35,13 @@ int voice_chat_remove() {
         printf(T5WARNING "The voice init already ran, voice chat stays loaded.");
         return 0;
     }
+    // The init sets Initialized last, but the stubs resolve as soon as its load returns:
+    // patching in between would leave libvoice loaded and feed the rest of the init stubs
+    // that don't fill its out parameters. A load still inside the loader is not caught.
+    if (resolve_import_stub(t5o(CellVoice_Stubs))) {
+        printf(T5WARNING "libvoice is already loaded, voice chat stays loaded.");
+        return 0;
+    }
 
     InstructionPatch patches[VOICE_PATCH_COUNT];
     int count = build_patches(patches);
