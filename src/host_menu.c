@@ -127,10 +127,13 @@ static bool party_can_show_player_count(int party) {
 
 // Rebuilds the lobby's "count/max" string once. A party without members would clear it,
 // and the last call wins, so only a party with members builds it, the LobbyParty first.
+// The GameParty only while no lobby is active: in a lobby someone else hosts it would
+// overwrite the lobby's count with the private party's.
 static void refresh_lobby_player_count() {
     if (party_can_show_player_count(T5_LobbyParty)) {
         Party_UpdatePlayerCountStrings(T5_LobbyParty);
-    } else if (party_can_show_player_count(T5_GameParty)) {
+    } else if (!host_menu_party_active(T5_LobbyParty) &&
+               party_can_show_player_count(T5_GameParty)) {
         Party_UpdatePlayerCountStrings(T5_GameParty);
     }
 }
