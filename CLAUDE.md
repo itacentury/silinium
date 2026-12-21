@@ -119,7 +119,8 @@ All sources are in `src/`.
   the log). Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only
   one fit, so cellRec always failed; growing the module made libvoice fail too, and the
   game then crashed in its voice code. `voice_chat.c` and `video_record.c` now skip both
-  loads. With the current size (2 text + 2 data pages) 248 kB are free in the main menu;
-  1, 2 and 3 extra pages still booted with 184, 116 and 56 kB left (a match, the store's
-  NP commerce module 0x44 and ZM were not measured).
+  loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
+  pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
+  0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
+  3 pages, so about 184 kB should be free now (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
