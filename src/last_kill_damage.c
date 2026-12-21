@@ -100,7 +100,8 @@ static int alive_players(int team) {
         return 0;
     }
     int count = 0;
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    int maxClients = host_menu_max_clients();
+    for (int i = 0; i < maxClients; i++) {
         // A player who left may still have a gentity that looks alive (unverified).
         if (!SV_CLIENT_IN_USE(i)) {
             continue;
