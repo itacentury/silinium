@@ -111,6 +111,16 @@ static void send_private_lobby_party_state(int party) {
     Party_UpdateState(party);
 }
 
+// Max Players sends partystate in any lobby, not in a match. Members take the value from
+// it (0x1FFAE8) and rebuild their count string; seen on the console that a member in a
+// public lobby keeps it, its own stock rules don't set it back.
+static void send_lobby_party_state(int party) {
+    if (Dvar_GetBool("cl_ingame")) {
+        return;
+    }
+    Party_UpdateState(party);
+}
+
 static bool party_can_show_player_count(int party) {
     return host_menu_party_is_local_host(party) && Party_GetMemberCount(party) > 0;
 }
@@ -132,9 +142,10 @@ static void refresh_lobby_player_count() {
 // changes, so rebuild it too, after the partystates (Party_UpdateState rebuilds it for
 // its own party). Members take the host's dvar from partystate (sent at
 // 0x2092D8, set at 0x1FFAE8). In a public lobby a member then runs its own stock rules
-// (0x200A14), and the online stock rules set party_maxplayers themselves (logged on the
-// console), so it would set the value back (traced statically, not seen on a member yet).
-// partystate is therefore only sent in a private match lobby.
+// (0x200A14), which set party_maxplayers themselves (logged on the console), yet it keeps
+// the host's value (seen on two consoles, why is not traced), so the LobbyParty gets
+// partystate in any lobby. The GameParty keeps the private match only path the rename
+// uses too.
 // In game the match start (0x2066A0) fixed sv_maxclients to party_maxplayers; the server
 // loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
 // depend on it, so it stays and party_maxplayers is capped to it. No partystate there:
@@ -163,7 +174,7 @@ static void apply_max_players(bool inGame) {
     Dvar_SetInt(maxPlayers, hostMenu.maxPlayers);
     hostMenu.maxPlayersCapped = false;
     if (host_menu_party_is_local_host(T5_LobbyParty)) {
-        send_private_lobby_party_state(T5_LobbyParty);
+        send_lobby_party_state(T5_LobbyParty);
     }
     if (host_menu_party_is_local_host(T5_GameParty)) {
         send_private_lobby_party_state(T5_GameParty);
