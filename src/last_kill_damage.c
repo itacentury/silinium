@@ -203,6 +203,8 @@ static bool installed;
 bool last_kill_damage_available() { return installed; }
 
 int last_kill_damage_init() {
+    // Also set by anti_freeze_init(), set here so the init order doesn't matter.
+    t5nmi(game_strtol);
     t5nmi(Scr_GetPointerType);
     t5nmi(Scr_GetEntity);
     t5nmhi(PlayerCmd_finishPlayerDamage);
