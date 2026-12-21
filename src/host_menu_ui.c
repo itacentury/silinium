@@ -11,6 +11,7 @@
 
 #include "anti_god_class.h"
 #include "host_menu.h"
+#include "last_kill_damage.h"
 #include "notify.h"
 #include "performance.h"
 #include "t5.h"
@@ -678,6 +679,10 @@ static bool anti_god_classes_visible(const HostMenuOption* option, bool inGame) 
     return anti_god_class_available();
 }
 
+static bool last_kill_damage_visible(const HostMenuOption* option, bool inGame) {
+    return last_kill_damage_available();
+}
+
 static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
 
 // The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll.
@@ -1230,6 +1235,9 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_PATCHES, "Anti Godmode Classes", HOST_MENU_TYPE_BOOL,
                &hostMenu.antiGodClasses, 0, 0, anti_god_classes)
         ->visible = anti_god_classes_visible;
+    add_option(HOST_MENU_PATCHES, "One-Shot Sniper Last Kill", HOST_MENU_TYPE_BOOL,
+               &hostMenu.lastKillDamage, 0, 0, nothing)
+        ->visible = last_kill_damage_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
 

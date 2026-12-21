@@ -667,6 +667,42 @@
 #define T5_CellRec_StubOris 0x658C00B4
 #define T5_CellRec_StubCount 5
 
+// One-Shot Sniper Last Kill (MP only)
+// GSC method self finishPlayerDamage(eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir,
+// sHitLoc, psOffsetTime, boneName), which Callback_PlayerDamage calls with the final damage. It reads its parameters
+// with Scr_GetInt(2), Scr_GetString(4 / 5) and, for a defined attacker, Scr_GetPointerType(1) == T5_VarEntity and
+// Scr_GetEntity(1). The entref arrives in r3 with the entity number in bits 32 - 47 and the class in bits 16 - 31
+// (sldi 16, lhz at 0x2D1380 / 0x2D1328, "not an entity" unless the class is 0; PlayerCmd_suicide does the same).
+#define T5_PlayerCmd_finishPlayerDamage 0x2D1318
+#define T5_Scr_GetPointerType 0x5D20F8   // (index, inst) -> object type, errors unless the type is T5_VarPointer
+#define T5_Scr_GetEntity 0x354F68        // (index) -> gentity_t*, errors with "not an entity"
+#define T5_VarPointer 1
+#define T5_VarInteger 6                  // Scr_GetInt reads the value directly for this type
+#define T5_VarEntity 0x13                // object type of an entity
+// scrVmPub of the server instance (stride 0x4320 per instance) as Scr_GetInt reads it: top at +0x10, parameter
+// count at +0x1C; parameter i is top[-i], an 8-byte VariableValue {value, type}. Names from CoD4 (unverified).
+#define T5_ScrVmPubTop 0x1E97F44
+#define T5_ScrVmPubOutparamcount 0x1E97F50
+#define T5_VariableValueStackSize 8
+// gclient_t fields. score and its offset come from the client script field table (0xB32A08), sessionState and
+// sessionTeam from the setters of the sessionstate / sessionteam fields (0x2BFE10 / 0x2C0238): sessionState 0 =
+// playing (checked first, the error message lists playing, dead, spectator, intermission); sessionTeam 1 / 2 for the
+// two team constants getteamscore accepts, 0 none (team values as in the IW engines, unverified).
+#define T5_GClientScoreOffset 0x2878
+#define T5_GClientSessionStateOffset 0x26F8
+#define T5_SessionStatePlaying 0
+#define T5_GClientTeamOffset 0x27CC
+#define T5_TeamAxis 1
+#define T5_TeamAllies 2
+// level.teamScores[team], int per sessionTeam value: getteamscore (0x30FCC0) returns 0x1216804 / 0x1216808 for the
+// teams 1 / 2, setteamscore (0x30FB80) writes them.
+#define T5_LevelTeamScores 0x1216800
+// Last stand: when the damage takes the health to 0 or below, the internal C damage function at 0x2D1DF8 (not the
+// builtin T5_PlayerCmd_finishPlayerDamage) only goes into Second Chance while this int is 0, the Second Chance perk
+// bit is set (gclient + 0x52C, 64-bit, bit 26 from the MSB) and gclient + 0x590 is 0. It then sets it to 1 and calls
+// 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
+#define T5_GClientLastStandOffset 0x2A30
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000

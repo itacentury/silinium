@@ -79,6 +79,9 @@ All sources are in `src/`.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).
+- `last_kill_damage.c`: One-Shot Sniper Last Kill, hooks the GSC builtin
+  `finishPlayerDamage` and raises the damage parameter on the script stack for the
+  last kill of SnD / TDM / FFA (MP host only).
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
@@ -116,7 +119,8 @@ All sources are in `src/`.
   the log). Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only
   one fit, so cellRec always failed; growing the module made libvoice fail too, and the
   game then crashed in its voice code. `voice_chat.c` and `video_record.c` now skip both
-  loads. With the current size (2 text + 2 data pages) 248 kB are free in the main menu;
-  1, 2 and 3 extra pages still booted with 184, 116 and 56 kB left (a match, the store's
-  NP commerce module 0x44 and ZM were not measured).
+  loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
+  pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
+  0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
+  3 pages, so about 184 kB should be free now (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.

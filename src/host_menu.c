@@ -14,6 +14,7 @@
 #include "cshook.h"
 #include "friend_party.h"
 #include "host_menu_ui.h"
+#include "last_kill_damage.h"
 #include "np_cache.h"
 #include "party_map.h"
 #include "performance.h"
@@ -1242,6 +1243,12 @@ int host_menu_init() {
     if ((res = anti_god_class_init()) < 0) {
         hostMenu.antiGodClasses = false;
         printf(T5ERROR "Anti Godmode Classes init failed (0x%08X), hid the option.", res);
+    }
+    // Optional, the menu works without it.
+    if ((res = last_kill_damage_init()) < 0) {
+        hostMenu.lastKillDamage = false;
+        printf(T5ERROR "One-Shot Sniper Last Kill init failed (0x%08X), hid the option.",
+               res);
     }
 
     sys_ppu_thread_t id;
