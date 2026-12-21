@@ -98,6 +98,7 @@ t5nd(void*, Material_RegisterHandle, (const char* name, int imageTrack));
 t5nd(void, Party_KickMember, (int party, int memberIndex, const char* reason));
 t5nd(int, Live_IsLocalXuid, (uint64_t xuid));
 t5nd(void, Party_UpdateState, (int party));
+t5nd(void, Party_UpdatePlayerCountStrings, (int party));
 t5nd(void, Party_BanName, (const char* name));
 t5nd(int, Party_IsBanned, (const char* name));
 t5nd(void, ClanTag_Format,

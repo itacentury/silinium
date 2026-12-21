@@ -86,6 +86,11 @@
 // local player hosts it (0x1E7068), then copies ui_mapname / ui_gametype into the party (0x1EAE70 / 0x1EAE38) and
 // sends partystate, which carries both to the members. Name inferred.
 #define T5_Party_UpdateState 0x207770
+// (party) formats MENU_LOBBYPLAYERCOUNT ("count/max") from party_playerCount and party_maxplayers into the string
+// dvars party_lobbyPlayerCount / party_partyPlayerCount (0x21B2B8 - 0x21B308), which the lobby menus show. Only
+// Party_UpdateState (0x2077CC) and Party_SendPartyState (0x209430) call it, besides joins and leaves, so a changed
+// party_maxplayers shows up only after it runs again. Name inferred.
+#define T5_Party_UpdatePlayerCountStrings 0x21B278
 // Members of a private match take the map and gametype from partystate as strings (Com_SessionModeIs(3) at 0x2003C8).
 // In a public online game they ignore them: the host sends the 8 playlist rotation indices of the LobbyParty map ring
 // (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets ui_mapname / ui_gametype from the
@@ -290,7 +295,10 @@
 // dvar_modifiedFlags: Dvar_SetVariant ORs the flags of a changed dvar in (0x4C8788). While connected the client frame
 // (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set, then clears it (0x1C7B48).
 #define T5_DvarModifiedFlags 0x18F019C
-#define T5_PlaylistEntries 0x18950B8 // 64 entries of 0x98: +0x00 rule string, +0x58 int
+#define T5_PlaylistEntries 0x18950B8 // 64 entries of 0x98: +0x00 rule string
+// int, the playlist key "maxparty" (parser 0x445CD0): the largest party that may search for the playlist, read only
+// through 0x43F398 (debug string "GetPlaylistMaxPartySize() = %d"). Not the lobby's player limit.
+#define T5_PlaylistMaxPartyOffset 0x58
 #define T5_PlaylistMax 64
 // int, first rotation entry (T5_PlaylistRotationEntries) of the playlist. 0x440910 and 0x43F020 address the table
 // from 0x18950A8, so these are +0x54 / +0x58 there.

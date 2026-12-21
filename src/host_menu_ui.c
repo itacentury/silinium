@@ -525,7 +525,7 @@ static void set_max_players() {
         // apply or playlist reload).
         if (rules != playlistRuleBuffer[i]) {
             savedPlaylistRules[i] = rules;
-            savedPlaylistMax[i] = *(int*)(PLAYLIST_ENTRY(i) + 0x58);
+            savedPlaylistMax[i] = *(int*)(PLAYLIST_ENTRY(i) + T5_PlaylistMaxPartyOffset);
         }
 
         int len = snprintf(playlistRuleBuffer[i], sizeof(playlistRuleBuffer[i]),
@@ -535,11 +535,11 @@ static void set_max_players() {
             // Too long for our buffer: keep the game's rules untouched rather than cut
             // them off.
             *(const char**)PLAYLIST_ENTRY(i) = savedPlaylistRules[i];
-            *(int*)(PLAYLIST_ENTRY(i) + 0x58) = savedPlaylistMax[i];
+            *(int*)(PLAYLIST_ENTRY(i) + T5_PlaylistMaxPartyOffset) = savedPlaylistMax[i];
             continue;
         }
 
-        *(int*)(PLAYLIST_ENTRY(i) + 0x58) = HOST_MENU_MAX_CLIENTS;
+        *(int*)(PLAYLIST_ENTRY(i) + T5_PlaylistMaxPartyOffset) = HOST_MENU_MAX_CLIENTS;
         *(char**)PLAYLIST_ENTRY(i) = playlistRuleBuffer[i];
         applied = true;
     }
