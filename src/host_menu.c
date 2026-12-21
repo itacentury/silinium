@@ -1247,7 +1247,7 @@ int host_menu_init() {
     // Optional, the menu works without it.
     if ((res = last_kill_damage_init()) < 0) {
         hostMenu.lastKillDamage = false;
-        printf(T5ERROR "Last Kill Sniper Damage init failed (0x%08X), hid the option.",
+        printf(T5ERROR "One-Shot Sniper Last Kill init failed (0x%08X), hid the option.",
                res);
     }
 

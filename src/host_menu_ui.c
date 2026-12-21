@@ -1235,7 +1235,7 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_PATCHES, "Anti Godmode Classes", HOST_MENU_TYPE_BOOL,
                &hostMenu.antiGodClasses, 0, 0, anti_god_classes)
         ->visible = anti_god_classes_visible;
-    add_option(HOST_MENU_PATCHES, "Last Kill Sniper Damage", HOST_MENU_TYPE_BOOL,
+    add_option(HOST_MENU_PATCHES, "One-Shot Sniper Last Kill", HOST_MENU_TYPE_BOOL,
                &hostMenu.lastKillDamage, 0, 0, nothing)
         ->visible = last_kill_damage_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,

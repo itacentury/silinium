@@ -79,7 +79,7 @@ All sources are in `src/`.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).
-- `last_kill_damage.c`: Last Kill Sniper Damage, hooks the GSC builtin
+- `last_kill_damage.c`: One-Shot Sniper Last Kill, hooks the GSC builtin
   `finishPlayerDamage` and raises the damage parameter on the script stack for the
   last kill of SnD / TDM / FFA (MP host only).
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),

@@ -667,7 +667,7 @@
 #define T5_CellRec_StubOris 0x658C00B4
 #define T5_CellRec_StubCount 5
 
-// Last kill sniper damage (MP only)
+// One-Shot Sniper Last Kill (MP only)
 // GSC method self finishPlayerDamage(eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir,
 // sHitLoc, psOffsetTime, boneName), which Callback_PlayerDamage calls with the final damage. It reads its parameters
 // with Scr_GetInt(2), Scr_GetString(4 / 5) and, for a defined attacker, Scr_GetPointerType(1) == T5_VarEntity and
