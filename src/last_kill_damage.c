@@ -181,8 +181,14 @@ void PlayerCmd_finishPlayerDamage_Hook(uint64_t entref) {
     // Marks Second Chance as used for this one hit, so the victim dies right away.
     int lastStand = GCLIENT_LAST_STAND(victim);
     GCLIENT_LAST_STAND(victim) = 1;
+    // A GSC runtime error in the builtin (a mod passing bad later parameters) longjmps
+    // out of the trampoline and skips the restore, so the flag stays set for that life.
+    // The stock Callback_PlayerDamage never does this; accepted as a known edge case.
     PlayerCmd_finishPlayerDamage_Trampoline(entref);
-    GCLIENT_LAST_STAND(victim) = lastStand;
+    // Keeps a value the game wrote during the kill.
+    if (GCLIENT_LAST_STAND(victim) == 1) {
+        GCLIENT_LAST_STAND(victim) = lastStand;
+    }
 }
 
 static bool installed;
