@@ -111,11 +111,26 @@ static void send_private_lobby_party_state(int party) {
     Party_UpdateState(party);
 }
 
+static bool party_can_show_player_count(int party) {
+    return host_menu_party_is_local_host(party) && Party_GetMemberCount(party) > 0;
+}
+
+// Rebuilds the lobby's "count/max" string once. A party without members would clear it,
+// and the last call wins, so only a party with members builds it, the LobbyParty first.
+static void refresh_lobby_player_count() {
+    if (party_can_show_player_count(T5_LobbyParty)) {
+        Party_UpdatePlayerCountStrings(T5_LobbyParty);
+    } else if (party_can_show_player_count(T5_GameParty)) {
+        Party_UpdatePlayerCountStrings(T5_GameParty);
+    }
+}
+
 // The rule strings of Max Players only run in Playlist_SetRotationEntry (0x440910) on the
 // next map or playlist change, while the party join check (0x213608) reads the
 // party_maxplayers dvar, so set it right away. The lobby shows the string dvar
 // party_lobbyPlayerCount, which Party_UpdatePlayerCountStrings only rebuilds on party
-// changes, so rebuild it too. Members take the host's dvar from partystate (sent at
+// changes, so rebuild it too, after the partystates (Party_UpdateState rebuilds it for
+// its own party). Members take the host's dvar from partystate (sent at
 // 0x2092D8, set at 0x1FFAE8). In a public lobby a member then runs its own stock rules
 // (0x200A14), and the online stock rules set party_maxplayers themselves (logged on the
 // console), so it would set the value back (traced statically, not seen on a member yet).
@@ -148,13 +163,12 @@ static void apply_max_players(bool inGame) {
     Dvar_SetInt(maxPlayers, hostMenu.maxPlayers);
     hostMenu.maxPlayersCapped = false;
     if (host_menu_party_is_local_host(T5_LobbyParty)) {
-        Party_UpdatePlayerCountStrings(T5_LobbyParty);
         send_private_lobby_party_state(T5_LobbyParty);
     }
     if (host_menu_party_is_local_host(T5_GameParty)) {
-        Party_UpdatePlayerCountStrings(T5_GameParty);
         send_private_lobby_party_state(T5_GameParty);
     }
+    refresh_lobby_player_count();
 }
 
 void host_menu_set_local_name(const char* name) {
@@ -1104,6 +1118,7 @@ static void init_host_menu_offsets() {
     t5nmi(Live_IsLocalXuid);
     t5nmi(Party_UpdateState);
     t5nmi(Party_UpdatePlayerCountStrings);
+    t5nmi(Party_GetMemberCount);
     t5nmi(Party_BanName);
     t5nmi(Party_IsBanned);
     t5nmi(ClanTag_Format);

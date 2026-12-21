@@ -89,8 +89,12 @@
 // (party) formats MENU_LOBBYPLAYERCOUNT ("count/max") from party_playerCount and party_maxplayers into the string
 // dvars party_lobbyPlayerCount / party_partyPlayerCount (0x21B2B8 - 0x21B308), which the lobby menus show. Only
 // Party_UpdateState (0x2077CC) and Party_SendPartyState (0x209430) call it, besides joins and leaves, so a changed
-// party_maxplayers shows up only after it runs again. Name inferred.
+// party_maxplayers shows up only after it runs again. A party without members (T5_Party_GetMemberCount 0) sets both
+// dvars to "" (0x21B478), and the game calls it for either party, so the last call decides. Name inferred.
 #define T5_Party_UpdatePlayerCountStrings 0x21B278
+// (party) 0 unless the party has +0x5718 and +0x5714 set, else the members with a status above 2 (+0x11B0, stride
+// 0x220). Name inferred.
+#define T5_Party_GetMemberCount 0x1E6748
 // Members of a private match take the map and gametype from partystate as strings (Com_SessionModeIs(3) at 0x2003C8).
 // In a public online game they ignore them: the host sends the 8 playlist rotation indices of the LobbyParty map ring
 // (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets ui_mapname / ui_gametype from the
