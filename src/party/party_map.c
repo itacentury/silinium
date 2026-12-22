@@ -71,15 +71,6 @@ static void prune_closed_map_sync_menus(void* uiContext) {
     mapSyncMenuCount = kept;
 }
 
-// Binds the sync to the menu Menus_OpenByName just pushed. If the stack did not grow
-// (menu not found, or the stack layout is wrong), the sync is not armed at all, so it
-// can never stay bound to a lobby menu. The first new entry is bound, not the top: a
-// menu the select menu's onOpen opens would sit above it. That relies on
-// Menus_OpenByName pushing the menu before running onOpen, as in CoD4 (unverified).
-// The current selection counts as synced when the sync arms, so partystate only goes
-// out on a real change; arming a second menu keeps the baseline, so a change made in the
-// first is not swallowed. Without a hosted party the baseline would belong to no lobby
-// and could send partystate in the next one the player hosts.
 void party_map_arm_sync(void* uiContext, int openMenuCountBefore) {
     if (!host_menu_party_is_local_host(T5_LobbyParty) &&
         !host_menu_party_is_local_host(T5_GameParty)) {
@@ -105,15 +96,19 @@ void party_map_arm_sync(void* uiContext, int openMenuCountBefore) {
     mapSyncMenus[mapSyncMenuCount++] = menu;
 }
 
-// Members only read the map from the party's rotation ring here, see
-// T5_Com_IsPublicOnlineGame. Wager matches look up the playlist differently, so they are
-// left alone.
+/**
+ * Members only read the map from the party's rotation ring here, see
+ * T5_Com_IsPublicOnlineGame. Wager matches look up the playlist differently, so they are
+ * left alone.
+ */
 static bool party_map_uses_rotation_ring() {
     return Com_IsPublicOnlineGame() && !Dvar_GetBool("xblive_wagermatch");
 }
 
-// The ui_gametype value of a rotation entry, resolved like 0x440910 does. The raw
-// playlist name if the table does not have it (the game would stop with an error there).
+/**
+ * The ui_gametype value of a rotation entry, resolved like 0x440910 does. The raw
+ * playlist name if the table does not have it (the game would stop with an error there).
+ */
 static const char* rotation_entry_gametype(int entry) {
     const char* playlistName = PLAYLIST_ROTATION_GAMETYPE(entry);
     if (!playlistName) {
@@ -128,9 +123,11 @@ static const char* rotation_entry_gametype(int entry) {
     return playlistName;
 }
 
-// Index of the map in the rotation of the playlist slot, preferring the entry with the
-// gametype as well. -1 if the map is not in the rotation, or only with another gametype
-// while requireGametype is set.
+/**
+ * Index of the map in the rotation of the playlist slot, preferring the entry with the
+ * gametype as well. -1 if the map is not in the rotation, or only with another gametype
+ * while requireGametype is set.
+ */
 static int playlist_slot_rotation_index(int slot, const char* map, const char* gametype,
                                         bool requireGametype) {
     int count = PLAYLIST_ROTATION_COUNT(slot);
@@ -153,8 +150,10 @@ static int playlist_slot_rotation_index(int slot, const char* map, const char* g
     return requireGametype ? -1 : mapOnly;
 }
 
-// Slot of the playlist (the playlist dvar's value), counted over the slots with a
-// rotation like 0x43F020 does. -1 if there is none.
+/**
+ * Slot of the playlist (the playlist dvar's value), counted over the slots with a
+ * rotation like 0x43F020 does. -1 if there is none.
+ */
 static int playlist_slot(int playlist) {
     int rank = 0;
     for (int slot = 0; slot < T5_PlaylistMax; slot++) {
@@ -168,7 +167,7 @@ static int playlist_slot(int playlist) {
     return -1;
 }
 
-// How many rotation entries of the playlist slot have the gametype.
+/** How many rotation entries of the playlist slot have the gametype. */
 static int playlist_slot_gametype_matches(int slot, const char* gametype) {
     int count = PLAYLIST_ROTATION_COUNT(slot);
     int first = PLAYLIST_ROTATION_FIRST(slot);
@@ -182,17 +181,21 @@ static int playlist_slot_gametype_matches(int slot, const char* gametype) {
     return matches;
 }
 
-// The COD Points a member must have for the playlist. Members that came in through a
-// normal playlist have 0 in the party the check reads (see T5_PlaylistWagerCostOffset1),
-// so a playlist that costs anything drops them.
+/**
+ * The COD Points a member must have for the playlist. Members that came in through a
+ * normal playlist have 0 in the party the check reads (see T5_PlaylistWagerCostOffset1),
+ * so a playlist that costs anything drops them.
+ */
 static int playlist_slot_wager_cost(int slot) {
     return PLAYLIST_WAGER_COST1(slot) + PLAYLIST_WAGER_COST2(slot);
 }
 
-// The playlist other than current whose rotation has the map with the gametype and the
-// largest share of that gametype, so a playlist of only that mode wins over mixed ones
-// like Mosh Pit. Wager playlists that cost COD Points are left out. Its rotation index
-// goes into index. -1 if there is none.
+/**
+ * The playlist other than current whose rotation has the map with the gametype and the
+ * largest share of that gametype, so a playlist of only that mode wins over mixed ones
+ * like Mosh Pit. Wager playlists that cost COD Points are left out. Its rotation index
+ * goes into index. -1 if there is none.
+ */
 static int find_playlist_with_rotation(int current, const char* map, const char* gametype,
                                        int* index) {
     int best = -1;
@@ -224,7 +227,7 @@ static int find_playlist_with_rotation(int current, const char* map, const char*
 
 #define GAMETYPES_TABLE "mp/gametypesTable.csv"
 
-// A table cell as a number, -1 if it isn't one.
+/** A table cell as a number, -1 if it isn't one. */
 static int table_number(const char* cell) {
     if (!cell || !*cell) {
         return -1;
@@ -239,7 +242,7 @@ static int table_number(const char* cell) {
     return value;
 }
 
-// The game's own list stops at maxnum_gametype, the wager gametypes come after it.
+/** The game's own list stops at maxnum_gametype, the wager gametypes come after it. */
 static bool gametype_is_wager(const char* gametype) {
     void* table = NULL;
     StringTable_Find(GAMETYPES_TABLE, &table);
@@ -251,10 +254,12 @@ static bool gametype_is_wager(const char* gametype) {
     return index >= 0 && standardCount >= 0 && index >= standardCount;
 }
 
-// The playlist the matchmaking session was offered in before the host menu switched the
-// playlist, -1 while none is kept. The switch stays for the following matches (their
-// rules and the rotation after them come from it), only the session keeps being offered
-// in this playlist, in the lobby and in game, so players searching it keep finding it.
+/**
+ * The playlist the matchmaking session was offered in before the host menu switched the
+ * playlist, -1 while none is kept. The switch stays for the following matches (their
+ * rules and the rotation after them come from it), only the session keeps being offered
+ * in this playlist, in the lobby and in game, so players searching it keep finding it.
+ */
 static int matchmakingPlaylist = -1;
 
 typedef enum {
@@ -274,9 +279,11 @@ static void push_party_rotation_index(int party, int index) {
     Playlist_SetRotationEntry(0, index);
 }
 
-// A wager gametype only in playlists that cost COD Points: the host plays it without a
-// playlist switch, the members keep their mode. A new map still goes out through the
-// current playlist's rotation, with whatever gametype it has there.
+/**
+ * A wager gametype only in playlists that cost COD Points: the host plays it without a
+ * playlist switch, the members keep their mode. A new map still goes out through the
+ * current playlist's rotation, with whatever gametype it has there.
+ */
 static RotationResult push_party_map_keep_gametype(int party, int slot, const char* map,
                                                    const char* gametype,
                                                    bool mapChanged) {
@@ -303,10 +310,12 @@ static RotationResult push_party_map_keep_gametype(int party, int slot, const ch
     return ROTATION_HOST_GAMETYPE;
 }
 
-// Pushes the rotation index like the game's own rotation (0x1F0268) and applies the entry
-// to the host as well, so the host's ui_gametype matches what members get. If only
-// another playlist has the selection in its rotation, the host switches to it: partystate
-// carries the playlist with the ring, so members resolve the index in the same playlist.
+/**
+ * Pushes the rotation index like the game's own rotation (0x1F0268) and applies the entry
+ * to the host as well, so the host's ui_gametype matches what members get. If only
+ * another playlist has the selection in its rotation, the host switches to it: partystate
+ * carries the playlist with the ring, so members resolve the index in the same playlist.
+ */
 static RotationResult push_party_rotation_map(int party, const char* map,
                                               const char* gametype, bool mapChanged) {
     dvar_s* playlistDvar = Dvar_FindVar("playlist");
@@ -408,7 +417,7 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
 static bool wagerMatchForced;
 static bool wagerMatchOriginal;
 static bool wagerMatchSeenInGame;
-// The g_gametype last checked in this game, empty outside of it.
+/** The g_gametype last checked in this game, empty outside of it. */
 static char wagerMatchCheckedGametype[64];
 
 static bool wager_match_wanted() {
@@ -439,7 +448,6 @@ static void restore_wager_match() {
            wagerMatchOriginal);
 }
 
-// Before the gametype scripts run, they read xblive_wagermatch at their start.
 void party_map_on_server_scripts_loaded() {
     if (wager_match_wanted()) {
         force_wager_match();
@@ -448,15 +456,6 @@ void party_map_on_server_scripts_loaded() {
     }
 }
 
-// The host forces it on the server script load already
-// (party_map_on_server_scripts_loaded), members once they are in the game. Restored after
-// the match, not before it: the host loads the scripts before it is in the game, with
-// sv_running already set. Without sv_running a load that never reached the game was
-// aborted, the forced value must not stay for the next (possibly public wager) match.
-// The check (a stringtable lookup) runs only when g_gametype differs from the last
-// checked one, not every frame. Not only once when entering the game: a member may
-// receive g_gametype after cl_ingame is set (unverified). It may then still hold the
-// previous match's gametype, a force made from it is undone once the real one arrives.
 void party_map_update_wager_match(bool inGame) {
     if (!inGame) {
         wagerMatchCheckedGametype[0] = '\0';
@@ -482,12 +481,6 @@ void party_map_update_wager_match(bool inGame) {
     }
 }
 
-// The game writes the session's playlist again from the playlist dvar at the match start
-// (0x20D420) and when it recreates the session, the switched one would then hide the
-// lobby from the original playlist, so it is checked every frame, in game as well.
-// Whether LobbyParty stays active and hosted during the match is unverified: while
-// loading and in game the running server stands for hosting, only without it does the
-// lobby decide that the host left.
 void party_map_keep_matchmaking_playlist(bool inGame) {
     if (matchmakingPlaylist < 0) {
         return;
@@ -519,10 +512,6 @@ void party_map_keep_matchmaking_playlist(bool inGame) {
            matchmakingPlaylist);
 }
 
-// The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
-// table has right after it. Adds the following indices like UI_AssetCache does, in the
-// table's order: the menu looks description and icon up by list index. UI_AssetCache may
-// load the list again, so this runs before every open.
 void party_map_extend_gametype_list() {
     void* table = NULL;
     StringTable_Find(GAMETYPES_TABLE, &table);

@@ -9,33 +9,35 @@
 #include "offsets.h"
 #include "utils.h"
 
-#define NP_CACHE_MAX_ENTRIES 100  // PSN friends list limit
+#define NP_CACHE_MAX_ENTRIES 100  ///< PSN friends list limit
 #define NP_CACHE_TTL_MS 1000
 
-// The game clears 0x188 bytes before each call, the SDK struct has to match.
+/** The game clears 0x188 bytes before each call, the SDK struct has to match. */
 typedef char NpCacheDetailsSizeCheck[sizeof(SceNpBasicPresenceDetails) == 0x188 ? 1 : -1];
 
-// Every caller (see T5_Np_GetFriendPresenceByNpId) reads only the first 16 bytes of
-// data, the game's own presence blob, so only those are kept (from disassembly). The
-// whole struct per entry would add ~40 KB of BSS: the module's segments take memory in
-// 64 KB pages from the game's budget (see the memory note in CLAUDE.md). For the same
-// reason the time is kept in 32 bits.
+/**
+ * Every caller (see T5_Np_GetFriendPresenceByNpId) reads only the first 16 bytes of
+ * data, the game's own presence blob, so only those are kept (from disassembly). The
+ * whole struct per entry would add ~40 KB of BSS: the module's segments take memory in
+ * 64 KB pages from the game's budget (see the memory note in CLAUDE.md). For the same
+ * reason the time is kept in 32 bits.
+ */
 #define NP_CACHE_DATA_SIZE 16
 
 typedef struct NpCacheEntry {
     char handle[SCE_NET_NP_ONLINEID_MAX_LENGTH];
-    uint32_t time;  // ms, 0 = unused
+    uint32_t time;  ///< ms, 0 = unused
     int result;
     uint8_t data[NP_CACHE_DATA_SIZE];
 } NpCacheEntry;
 
-// Only used on the main thread.
+/** Only used on the main thread. */
 static NpCacheEntry entries[NP_CACHE_MAX_ENTRIES];
 
-// Wraps after ~49 days, which only makes one eviction pick a newer entry.
+/** Wraps after ~49 days, which only makes one eviction pick a newer entry. */
 static uint32_t now_ms() { return (uint32_t)(sys_time_get_system_time() / 1000); }
 
-// The entry for the id, or the one to reuse for it: a free one, else the oldest.
+/** The entry for the id, or the one to reuse for it: a free one, else the oldest. */
 static NpCacheEntry* find_entry(const SceNpId* npId, bool* found) {
     NpCacheEntry* oldest = &entries[0];
     for (int i = 0; i < NP_CACHE_MAX_ENTRIES; i++) {
@@ -79,13 +81,6 @@ int Np_GetFriendPresenceByNpId_Hook(const SceNpId* npId,
     return result;
 }
 
-// The launcher runs before the game loads the NP library, the import slot is still 0
-// then, so the hook waits until it is resolved. Installed on the main thread, which is
-// also where the friends menu calls the stub; another thread calling it while the two
-// stub instructions are rewritten could only collide in that one frame (unverified).
-// The trampoline keeps the OPD resolved here: the game never unloads SYSUTIL_NP, its
-// only cellSysmoduleUnloadModule calls are NP_COMMERCE2 (0x677BF0) and NP_TROPHY
-// (0x692BE8) (bo1-re).
 void np_cache_update() {
     static bool done;
     if (done || !resolve_import_stub(T5_Np_GetFriendPresenceByNpId)) {
