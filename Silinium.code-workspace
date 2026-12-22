@@ -44,8 +44,17 @@
                 "type": "shell",
                 "command": "uv run build.py debug",
                 "problemMatcher": {
-                    "base": "$gcc",
-                    "fileLocation": ["relative", "${workspaceFolder}"]
+                    "owner": "gcc",
+                    "source": "gcc",
+                    "fileLocation": ["relative", "${workspaceFolder}"],
+                    "pattern": {
+                        "regexp": "^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+                        "file": 1,
+                        "line": 2,
+                        "column": 3,
+                        "severity": 4,
+                        "message": 5
+                    }
                 },
                 "group": "build"
             },
@@ -54,8 +63,17 @@
                 "type": "shell",
                 "command": "uv run build.py release",
                 "problemMatcher": {
-                    "base": "$gcc",
-                    "fileLocation": ["relative", "${workspaceFolder}"]
+                    "owner": "gcc",
+                    "source": "gcc",
+                    "fileLocation": ["relative", "${workspaceFolder}"],
+                    "pattern": {
+                        "regexp": "^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+                        "file": 1,
+                        "line": 2,
+                        "column": 3,
+                        "severity": 4,
+                        "message": 5
+                    }
                 },
                 "group": "build"
             },
@@ -65,8 +83,17 @@
                 "type": "shell",
                 "command": "uv run build.py debug hen",
                 "problemMatcher": {
-                    "base": "$gcc",
-                    "fileLocation": ["relative", "${workspaceFolder}"]
+                    "owner": "gcc",
+                    "source": "gcc",
+                    "fileLocation": ["relative", "${workspaceFolder}"],
+                    "pattern": {
+                        "regexp": "^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+                        "file": 1,
+                        "line": 2,
+                        "column": 3,
+                        "severity": 4,
+                        "message": 5
+                    }
                 },
                 "group": "build"
             },
@@ -75,8 +102,17 @@
                 "type": "shell",
                 "command": "uv run build.py release hen",
                 "problemMatcher": {
-                    "base": "$gcc",
-                    "fileLocation": ["relative", "${workspaceFolder}"]
+                    "owner": "gcc",
+                    "source": "gcc",
+                    "fileLocation": ["relative", "${workspaceFolder}"],
+                    "pattern": {
+                        "regexp": "^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+                        "file": 1,
+                        "line": 2,
+                        "column": 3,
+                        "severity": 4,
+                        "message": 5
+                    }
                 },
                 "group": "build"
             },
