@@ -11,7 +11,7 @@
 #include <string.h>
 
 #include "host_menu_internal.h"
-#include "performance.h"
+#include "tools/performance.h"
 
 // Overlay bar in screen units, from a 1280x720 mockup, slightly enlarged for SMALL_FONT
 // after a test on a console (720p); start values. Text heights are SMALL_FONT px.

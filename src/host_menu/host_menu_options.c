@@ -13,9 +13,9 @@
 #include <string.h>
 #include <sys/timer.h>
 
-#include "anti_god_class.h"
+#include "gameplay/last_kill_damage.h"
 #include "host_menu_internal.h"
-#include "last_kill_damage.h"
+#include "protection/anti_god_class.h"
 #include "t5.h"
 #include "utils.h"
 
