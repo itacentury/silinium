@@ -6,8 +6,8 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
-#include "host_menu.h"
-#include "host_menu_ui.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
 #include "notify.h"
 #include "offsets.h"
 

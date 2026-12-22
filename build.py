@@ -52,6 +52,8 @@ CLANG_FORMAT_VERSION = "20"
 RUFF_VERSION = "0.17.8"
 
 CFLAGS = (
+    # Sources in subfolders include headers from src/; the commands run from REPO_ROOT.
+    "-Isrc",
     "-std=c99",
     "-ffunction-sections",
     "-fdata-sections",
@@ -97,6 +99,21 @@ def log(message: str) -> None:
     print(f"# {message}", flush=True)
 
 
+def source_files(*patterns: str) -> list[Path]:
+    """Files under SRC_DIR, its subfolders included, in a stable order."""
+    return sorted(path for pattern in patterns for path in SRC_DIR.rglob(pattern))
+
+
+def unity_parts() -> set[Path]:
+    """Sources that another source #includes, compiled only through it (unity build)."""
+    include = re.compile(r'^#include "([^"]+\.c)"', re.MULTILINE)
+    return {
+        (source.parent / name).resolve()
+        for source in source_files("*.c")
+        for name in include.findall(source.read_text(encoding="utf-8"))
+    }
+
+
 def relative(path: Path) -> str:
     """Repo-relative path, so compiler messages link to the file in the editor."""
     return path.relative_to(REPO_ROOT).as_posix()
@@ -136,7 +153,7 @@ def check_clang_format(value: str) -> list[str]:
 
 def format_sources() -> None:
     clang_format = check_clang_format(os.environ.get("CLANG_FORMAT") or "clang-format")
-    sources = sorted([*SRC_DIR.glob("*.c"), *SRC_DIR.glob("*.h")])
+    sources = source_files("*.c", "*.h")
     run([*clang_format, "-i", *(relative(source) for source in sources)])
     log(f"formatted {relative(SRC_DIR)}/")
     if not shutil.which("uvx"):
@@ -206,7 +223,6 @@ def write_compile_commands(sdk_root: Path, host_dir: Path) -> None:
         *CFLAGS,
         "-D__PPU__",
         "-D__CELLOS_LV2__",
-        f"-I{relative(SRC_DIR)}",
         "-isystem",
         str(sdk_root / "target" / "ppu" / "include"),
         "-isystem",
@@ -217,13 +233,22 @@ def write_compile_commands(sdk_root: Path, host_dir: Path) -> None:
             for argument in ("-idirafter", str(folder))
         ),
     ]
+    parts = unity_parts()
+    # clangd parses a unity part on its own, so the static functions it uses from a sibling
+    # part look undefined.
+    part_arguments = ["-Wno-undefined-internal"]
     entries = [
         {
             "directory": str(REPO_ROOT),
             "file": relative(source),
-            "arguments": [*arguments, "-c", relative(source)],
+            "arguments": [
+                *arguments,
+                *(part_arguments if source.resolve() in parts else []),
+                "-c",
+                relative(source),
+            ],
         }
-        for source in sorted(SRC_DIR.glob("*.c"))
+        for source in source_files("*.c")
     ]
     (REPO_ROOT / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
 
@@ -271,8 +296,14 @@ def build(config: str, hen: bool) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     objects = []
-    for source in sorted(SRC_DIR.glob("*.c")):
-        obj = relative(obj_dir / f"{source.stem}.o")
+    parts = unity_parts()
+    for source in source_files("*.c"):
+        if source.resolve() in parts:
+            continue
+        # Mirrors the folders of src/, so equal names in different folders don't collide.
+        obj_path = obj_dir / source.relative_to(SRC_DIR).with_suffix(".o")
+        obj_path.parent.mkdir(parents=True, exist_ok=True)
+        obj = relative(obj_path)
         log(f"compiling {relative(source)}")
         toolchain.run(
             toolchain.cc, *CFLAGS, *CONFIG_CFLAGS[config], "-c", relative(source), "-o", obj

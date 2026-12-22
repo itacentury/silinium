@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "cshook.h"
-#include "host_menu.h"
+#include "host_menu/host_menu.h"
 #include "offsets.h"
 
 #define LEVEL_CLIENTS (*(int*)T5_LevelClients)

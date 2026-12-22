@@ -4,8 +4,8 @@
 #include <string.h>
 
 #include "cshook.h"
-#include "host_menu.h"
-#include "host_menu_ui.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
 #include "t5.h"
 #include "utils.h"
 

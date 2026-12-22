@@ -2,7 +2,7 @@
 #include <sys/fs_external.h>
 
 #include "checksums.h"
-#include "host_menu.h"
+#include "host_menu/host_menu.h"
 #include "scrfct.h"
 #include "stdio.h"
 #include "string.h"

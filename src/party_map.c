@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "host_menu.h"
-#include "host_menu_ui.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
 #include "t5.h"
 
 // The game's select_map / select_game_mode menus only set ui_mapname / ui_gametype; the

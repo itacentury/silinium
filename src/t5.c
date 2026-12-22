@@ -10,7 +10,7 @@
 #include "client_command.h"
 #include "cshook.h"
 #include "friend_party.h"
-#include "host_menu.h"
+#include "host_menu/host_menu.h"
 #include "notify.h"
 #include "offsets.h"
 #include "string.h"

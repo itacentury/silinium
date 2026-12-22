@@ -5,8 +5,8 @@
 #include <sys/sys_time.h>
 
 #include "cshook.h"
-#include "host_menu.h"
-#include "host_menu_ui.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
 #include "offsets.h"
 
 #define FRIEND_PARTY_REFRESH_US 250000
