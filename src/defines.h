@@ -2,6 +2,7 @@
 #define DEFINES_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 // Macros to automate naming/setting variables for natives/hooks
 #define t5nd(ret_type, name, args)    \
