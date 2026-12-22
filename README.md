@@ -22,20 +22,19 @@ All features and options are described in [FEATURES.md](FEATURES.md).
 ## Install
 You need Black Ops 1 with game version 1.13 on a PS3 with CFW or PS3HEN. Download the files from the [latest release](https://github.com/itacentury/silinium/releases/latest) and copy them to the console, e.g. over FTP:
 
-| Console | File | Copy to |
-|---|---|---|
-| CFW | `Silinium.sprx` | `/dev_hdd0/tmp/Silinium.sprx` |
-| CFW | `EBOOT.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` |
-| PS3HEN | `Silinium_hen.sprx` | `/dev_hdd0/tmp/Silinium.sprx` (renamed) |
-| PS3HEN | `EBOOT_HEN.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` (renamed) |
+| Console | Mode | File | Copy to |
+|---|---|---|---|
+| CFW | both | `Silinium.sprx` | `/dev_hdd0/tmp/Silinium.sprx` |
+| CFW | multiplayer | `EBOOT.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` |
+| CFW | zombies | `EBOOT_ZM.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` (renamed) |
+| PS3HEN | both | `Silinium_hen.sprx` | `/dev_hdd0/tmp/Silinium.sprx` (renamed) |
+| PS3HEN | multiplayer | `EBOOT_HEN.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` (renamed) |
+| PS3HEN | zombies | `EBOOT_ZM_HEN.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` (renamed) |
 
-Back up the original `EBOOT.BIN` first.
-
-### Zombies
-The files above only cover multiplayer. Zombies is a separate program and needs its own EBOOT that loads `/dev_hdd0/tmp/Silinium.sprx`, which the releases do not contain yet. Without it Silinium does not load in zombies, and mods in the `zm` folder have no effect. The zombies EBOOT also goes to `USRDIR/EBOOT.BIN`, so only one of the two can be installed at a time.
+Back up the original `EBOOT.BIN` first. Multiplayer and zombies are separate programs with their own EBOOT, and both are installed as `EBOOT.BIN`, so only one of them can be installed at a time. With the multiplayer one, Silinium does not load in zombies and mods in the `zm` folder have no effect.
 
 ## Mods
-A mod is a folder with game scripts in `/dev_hdd0/tmp/Silinium/mp` (multiplayer) or `/dev_hdd0/tmp/Silinium/zm` (zombies, needs [its own EBOOT](#zombies)). An empty `.mod` file with the same name next to it enables the mod:
+A mod is a folder with game scripts in `/dev_hdd0/tmp/Silinium/mp` (multiplayer) or `/dev_hdd0/tmp/Silinium/zm` (zombies, needs [its own EBOOT](#install)). An empty `.mod` file with the same name next to it enables the mod:
 
 ```
 /dev_hdd0/tmp/Silinium/mp/
