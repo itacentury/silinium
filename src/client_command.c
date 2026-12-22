@@ -2,7 +2,7 @@
 
 #include "anti_freeze.h"
 #include "cshook.h"
-#include "host_menu.h"
+#include "host_menu/host_menu.h"
 #include "t5.h"
 
 // Runs on the host for every command a client sends. Both filters only read the command

@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 #include "defines.h"
-#include "host_menu.h"
+#include "host_menu/host_menu.h"
 #include "offsets.h"
 
 #define PLAYLIST_ROTATION_FIRST(i) \

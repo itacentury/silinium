@@ -8,7 +8,7 @@
 
 #include "client_command.h"
 #include "cshook.h"
-#include "host_menu.h"
+#include "host_menu/host_menu.h"
 #include "t5.h"
 #include "utils.h"
 
