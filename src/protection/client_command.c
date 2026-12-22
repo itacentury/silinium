@@ -5,8 +5,10 @@
 #include "host_menu/host_menu.h"
 #include "t5.h"
 
-// Runs on the host for every command a client sends. Both filters only read the command
-// and raw game memory, so they run even if the other module failed to init.
+/**
+ * Runs on the host for every command a client sends. Both filters only read the command
+ * and raw game memory, so they run even if the other module failed to init.
+ */
 void ClientCommand_Hook(int clientNum) {
     char cmd[37] = {0};
     SV_Cmd_ArgvBuffer(0, cmd, sizeof(cmd));

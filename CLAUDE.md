@@ -124,6 +124,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - Many offsets and game function names are reverse engineered (the
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.
+- Documentation comments use Doxygen (Javadoc style `/** */`, `///<` for fields), see
+  the Documentation comments section of `docs/code-style.md`.
 - The module's segments take memory in 64 KB pages from the game's budget. Avoid
   large static buffers. The game loads system modules at runtime from what is left
   (sysmodule loader 0x565718); one that doesn't fit fails with ENOMEM (`0x80010004` in

@@ -15,24 +15,24 @@
 
 typedef enum HostMenuOptionType {
     HOST_MENU_TYPE_ACTION = 0,
-    HOST_MENU_TYPE_BOOL = 1,    // value: bool*, shows a box, filled when on
-    HOST_MENU_TYPE_INT = 2,     // value: signed char*, LEFT/RIGHT cycles min..max
-    HOST_MENU_TYPE_SUBMENU = 5  // shows ui_arrow_right
+    HOST_MENU_TYPE_BOOL = 1,    ///< value: bool*, shows a box, filled when on
+    HOST_MENU_TYPE_INT = 2,     ///< value: signed char*, LEFT/RIGHT cycles min..max
+    HOST_MENU_TYPE_SUBMENU = 5  ///< shows ui_arrow_right
 } HostMenuOptionType;
 
 typedef enum HostMenuId {
     // The tabs, menus without a parent.
     HOST_MENU_MAIN = 0,
-    HOST_MENU_PATCHES = 1,  // toggles for host-side game patches
-    HOST_MENU_ACCOUNT = 2,  // own account: recovery, prestige, stats files, name
-    HOST_MENU_PLAYERS = 3,  // player list
-    HOST_MENU_PLAYER = 4,   // actions for the player selected in HOST_MENU_PLAYERS, drawn
-                            // as a modal over it
-    HOST_MENU_STATS_LIST = 5,  // saved stats files
-    HOST_MENU_STATS_FILE =
-        6,  // actions for the file selected in HOST_MENU_STATS_LIST, a modal
-    HOST_MENU_SETTINGS = 7,  // menu display and the active mod
-    HOST_MENU_MOD_LIST = 8   // mod folders to switch to, a modal over HOST_MENU_SETTINGS
+    HOST_MENU_PATCHES = 1,  ///< toggles for host-side game patches
+    HOST_MENU_ACCOUNT = 2,  ///< own account: recovery, prestige, stats files, name
+    HOST_MENU_PLAYERS = 3,  ///< player list
+    /** actions for the player selected in HOST_MENU_PLAYERS, drawn as a modal over it */
+    HOST_MENU_PLAYER = 4,
+    HOST_MENU_STATS_LIST = 5,  ///< saved stats files
+    /** actions for the file selected in HOST_MENU_STATS_LIST, a modal */
+    HOST_MENU_STATS_FILE = 6,
+    HOST_MENU_SETTINGS = 7,  ///< menu display and the active mod
+    HOST_MENU_MOD_LIST = 8  ///< mod folders to switch to, a modal over HOST_MENU_SETTINGS
 } HostMenuId;
 
 typedef enum HostMenuStatsAction {
@@ -48,12 +48,12 @@ typedef struct HostMenuOption {
     signed char min;
     signed char max;
     void (*func)(void);
-    bool applyOnChange;  // func also runs on left / right (INT)
-    bool lobbyOnly;      // hidden while in game
-    bool inGameOnly;     // hidden while in lobby
-    // Extra condition for showing it, 0 = none.
+    bool applyOnChange;  ///< func also runs on left / right (INT)
+    bool lobbyOnly;      ///< hidden while in game
+    bool inGameOnly;     ///< hidden while in lobby
+    /** Extra condition for showing it, 0 = none. */
     bool (*visible)(const struct HostMenuOption* option, bool inGame);
-    void (*valueText)(char* out, int size);  // text shown on the right, 0 = none
+    void (*valueText)(char* out, int size);  ///< text shown on the right, 0 = none
 } HostMenuOption;
 
 typedef struct HostMenu {
@@ -64,53 +64,63 @@ typedef struct HostMenu {
     const char* title[HOST_MENU_MAX_MENUS];
     HostMenuOption options[HOST_MENU_MAX_MENUS][HOST_MENU_MAX_OPTIONS];
 
-    CellPadData pad;  // last pad state, written by the cellPadGetData hook
-    // L1 / R1 pressed since the menu thread last polled, latched by the cellPadGetData
-    // hook: a tap can start and end while the menu thread sleeps. 32 bits for
-    // cellAtomic*.
+    CellPadData pad;  ///< last pad state, written by the cellPadGetData hook
+    /**
+     * L1 / R1 pressed since the menu thread last polled, latched by the cellPadGetData
+     * hook: a tap can start and end while the menu thread sleeps. 32 bits for
+     * cellAtomic*.
+     */
     uint32_t shoulderTaps;
     bool open;
-    bool closing;  // the close fade runs while buttons are still hidden from the game
+    bool closing;  ///< the close fade runs while buttons are still hidden from the game
     bool showControls;
     bool changeNamePending;
-    bool resetNamePending;   // set by Reset Name, run by Menu_PaintAll
-    bool maxPlayersPending;  // set by Max Players, run by Menu_PaintAll
-    bool maxPlayersCapped;  // capped to sv_maxclients in game, applied again in the lobby
+    bool resetNamePending;   ///< set by Reset Name, run by Menu_PaintAll
+    bool maxPlayersPending;  ///< set by Max Players, run by Menu_PaintAll
+    /** capped to sv_maxclients in game, applied again in the lobby */
+    bool maxPlayersCapped;
     bool selectMapPending;
-    bool modReloadPending;  // set by Change Mod, run by Menu_PaintAll between loads
+    bool modReloadPending;  ///< set by Change Mod, run by Menu_PaintAll between loads
     bool selectGametypePending;
     bool endGamePending;
     bool scorelimitPending;
-    bool antiGodClassCheckPending;  // set by the Anti Godmode Classes toggle, run by
-                                    // ClientEndFrame
-    bool maxPlayersSet;  // Max Players was applied with the menu, the TDM scorelimit
-                         // follows it
+    /** set by the Anti Godmode Classes toggle, run by ClientEndFrame */
+    bool antiGodClassCheckPending;
+    /** Max Players was applied with the menu, the TDM scorelimit follows it */
+    bool maxPlayersSet;
     char originalName[33];
 
     bool forceHost;
     bool depatchBounces;
-    bool uavShowsGhost;  // enemies with Ghost on the own minimap during a UAV
+    bool uavShowsGhost;  ///< enemies with Ghost on the own minimap during a UAV
     bool prestigeUnlocks;
     bool disableDlc;
-    bool friendsAsParty;  // PSN friends in the party color (compass, names)
-    bool antiGodClasses;  // fix an invalid body in the clients' classes
-    bool lastKillDamage;  // one-hit sniper bullets for the last kill (SnD: of each round)
+    bool friendsAsParty;  ///< PSN friends in the party color (compass, names)
+    bool antiGodClasses;  ///< fix an invalid body in the clients' classes
+    /** one-hit sniper bullets for the last kill (SnD: of each round) */
+    bool lastKillDamage;
     signed char playersToStart;
     signed char maxPlayers;
     signed char prestige;
-    bool playerModalInGame;  // cl_ingame when the player modal was opened, the slot means
-                             // something else once it changes
-    int playerModalParty;    // party the modal was opened in the lobby for, 0 in game
-    signed char
-        kickClient;  // -1 = none, otherwise client num | HOST_MENU_KICK_BAN when banning
-    signed char lobbyKickMember;  // -1 = none, otherwise party member index |
-                                  // HOST_MENU_KICK_BAN when banning
-    int lobbyKickParty;           // party the queued lobby kick was chosen in
-    char lobbyKickName[32];       // name of the member it was chosen for, as long as
-                                  // Party_BanName copies
-    bool unbanAllPending;     // set by Square in the player list, run by Menu_PaintAll
-    bool lobbyShowGameParty;  // with both parties active, the player list shows GameParty
-                              // ("Party") instead of LobbyParty ("Lobby")
+    /**
+     * cl_ingame when the player modal was opened, the slot means something else once it
+     * changes
+     */
+    bool playerModalInGame;
+    int playerModalParty;  ///< party the modal was opened in the lobby for, 0 in game
+    /** -1 = none, otherwise client num | HOST_MENU_KICK_BAN when banning */
+    signed char kickClient;
+    /** -1 = none, otherwise party member index | HOST_MENU_KICK_BAN when banning */
+    signed char lobbyKickMember;
+    int lobbyKickParty;  ///< party the queued lobby kick was chosen in
+    /** name of the member it was chosen for, as long as Party_BanName copies */
+    char lobbyKickName[32];
+    bool unbanAllPending;  ///< set by Square in the player list, run by Menu_PaintAll
+    /**
+     * with both parties active, the player list shows GameParty ("Party") instead of
+     * LobbyParty ("Lobby")
+     */
+    bool lobbyShowGameParty;
 
     // Save Stats: the option sets saveStatsKeyboardPending, Menu_PaintAll opens the
     // keyboard, its callback fills name, clan tag and class names and sets
@@ -126,27 +136,31 @@ typedef struct HostMenu {
     // Load and Delete wait while set, save and load share the file buffer.
     bool statsLoadPending;
     StatsFileProfile loadedProfile;
-    bool loadedHasProfile;  // false for an Inphect file, the names stay as they are
+    bool loadedHasProfile;  ///< false for an Inphect file, the names stay as they are
 
     // Host performance.
-    bool showPerformance;  // performance overlay, see performance.h
+    bool showPerformance;  ///< performance overlay, see performance.h
 } HostMenu;
 
 extern HostMenu hostMenu;
 
-// 0 on success, else the error of the status mutex creation.
+/** 0 on success, else the error of the status mutex creation. */
 int host_menu_ui_init();
 void host_menu_ui_handle_input();
 void host_menu_ui_draw();
 void host_menu_ui_open_name_keyboard();
 void host_menu_ui_open_stats_keyboard();
-// Shows a short status line below the session info / open hint for a few seconds.
+/** Shows a short status line below the session info / open hint for a few seconds. */
 void host_menu_ui_show_status(const char* text);
-// Runs queued Save/Load/Delete Stats requests, in the menu thread (file access).
+/** Runs queued Save/Load/Delete Stats requests, in the menu thread (file access). */
 void host_menu_ui_run_stats_actions(bool inGame);
 void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
                                int connectTimeout, int maxTeamDiff);
 void host_menu_set_bounce_dvars(bool depatched);
+/**
+ * Clears the DLC map dvars. One that is set again was (re)set by the game, so that's what
+ * to restore later.
+ */
 void host_menu_hide_dlc_maps();
 int host_menu_get_scorelimit();
 

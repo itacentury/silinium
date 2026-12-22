@@ -12,8 +12,8 @@
 #define STATS_DIR SCRIPTS_PATH "/stats"
 #define STATS_FILE_EXTENSION ".bin"
 #define STATS_FILE_TEMP_EXTENSION ".tmp"
-#define STATS_FILE_VERSION 2      // 2: class names in the header
-#define STATS_FILE_RECOVER_MAX 8  // orphaned temporary files handled per listing
+#define STATS_FILE_VERSION 2      ///< 2: class names in the header
+#define STATS_FILE_RECOVER_MAX 8  ///< orphaned temporary files handled per listing
 
 // The Inphect Package's Save Stats writes INPHECT_STATS_SIZE bytes of the stats buffer
 // from 0x208B800 (T5_Stats_Base + 0x200) to its stats.bin, raw without a header, and its
@@ -24,14 +24,16 @@
 #define INPHECT_STATS_SIZE 0x9383
 #define INPHECT_STATS_PATH "/dev_hdd0/tmp/inphect/assets/BO1/stats.bin"
 
-// Big endian like the PPU writes it. A later version can append the emblem after the
-// stats.
+/**
+ * Big endian like the PPU writes it. A later version can append the emblem after the
+ * stats.
+ */
 typedef struct StatsFileHeader {
-    char magic[4];  // "SLST"
+    char magic[4];  ///< "SLST"
     uint32_t version;
-    uint32_t statsSize;  // T5_StatsSize
-    uint32_t flags;      // STATS_FILE_*
-    uint32_t crc;        // CRC-32 of the header with crc 0, then the stats
+    uint32_t statsSize;  ///< T5_StatsSize
+    uint32_t flags;      ///< STATS_FILE_*
+    uint32_t crc;        ///< CRC-32 of the header with crc 0, then the stats
     StatsFileProfile profile;
 } StatsFileHeader;
 
@@ -42,21 +44,25 @@ typedef struct StatsFile {
     uint8_t stats[T5_StatsSize];
 } StatsFile;
 
-// Too large for the menu thread's stack. Only the menu thread saves and loads, the main
-// thread reads it in stats_file_apply_loaded while a load waits to be applied.
+/**
+ * Too large for the menu thread's stack. Only the menu thread saves and loads, the main
+ * thread reads it in stats_file_apply_loaded while a load waits to be applied.
+ */
 static StatsFile file;
 // The part of file.stats the last load filled, copied by stats_file_apply_loaded.
 static size_t loadedStart;
 static size_t loadedEnd;
 
 typedef struct DdlField {
-    int bit;  // from the DDL start, like the T5_Stats_*Bit offsets
+    int bit;  ///< from the DDL start, like the T5_Stats_*Bit offsets
     int bits;
 } DdlField;
 
-// Account, console and moderation fields: loading stats saved on another account or
-// console must not take over its XUID, addresses, tokens, bans, cheater flag or version
-// stamps.
+/**
+ * Account, console and moderation fields: loading stats saved on another account or
+ * console must not take over its XUID, addresses, tokens, bans, cheater flag or version
+ * stamps.
+ */
 static const DdlField protectedFields[] = {
     {T5_Stats_ConnectionIdBit, 64},
     {T5_Stats_ConsoleInfoBit, T5_Stats_ConsoleInfoBits},
@@ -95,8 +101,10 @@ void stats_file_sanitize_name(const char* text, char* out) {
     out[length] = 0;
 }
 
-// Names come from the keyboard or the folder listing, so anything sanitize_name would
-// change is rejected instead of opening a path outside the folder.
+/**
+ * Names come from the keyboard or the folder listing, so anything sanitize_name would
+ * change is rejected instead of opening a path outside the folder.
+ */
 static bool valid_name(const char* name) {
     char sanitized[STATS_FILE_NAME_MAX + 1];
     stats_file_sanitize_name(name, sanitized);
@@ -107,7 +115,7 @@ static void file_path(const char* name, char* out) {
     sprintf(out, STATS_DIR "/%s" STATS_FILE_EXTENSION, name);
 }
 
-// Returns whether name can be loaded and sets its path.
+/** Returns whether name can be loaded and sets its path. */
 static bool load_path(const char* name, char* out) {
     if (strcmp(name, STATS_FILE_INPHECT_NAME) == 0) {
         strcpy(out, INPHECT_STATS_PATH);
@@ -163,7 +171,9 @@ static int read_all(int fd, void* data, uint64_t size) {
     return 0;
 }
 
-// Standard CRC-32 (zlib), chainable: pass the previous result to continue over more data.
+/**
+ * Standard CRC-32 (zlib), chainable: pass the previous result to continue over more data.
+ */
 static uint32_t crc32_update(uint32_t crc, const uint8_t* data, size_t size) {
     crc = ~crc;
     for (size_t i = 0; i < size; i++) {
@@ -175,7 +185,7 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t* data, size_t size) {
     return ~crc;
 }
 
-// The header part of the file CRC; continue it over the stats with crc32_update.
+/** The header part of the file CRC; continue it over the stats with crc32_update. */
 static uint32_t header_crc(const StatsFileHeader* header) {
     StatsFileHeader copy = *header;
     copy.crc = 0;
@@ -202,7 +212,7 @@ static void clear_bits(uint8_t* buffer, int bit, int count) {
     }
 }
 
-// Moves a complete temporary file to the save's path, replacing an existing save.
+/** Moves a complete temporary file to the save's path, replacing an existing save. */
 static CellFsErrno replace_file(const char* tempPath, const char* path) {
     CellFsErrno err = cellFsRename(tempPath, path);
     if (err != CELL_FS_EEXIST) {
@@ -217,7 +227,7 @@ static CellFsErrno replace_file(const char* tempPath, const char* path) {
     return cellFsRename(tempPath, path);
 }
 
-// Strings from another console's file can be unterminated.
+/** Strings from another console's file can be unterminated. */
 static void terminate_profile(StatsFileProfile* profile) {
     profile->clanName[sizeof(profile->clanName) - 1] = 0;
     for (int i = 0; i < STATS_FILE_CLASS_COUNT; i++) {
@@ -309,7 +319,7 @@ static int read_silinium_file(int fd) {
     return crc == file.header.crc ? 0 : STATS_FILE_ERROR_FORMAT;
 }
 
-// An Inphect file has no header or checksum, only its size tells it apart.
+/** An Inphect file has no header or checksum, only its size tells it apart. */
 static int read_stats_file(int fd, uint64_t size, StatsFileProfile* profile,
                            uint32_t* flags) {
     if (size == INPHECT_STATS_SIZE) {
@@ -397,7 +407,7 @@ int stats_file_delete(const char* name) {
     return 0;
 }
 
-// Inserted in order, so the list doesn't depend on the order the HDD returns.
+/** Inserted in order, so the list doesn't depend on the order the HDD returns. */
 static int insert_name(char (*names)[STATS_FILE_NAME_MAX + 1], int count, int max,
                        const char* name) {
     int i = count;
@@ -414,8 +424,12 @@ static int insert_name(char (*names)[STATS_FILE_NAME_MAX + 1], int count, int ma
     return count < max ? count + 1 : count;
 }
 
-// Cuts the extension off a regular file's name and returns whether it is a stats name
-// with that extension. Files copied over FTP with other names can't be loaded.
+/**
+ * Cuts the extension off a regular file's name. Files copied over FTP with other names
+ * can't be loaded.
+ *
+ * @return whether it is a stats name with that extension
+ */
 static bool strip_extension(CellFsDirent* entry, const char* extension) {
     size_t length = strlen(entry->d_name);
     size_t extensionLength = strlen(extension);
@@ -428,10 +442,13 @@ static bool strip_extension(CellFsDirent* entry, const char* extension) {
     return valid_name(entry->d_name);
 }
 
-// Streams the stats through a stack buffer instead of the shared file buffer, which may
-// still hold a load waiting for stats_file_apply_loaded. Returns 0 if the file is intact,
-// STATS_FILE_ERROR_FORMAT if it is not a complete stats file, otherwise the file system
-// error.
+/**
+ * Streams the stats through a stack buffer instead of the shared file buffer, which may
+ * still hold a load waiting for stats_file_apply_loaded.
+ *
+ * @return 0 if the file is intact, STATS_FILE_ERROR_FORMAT if it is not a complete stats
+ *         file, otherwise the file system error
+ */
 static int check_file(const char* path) {
     int fd;
     int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
@@ -458,8 +475,10 @@ static int check_file(const char* path) {
     return err;
 }
 
-// Removed instead of kept, so it is logged once and doesn't take one of the
-// STATS_FILE_RECOVER_MAX slots on every listing.
+/**
+ * Removed instead of kept, so it is logged once and doesn't take one of the
+ * STATS_FILE_RECOVER_MAX slots on every listing.
+ */
 static void remove_temp_file(const char* tempPath, const char* reason) {
     CellFsErrno err = cellFsUnlink(tempPath);
     if (err != CELL_FS_SUCCEEDED) {
@@ -504,8 +523,10 @@ static void recover_temp_file(const char* name) {
     printf(T5INFO "Stats: recovered '%s'.", path);
 }
 
-// A save interrupted after its temporary file was complete (power lost before the rename
-// or between unlink and rename, or a failed rename) is finished on the next listing.
+/**
+ * A save interrupted after its temporary file was complete (power lost before the rename
+ * or between unlink and rename, or a failed rename) is finished on the next listing.
+ */
 static void recover_temp_files() {
     int fd;
     if (cellFsOpendir(STATS_DIR, &fd) != CELL_FS_SUCCEEDED) {

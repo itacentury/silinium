@@ -14,8 +14,10 @@
 #include "host_menu_internal.h"
 #include "notify.h"
 
-// As a PS3 notification, or in the menu if webMAN didn't take it. Blocks while webMAN is
-// asked, so only the menu thread reports.
+/**
+ * As a PS3 notification, or in the menu if webMAN didn't take it. Blocks while webMAN is
+ * asked, so only the menu thread reports.
+ */
 static void report_result(const char* text, bool success) {
     char popup[96];
     snprintf(popup, sizeof(popup), "Silinium: %s", text);
@@ -26,7 +28,7 @@ static void report_result(const char* text, bool success) {
     }
 }
 
-// Set by the keyboard callback on the UI thread, reported by the menu thread.
+/** Set by the keyboard callback on the UI thread, reported by the menu thread. */
 static volatile bool saveSkippedPending;
 
 // The list of HOST_MENU_STATS_LIST, rebuilt each time it is opened and after a delete
@@ -40,7 +42,9 @@ static int statsCount;
 
 static void open_stats_modal();
 
-// In place instead of add_option, so the drawn option count never drops to 0 meanwhile.
+/**
+ * In place instead of add_option, so the drawn option count never drops to 0 meanwhile.
+ */
 static void set_stats_option(int i, const char* text, void (*func)(void)) {
     HostMenuOption* option = &hostMenu.options[HOST_MENU_STATS_LIST][i];
     option->text = text;
@@ -72,7 +76,7 @@ static void build_stats_list() {
     }
 }
 
-// The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll.
+/** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void save_stats() {
     close_menu();
     hostMenu.saveStatsKeyboardPending = true;
@@ -91,7 +95,7 @@ static void open_stats_modal() {
     hostMenu.current = HOST_MENU_STATS_FILE;
 }
 
-// The name is copied, so a list rebuilt meanwhile doesn't change the file acted on.
+/** The name is copied, so a list rebuilt meanwhile doesn't change the file acted on. */
 static void queue_stats_action(HostMenuStatsAction action) {
     int i = hostMenu.cursor[HOST_MENU_STATS_LIST];
     if (i >= statsCount) {
@@ -127,9 +131,11 @@ static void run_save_stats() {
     report_result(text, !err);
 }
 
-// Prestige Unlocks is taken over as saved: stats with prestige items picked through it
-// lose them on the next lobby join without it (see DDL_SetFromString_Hook). An Inphect
-// file doesn't hold it, so it stays as it is.
+/**
+ * Prestige Unlocks is taken over as saved: stats with prestige items picked through it
+ * lose them on the next lobby join without it (see DDL_SetFromString_Hook). An Inphect
+ * file doesn't hold it, so it stays as it is.
+ */
 static void run_load_stats() {
     char text[64];
     uint32_t flags;

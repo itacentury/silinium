@@ -10,16 +10,20 @@
 
 #include "host_menu_internal.h"
 
-// The phases of the open and close animation at progress (0..1, linear): first a line
-// grows sideways by lineGrow, then the box opens up and down from it by expand.
+/**
+ * The phases of the open and close animation at progress (0..1, linear): first a line
+ * grows sideways by lineGrow, then the box opens up and down from it by expand.
+ */
 static void open_phases(float progress, float* lineGrow, float* expand) {
     *lineGrow = ease_in_out(clamp01(progress / ANIM_OPEN_LINE_SHARE));
     *expand = ease_in_out(
         clamp01((progress - ANIM_OPEN_LINE_SHARE) / (1 - ANIM_OPEN_LINE_SHARE)));
 }
 
-// The line of the open animation, centered at centerY in a box width wide. Fades as the
-// box opens, so it doesn't sit on top of the content.
+/**
+ * The line of the open animation, centered at centerY in a box width wide. Fades as the
+ * box opens, so it doesn't sit on top of the content.
+ */
 static void draw_open_line(float centerY, float width, float lineGrow, float expand) {
     if (expand >= 1) {
         return;
@@ -32,7 +36,7 @@ static void draw_open_line(float centerY, float width, float lineGrow, float exp
     drawAlpha = outerAlpha;
 }
 
-// The modal's own controls below its options, inside its border.
+/** The modal's own controls below its options, inside its border. */
 static void draw_modal_footer(float left, float width, float footerTop) {
     draw_shader(left, footerTop, width, 1, divider, whiteMaterial);
     draw_small_text(MODAL_CONTROLS, left + PANEL_PADDING,
@@ -40,12 +44,14 @@ static void draw_modal_footer(float left, float width, float footerTop) {
                     SMALL_TEXT_PX, mutedColor);
 }
 
-// Rows a modal shows at most, so it fits on screen; a longer list scrolls.
+/** Rows a modal shows at most, so it fits on screen; a longer list scrolls. */
 #define MODAL_MAX_ROWS 11
 
-// The options of modalMenu centered on centerY, with its controls in a footer of its own.
-// lineGrow and expand open and close it like the panel, barRow is its selection bar and
-// scroll the first row shown (both fractional while they slide).
+/**
+ * The options of modalMenu centered on centerY, with its controls in a footer of its own.
+ * lineGrow and expand open and close it like the panel, barRow is its selection bar and
+ * scroll the first row shown (both fractional while they slide).
+ */
 static void draw_modal(float centerY, int modalMenu, const char* title, bool inGame,
                        float lineGrow, float expand, float barRow, float scroll) {
     int rows = visible_option_count(modalMenu, inGame);
@@ -116,20 +122,26 @@ static bool modalClosing;
 static Tween modalOpen = {.linear = true};
 static int modalOpenDuration = ANIM_OPEN_US;
 static Tween modalBar;
-// The first row the modal shows, frozen while it closes.
+/** The first row the modal shows, frozen while it closes. */
 static int modalFirstRow;
 static Tween modalScroll;
-// Frozen while the modal closes: by then a delete may have rebuilt the stats list (and
-// clamped its cursor) or a kick emptied the slot, so the live title would switch to
-// someone or something else.
+/**
+ * Frozen while the modal closes: by then a delete may have rebuilt the stats list (and
+ * clamped its cursor) or a kick emptied the slot, so the live title would switch to
+ * someone or something else.
+ */
 static char modalTitle[32];
-// The center of the panel, frozen like the title: after Load the panel resizes to ACCOUNT
-// while the modal closes, so a center that follows the panel's bottom would move the
-// collapsing modal with it (a kick can shrink the list too).
+/**
+ * The center of the panel, frozen like the title: after Load the panel resizes to ACCOUNT
+ * while the modal closes, so a center that follows the panel's bottom would move the
+ * collapsing modal with it (a kick can shrink the list too).
+ */
 static float modalCenterY;
 
-// The first row modal m shows: the cursor stays on the middle row, except near the start
-// and the end of the list.
+/**
+ * The first row modal m shows: the cursor stays on the middle row, except near the start
+ * and the end of the list.
+ */
 static int modal_first_row(int m, bool inGame) {
     int first = cursor_row(m, inGame) - MODAL_MAX_ROWS / 2;
     int last = visible_option_count(m, inGame) - MODAL_MAX_ROWS;
@@ -142,7 +154,7 @@ static int modal_first_row(int m, bool inGame) {
     return first;
 }
 
-// Darkens the panel behind the modal by amount (0..1).
+/** Darkens the panel behind the modal by amount (0..1). */
 static void draw_modal_dim(const PanelLayout* layout, float amount) {
     float outerAlpha = drawAlpha;
     drawAlpha *= amount;

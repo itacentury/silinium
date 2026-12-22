@@ -33,7 +33,7 @@ void init_offsets() {
     t5ni(Hunk_AllocateTempMemoryHigh);
 }
 
-// MP natives used by both the anti-freeze and the host menu, set before either inits.
+/** MP natives used by both the anti-freeze and the host menu, set before either inits. */
 static void init_mp_offsets() {
     t5nmi(SV_Cmd_ArgvBuffer);
     t5nmi(Material_RegisterHandle);
@@ -84,7 +84,6 @@ int apply_patches() {
     return 0;
 }
 
-// Read-only, so it can run at any time without changing which mod a load uses.
 int find_mod_file(char* name, int* count) {
     char pathMods[CELL_FS_MAX_FS_PATH_LENGTH];
     sprintf(pathMods, SCRIPTS_PATH "/%s", isMultiplayer ? "mp" : "zm");
@@ -126,7 +125,7 @@ int find_mod_file(char* name, int* count) {
     return CELL_FS_SUCCEEDED;
 }
 
-// Sorted insert like the stats list, names past max are dropped.
+/** Sorted insert like the stats list, names past max are dropped. */
 static int insert_mod_name(char (*names)[MOD_NAME_MAX + 1], int count, int max,
                            const char* name) {
     int i = count;
@@ -167,8 +166,10 @@ int mod_folder_list(char (*names)[MOD_NAME_MAX + 1], int max) {
     return count;
 }
 
-// "<name>.mod" -> "<name>.mod.off". cellFsRename doesn't replace an existing file, so an
-// older "<name>.mod.off" is removed first.
+/**
+ * "<name>.mod" -> "<name>.mod.off". cellFsRename doesn't replace an existing file, so an
+ * older "<name>.mod.off" is removed first.
+ */
 static CellFsErrno disable_mod_file(const char* pathMods, const char* fileName) {
     char from[CELL_FS_MAX_FS_PATH_LENGTH];
     char to[CELL_FS_MAX_FS_PATH_LENGTH];
@@ -184,8 +185,10 @@ static CellFsErrno disable_mod_file(const char* pathMods, const char* fileName) 
     return err;
 }
 
-// Makes "<folder>.mod" exist: kept if it does, else its ".mod.off" is renamed back, else
-// an empty one is created.
+/**
+ * Makes "<folder>.mod" exist: kept if it does, else its ".mod.off" is renamed back, else
+ * an empty one is created.
+ */
 static CellFsErrno enable_mod_file(const char* pathMods, const char* folder) {
     char path[CELL_FS_MAX_FS_PATH_LENGTH];
     char offPath[CELL_FS_MAX_FS_PATH_LENGTH];
@@ -214,7 +217,7 @@ static CellFsErrno enable_mod_file(const char* pathMods, const char* folder) {
     return CELL_FS_SUCCEEDED;
 }
 
-// The first "*.mod" in the folder other than keep, "" if there is none.
+/** The first "*.mod" in the folder other than keep, "" if there is none. */
 static CellFsErrno find_other_mod_file(const char* pathMods, const char* keep,
                                        char* name) {
     *name = 0;

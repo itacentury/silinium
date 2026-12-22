@@ -14,29 +14,35 @@
 #include "host_menu_internal.h"
 #include "t5.h"
 
-// The .mod file in the folder when the menu was last opened in the lobby or returned to
-// it from a match, where the mod of the last load may be outdated.
+/**
+ * The .mod file in the folder when the menu was last opened in the lobby or returned to
+ * it from a match, where the mod of the last load may be outdated.
+ */
 static char lobbyModName[256];
 
-// Scans into a local buffer, so the info line drawn meanwhile doesn't see the name
-// cleared or a candidate the scan later replaces.
+/**
+ * Scans into a local buffer, so the info line drawn meanwhile doesn't see the name
+ * cleared or a candidate the scan later replaces.
+ */
 static void rescan_lobby_mod() {
     char name[sizeof(lobbyModName)];
     find_mod_file(name, NULL);
     strcpy(lobbyModName, name);
 }
 
-// As many as a menu holds, None included; the modal scrolls past MODAL_MAX_ROWS.
+/** As many as a menu holds, None included; the modal scrolls past MODAL_MAX_ROWS. */
 #define MOD_LIST_MAX HOST_MENU_MAX_OPTIONS
-// The mod folders of HOST_MENU_MOD_LIST after its first row (None), double-buffered like
-// statsNames, so each drawn row is a complete old or new name.
+/**
+ * The mod folders of HOST_MENU_MOD_LIST after its first row (None), double-buffered like
+ * statsNames, so each drawn row is a complete old or new name.
+ */
 static char modNames[2][MOD_LIST_MAX][MOD_NAME_MAX + 1];
 static int modNamesActive;  // buffer the options of HOST_MENU_MOD_LIST point into
 static int modCount;
 
 static void select_mod();
 
-// In place instead of add_option, so the drawn option count never drops meanwhile.
+/** In place instead of add_option, so the drawn option count never drops meanwhile. */
 static void set_mod_option(int i, const char* text) {
     HostMenuOption* option = &hostMenu.options[HOST_MENU_MOD_LIST][i];
     option->text = text;
@@ -47,7 +53,7 @@ static void set_mod_option(int i, const char* text) {
     option->func = select_mod;
 }
 
-// Row of the enabled mod in HOST_MENU_MOD_LIST, 0 (None) if it isn't listed.
+/** Row of the enabled mod in HOST_MENU_MOD_LIST, 0 (None) if it isn't listed. */
 static int active_mod_row() {
     size_t len = strlen(lobbyModName);
     if (len <= 4) {
@@ -84,9 +90,11 @@ static void open_mod_modal() {
     hostMenu.current = HOST_MENU_MOD_LIST;
 }
 
-// The info line shows the rescan, so a partly failed switch shows
-// what is really enabled. The next match loads it, Scr_LoadRawFile_FastFile_Hook resolves
-// the mod on every load.
+/**
+ * The info line shows the rescan, so a partly failed switch shows
+ * what is really enabled. The next match loads it, Scr_LoadRawFile_FastFile_Hook resolves
+ * the mod on every load.
+ */
 static void select_mod() {
     int i = hostMenu.cursor[HOST_MENU_MOD_LIST];
     hostMenu.current = HOST_MENU_SETTINGS;
@@ -116,7 +124,7 @@ static void select_mod() {
     report_result(text, !err);
 }
 
-// The info line "Mod: <name>" into line. Returns its width.
+/** The info line "Mod: <name>" into line. Returns its width. */
 static float build_info_line(bool inGame, char* line, int size) {
     // In game the mod of the current match, in the lobby the one the next match will
     // load. Shown without the ".mod" extension. A non-host only knows its own mod, not

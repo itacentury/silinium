@@ -12,11 +12,13 @@
 
 #include "host_menu_internal.h"
 
-// cl_ingame on the previous input poll while the menu was open.
+/** cl_ingame on the previous input poll while the menu was open. */
 static bool wasInGame;
 
-// Menu current, or where it goes back to when it went stale. Only the menu thread writes
-// the result to hostMenu.current; the draw only shows it, so the two never both write it.
+/**
+ * Menu current, or where it goes back to when it went stale. Only the menu thread writes
+ * the result to hostMenu.current; the draw only shows it, so the two never both write it.
+ */
 static int fresh_menu(int current, bool inGame) {
     if (current == HOST_MENU_PLAYER && player_modal_stale(inGame)) {
         return HOST_MENU_PLAYERS;
@@ -47,7 +49,9 @@ static int visible_option_count(int m, bool inGame) {
     return count;
 }
 
-// Moves the cursor by step (+1/-1) until it lands on a visible option, wrapping around.
+/**
+ * Moves the cursor by step (+1/-1) until it lands on a visible option, wrapping around.
+ */
 static void move_cursor(int m, int step, bool inGame) {
     for (int n = 0; n < hostMenu.optionCount[m]; n++) {
         hostMenu.cursor[m] += step;
@@ -62,9 +66,11 @@ static void move_cursor(int m, int step, bool inGame) {
     }
 }
 
-// Moves the cursor off an option that got hidden: to the next visible one below, or the
-// last one above when there is none below. No wrap, so a player leaving from the last row
-// doesn't send the cursor to the top. Stays put when nothing is visible.
+/**
+ * Moves the cursor off an option that got hidden: to the next visible one below, or the
+ * last one above when there is none below. No wrap, so a player leaving from the last row
+ * doesn't send the cursor to the top. Stays put when nothing is visible.
+ */
 static void move_cursor_off_hidden(int m, bool inGame) {
     for (int i = hostMenu.cursor[m] + 1; i < hostMenu.optionCount[m]; i++) {
         if (option_visible(&hostMenu.options[m][i], inGame)) {
@@ -82,12 +88,12 @@ static void move_cursor_off_hidden(int m, bool inGame) {
 
 static bool is_tab(int m) { return hostMenu.parent[m] == -1; }
 
-// Menus drawn as a modal over the list they were opened from.
+/** Menus drawn as a modal over the list they were opened from. */
 static bool is_modal(int m) {
     return m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE || m == HOST_MENU_MOD_LIST;
 }
 
-// Index in tabs of the tab menu m belongs to.
+/** Index in tabs of the tab menu m belongs to. */
 static int tab_index(int m) {
     while (!is_tab(m)) {
         m = hostMenu.parent[m];
@@ -100,29 +106,33 @@ static int tab_index(int m) {
     return 0;
 }
 
-// Triangle switches between the lobby's two parties, only in the list itself (the modal
-// acts on a member of the shown one).
+/**
+ * Triangle switches between the lobby's two parties, only in the list itself (the modal
+ * acts on a member of the shown one).
+ */
 static bool can_switch_lists(int m, bool inGame) {
     return m == HOST_MENU_PLAYERS && !inGame && host_menu_lobby_parties_both_active();
 }
 
-// Square clears the ban list, only in the list itself and only while it holds a name. Not
-// limited to the host: in game the list is still the one the lobby checks afterwards.
+/**
+ * Square clears the ban list, only in the list itself and only while it holds a name. Not
+ * limited to the host: in game the list is still the one the lobby checks afterwards.
+ */
 static bool can_unban_all(int m, bool inGame) {
     return m == HOST_MENU_PLAYERS && (inGame || host_menu_lobby_view_party()) &&
            host_menu_ban_count() > 0;
 }
 
-// Set when the menu opens, cleared once every button is up.
+/** Set when the menu opens, cleared once every button is up. */
 static bool waitRelease;
 
-// Next (+1) or previous (-1) tab, wrapping around.
+/** Next (+1) or previous (-1) tab, wrapping around. */
 static void switch_tab(int m, int step) {
     int i = (tab_index(m) + step + TAB_COUNT) % TAB_COUNT;
     hostMenu.current = tabs[i];
 }
 
-// R1 goes to the next tab, L1 to the previous one. Both in one poll cancel out.
+/** R1 goes to the next tab, L1 to the previous one. Both in one poll cancel out. */
 static int shoulder_tab_step(uint32_t pressed) {
     int step = 0;
     if (pressed & CELL_PAD_CTRL_R1) {

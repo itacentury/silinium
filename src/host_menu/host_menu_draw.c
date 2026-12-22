@@ -16,38 +16,40 @@
 static const float white[4] = {1, 1, 1, 1};
 static const float border[4] = {0.4549f, 0.7765f, 0.9882f, 0.2f};
 static const float modalBackground[4] = {0, 0, 0, 0.85f};
-// Over the panel behind an open modal, so the focus is on the modal (tune on a console).
+/**
+ * Over the panel behind an open modal, so the focus is on the modal (tune on a console).
+ */
 static const float modalDim[4] = {0, 0, 0, 0.6f};
 static const float textBoxBackground[4] = {0, 0, 0, 0.2f};
 static const float panelBackground[4] = {0, 0, 0, 0.86f};
-// Selection bar, tab underline, toggle on, modal border.
+/** Selection bar, tab underline, toggle on, modal border. */
 static const float selection[4] = {0.4549f, 0.7765f, 0.9882f, 1};
 static const float selectedText[4] = {0.043f, 0.051f, 0.059f, 1};
-// Info line and values on the right.
+/** Info line and values on the right. */
 static const float valueColor[4] = {0.788f, 0.820f, 0.839f, 1};
-// Inactive tabs and footer.
+/** Inactive tabs and footer. */
 static const float mutedColor[4] = {0.667f, 0.706f, 0.729f, 1};
 static const float toggleOff[4] = {0.545f, 0.588f, 0.616f, 1};
 static const float divider[4] = {1, 1, 1, 0.18f};
-// Overlay bar at the top left (performance values and open hint).
+/** Overlay bar at the top left (performance values and open hint). */
 static const float barBackground[4] = {0.031f, 0.039f, 0.047f, 0.86f};
 static const float barDivider[4] = {1, 1, 1, 0.2f};
 
-// Registered once on the first draw.
+/** Registered once on the first draw. */
 static void* font;
-// R_TextHeight(font), measured once per frame.
+/** R_TextHeight(font), measured once per frame. */
 static float fontHeight;
-// Falls back to font if the game doesn't have it.
+/** Falls back to font if the game doesn't have it. */
 static void* smallFont;
-// R_TextHeight(smallFont), measured once per frame.
+/** R_TextHeight(smallFont), measured once per frame. */
 static float smallFontHeight;
 static void* whiteMaterial;
 static void* arrowMaterial;
 
-// Multiplied into the alpha of everything draw_shader and draw_text draw.
+/** Multiplied into the alpha of everything draw_shader and draw_text draw. */
 static float drawAlpha = 1;
 
-// Vertical band draw_shader and draw_text are limited to, unbounded by default.
+/** Vertical band draw_shader and draw_text are limited to, unbounded by default. */
 #define REVEAL_UNBOUNDED 100000.0f
 static float revealTop = -REVEAL_UNBOUNDED;
 static float revealBottom = REVEAL_UNBOUNDED;
@@ -57,14 +59,16 @@ static void reset_reveal_band() {
     revealBottom = REVEAL_UNBOUNDED;
 }
 
-// Layout units to display pixels, 1 until init_display_scale() succeeds.
+/** Layout units to display pixels, 1 until init_display_scale() succeeds. */
 static float displayScaleX = 1;
 static float displayScaleY = 1;
 static bool displayScaleQueried = false;
 
-// The video out resolution is the size of the game's buffer, not of the output: at 1080p
-// it is 1280x1080 and the hardware scaler stretches it horizontally, hence separate X
-// and Y factors (checked on a console at 720p and 1080p).
+/**
+ * The video out resolution is the size of the game's buffer, not of the output: at 1080p
+ * it is 1280x1080 and the hardware scaler stretches it horizontally, hence separate X
+ * and Y factors (checked on a console at 720p and 1080p).
+ */
 static void init_display_scale() {
     CellVideoOutState state;
     int result = cellVideoOutGetState(CELL_VIDEO_OUT_PRIMARY, 0, &state);
@@ -83,7 +87,7 @@ static void init_display_scale() {
     printf(T5INFO "Host menu: display %ux%u.", resolution.width, resolution.height);
 }
 
-// Cut to the reveal band; a texture is cropped with it instead of squashed.
+/** Cut to the reveal band; a texture is cropped with it instead of squashed. */
 static void draw_shader(float x, float y, float w, float h, const float* color,
                         void* material) {
     float top = y > revealTop ? y : revealTop;
@@ -98,8 +102,10 @@ static void draw_shader(float x, float y, float w, float h, const float* color,
                            (bottom - top) * displayScaleY, 0, t0, 1, t1, faded, material);
 }
 
-// Text can't be clipped, so it fades by the share of its line inside the reveal band.
-// Whether the ^ color codes in a text keep the alpha passed here is unverified.
+/**
+ * Text can't be clipped, so it fades by the share of its line inside the reveal band.
+ * Whether the ^ color codes in a text keep the alpha passed here is unverified.
+ */
 static void draw_text_font(const char* text, void* textFont, float x, float y,
                            float scale, const float* color) {
     float height = R_TextHeight(textFont) * scale;
@@ -119,7 +125,7 @@ static void draw_text(const char* text, float x, float y, float scale,
     draw_text_font(text, font, x, y, scale, color);
 }
 
-// Rectangle border, drawn inside x, y, w, h.
+/** Rectangle border, drawn inside x, y, w, h. */
 static void draw_outline(float x, float y, float w, float h, float thickness,
                          const float* color) {
     draw_shader(x, y, w, thickness, color, whiteMaterial);                  // top
@@ -128,7 +134,7 @@ static void draw_outline(float x, float y, float w, float h, float thickness,
     draw_shader(x + w - thickness, y, thickness, h, color, whiteMaterial);  // right
 }
 
-// Text with a 2px border and a translucent black background.
+/** Text with a 2px border and a translucent black background. */
 static void draw_text_box(const char* text, float x, float y, float scale) {
     float h = fontHeight * scale;
     float w = R_TextWidth(text, 0x7FFFFFFF, font) * scale;
@@ -148,12 +154,12 @@ static float text_width(const char* text, float scale) {
     return text_width_font(text, font, scale);
 }
 
-// Baseline that centers text of the given scale in the band top..top + height.
+/** Baseline that centers text of the given scale in the band top..top + height. */
 static float text_baseline(float top, float height, float scale) {
     return top + (height + fontHeight * scale * TEXT_CAP_RATIO) / 2;
 }
 
-// Small text is sized by its text height in screen units (px) instead of a scale.
+/** Small text is sized by its text height in screen units (px) instead of a scale. */
 static float small_scale(float px) {
     return smallFontHeight > 0 ? px / smallFontHeight : 0;
 }
@@ -167,7 +173,7 @@ static float small_text_width(const char* text, float px) {
     return text_width_font(text, smallFont, small_scale(px));
 }
 
-// Like text_baseline, for small text of the given height.
+/** Like text_baseline, for small text of the given height. */
 static float small_baseline(float top, float height, float px) {
     return top + (height + px * TEXT_CAP_RATIO) / 2;
 }

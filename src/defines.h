@@ -62,7 +62,7 @@ typedef enum scriptInstance_t {
     SCRIPT_INSTANCE_MAX = 2
 } scriptInstance_t;
 
-// Only the entity class is used; 0 as in CoD4 (unverified).
+/** Only the entity class is used; 0 as in CoD4 (unverified). */
 typedef enum classNum_e { CLASS_NUM_ENTITY = 0 } classNum_e;
 
 typedef enum dvarType_t {
@@ -81,8 +81,10 @@ typedef enum dvarType_t {
     DVAR_TYPE_COUNT = 0xC
 } dvarType_t;
 
-// dvar_s.flags bit: a changed userinfo dvar makes the client resend its userinfo
-// (name as in CoD4, unverified for T5).
+/**
+ * dvar_s.flags bit: a changed userinfo dvar makes the client resend its userinfo
+ * (name as in CoD4, unverified for T5).
+ */
 #define DVAR_USERINFO 0x2
 
 typedef struct dvar_s {
@@ -112,7 +114,7 @@ typedef struct scrChecksum_t {
     int checksum;
     int programLen;
     int substract;
-} scrChecksum_t;  // 0xC (unknown struct not in pdb)
+} scrChecksum_t;  ///< 0xC (unknown struct not in pdb)
 
 typedef struct GSCLoader {
     char currentModName[256];

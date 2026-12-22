@@ -19,7 +19,7 @@
 #define ENT_MODEL(ent) (*(uint16_t*)((char*)(ent) + T5_GEntityModelOffset))
 #define GCLIENT_HEALTH(gclient) (*(int*)((gclient) + T5_GClientHealthOffset))
 
-// Only for the server instance, the child offset differs for the client one.
+/** Only for the server instance, the child offset differs for the client one. */
 #define SERVER_VARIABLE(id)                                                      \
     (*(uint32_t*)(T5_ScrVarGlob + SCRIPTINSTANCE_SERVER * T5_ScrVarGlobStride) + \
      (T5_VariableChildBegin + (id)) * T5_VariableSize)
@@ -28,7 +28,7 @@
 #define SERVER_VARIABLE_TYPE(id) \
     (*(uint32_t*)(SERVER_VARIABLE(id) + T5_VariableStatusOffset) & T5_VariableTypeMask)
 
-// Custom classes, then the same number of prestige classes.
+/** Custom classes, then the same number of prestige classes. */
 #define CLASS_COUNT 5
 
 static bool is_body_item(int item) {
@@ -43,10 +43,13 @@ static int class_body_bit(int slot) {
            (slot - CLASS_COUNT) * T5_Stats_ClassBits;
 }
 
-// The prestige classes of a player who never prestiged may still be zero (unverified).
-// Zero is reset as well, since Prestige Unlocks lets such a player pick these classes,
-// but there it doesn't count as a godmode class; in a custom class it does.
-// Returns whether a godmode body was fixed.
+/**
+ * The prestige classes of a player who never prestiged may still be zero (unverified).
+ * Zero is reset as well, since Prestige Unlocks lets such a player pick these classes,
+ * but there it doesn't count as a godmode class; in a custom class it does.
+ *
+ * @return whether a godmode body was fixed
+ */
 static bool fix_class_body(uint8_t* stats, int slot) {
     int bit = class_body_bit(slot);
     int body = ddl_read_bits(stats, bit, T5_Stats_BodyItemBits);
@@ -57,7 +60,7 @@ static bool fix_class_body(uint8_t* stats, int slot) {
     return slot < CLASS_COUNT || body != 0;
 }
 
-// Fixes every class, returns whether any was fixed.
+/** Fixes every class, returns whether any was fixed. */
 static bool fix_classes(uint8_t* stats) {
     bool fixed = false;
     for (int slot = 0; slot < 2 * CLASS_COUNT; slot++) {
@@ -68,8 +71,10 @@ static bool fix_classes(uint8_t* stats) {
     return fixed;
 }
 
-// From the userinfo: the check mostly runs on connect, when the host's cgame client info
-// doesn't hold this client yet, it's empty or still has the previous one's name.
+/**
+ * From the userinfo: the check mostly runs on connect, when the host's cgame client info
+ * doesn't hold this client yet, it's empty or still has the previous one's name.
+ */
 static void format_client_name(char* out, int size, int clientNum, int client) {
     userinfo_name(CLIENT_USERINFO(client), out, size);
     if (!*out) {
@@ -77,12 +82,14 @@ static void format_client_name(char* out, int size, int clientNum, int client) {
     }
 }
 
-// A free or dropped slot keeps the stats and mask of its last client until
-// SV_DirectConnect clears the whole client_t (memset at 0x3E66D4), so only the server
-// state tells whether a player is still there. It is the same gate getdstat uses.
+/**
+ * A free or dropped slot keeps the stats and mask of its last client until
+ * SV_DirectConnect clears the whole client_t (memset at 0x3E66D4), so only the server
+ * state tells whether a player is still there. It is the same gate getdstat uses.
+ */
 static bool client_in_use(int clientNum) { return SV_CLIENT_IN_USE(clientNum); }
 
-// Returns whether a class was fixed.
+/** Returns whether a class was fixed. */
 static bool check_client_classes(int clientNum, int client) {
     if (!fix_classes(CLIENT_STATS(client))) {
         return false;
@@ -95,12 +102,16 @@ static bool check_client_classes(int clientNum, int client) {
     return true;
 }
 
-// Dead and spectating players have no health left (inferred from PlayerCmd_suicide, which
-// zeroes it before player_die).
+/**
+ * Dead and spectating players have no health left (inferred from PlayerCmd_suicide, which
+ * zeroes it before player_die).
+ */
 static bool client_alive(void* ent) { return ENT_CLIENT(ent) && ENT_HEALTH(ent) > 0; }
 
-// The same as the GSC builtin suicide() (PlayerCmd_suicide 0x2CA338): the flags are
-// cleared first, so player_die isn't stopped by godmode.
+/**
+ * The same as the GSC builtin suicide() (PlayerCmd_suicide 0x2CA338): the flags are
+ * cleared first, so player_die isn't stopped by godmode.
+ */
 static void kill_client(void* ent) {
     ENT_FLAGS(ent) &= ~T5_GEntityGodmodeFlags;
     ENT_HEALTH(ent) = 0;
@@ -120,10 +131,14 @@ static void kill_and_log(int clientNum, void* ent) {
     host_menu_report_client(clientNum, name, HOST_MENU_REPORT_GODMODE_KILL);
 }
 
-// player_die needs a DObj, which a godmode class never gets. A model name could be one
-// that isn't precached, which G_ModelIndex turns into a Com_Error, so the model index of
-// a player who has a DObj is copied. The team may not match, the player dies right after.
-// The game builds the DObj from it in a later frame. Returns whether a model was copied.
+/**
+ * player_die needs a DObj, which a godmode class never gets. A model name could be one
+ * that isn't precached, which G_ModelIndex turns into a Com_Error, so the model index of
+ * a player who has a DObj is copied. The team may not match, the player dies right after.
+ * The game builds the DObj from it in a later frame.
+ *
+ * @return whether a model was copied
+ */
 static bool copy_model(int clientNum, void* ent, int count) {
     for (int i = 0; i < count; i++) {
         void* other = G_ENTITY(i);
@@ -137,13 +152,15 @@ static bool copy_model(int clientNum, void* ent, int count) {
     return false;
 }
 
-// _class.gsc caches the classes it read at the first spawn in self.custom_class and only
-// reads the stats again while self.cac_initialized is undefined. Without this, every
-// respawn keeps the undefined body, so get_default_head stops the loadout before the
-// model is set and get_armor_damage fails on body shots (half god mode). Object fields
-// are keyed by canonical strings, which can't be looked up by name after the load, so
-// the id is taken from the compile. Scr_BeginLoadScripts clears the canonical strings, so
-// the id is only valid for the load that compiled it.
+/**
+ * _class.gsc caches the classes it read at the first spawn in self.custom_class and only
+ * reads the stats again while self.cac_initialized is undefined. Without this, every
+ * respawn keeps the undefined body, so get_default_head stops the loadout before the
+ * model is set and get_armor_damage fails on body shots (half god mode). Object fields
+ * are keyed by canonical strings, which can't be looked up by name after the load, so
+ * the id is taken from the compile. Scr_BeginLoadScripts clears the canonical strings, so
+ * the id is only valid for the load that compiled it.
+ */
 typedef struct {
     const char* string;
     unsigned int name;
@@ -181,7 +198,7 @@ unsigned int SL_TransferToCanonicalString_Hook(unsigned int inst,
     return name;
 }
 
-// The player's script object, 0 before the first spawn.
+/** The player's script object, 0 before the first spawn. */
 static unsigned int client_object(int clientNum) {
     return FindEntityId(SCRIPTINSTANCE_SERVER, clientNum, CLASS_NUM_ENTITY, 0);
 }
@@ -204,7 +221,7 @@ static void reset_class_cache(int clientNum) {
     printf(T5INFO "Reset the class cache of client %d.", clientNum);
 }
 
-// The bodies that register their level.cac_functions in the PC mpbody/*.gsc.
+/** The bodies that register their level.cac_functions in the PC mpbody/*.gsc. */
 static const char* const bodyTypes[] = {
     "standard_mp",          "camo_mp",     "utility_mp",
     "ordnance_disposal_mp", "hardened_mp", "body_default_mp",
@@ -219,7 +236,7 @@ static bool is_body_type(const char* body) {
     return false;
 }
 
-// self.cac_body_type as a string, NULL when it is missing or not a string.
+/** self.cac_body_type as a string, NULL when it is missing or not a string. */
 static const char* active_body_type(unsigned int object, unsigned int name) {
     unsigned int field = FindVariable(SCRIPTINSTANCE_SERVER, object, name);
     if (!field || SERVER_VARIABLE_TYPE(field) != T5_VarString) {
@@ -228,14 +245,16 @@ static const char* active_body_type(unsigned int object, unsigned int name) {
     return SL_ConvertToString(SERVER_VARIABLE_VALUE(field), SCRIPTINSTANCE_SERVER);
 }
 
-// The loadout sets self.cac_body_type = self.custom_class[n]["body"], which comes from
-// level.tbl_armor[body]. That table also holds the heads, so a godmode body is a defined
-// head string rather than undefined (on the console the field was found with a defined
-// type; which row 0x72 is, is inferred, unverified). get_default_head then has no
-// function for it and the loadout stops before the model is set. So a living player whose
-// body is not one of the registered bodies plays a godmode class right now. A DObj
-// doesn't tell: a half god mode player is visible. Without the field id every fixed
-// player counts as godmode, so nobody who needs the kill is skipped.
+/**
+ * The loadout sets self.cac_body_type = self.custom_class[n]["body"], which comes from
+ * level.tbl_armor[body]. That table also holds the heads, so a godmode body is a defined
+ * head string rather than undefined (on the console the field was found with a defined
+ * type; which row 0x72 is, is inferred, unverified). get_default_head then has no
+ * function for it and the loadout stops before the model is set. So a living player whose
+ * body is not one of the registered bodies plays a godmode class right now. A DObj
+ * doesn't tell: a half god mode player is visible. Without the field id every fixed
+ * player counts as godmode, so nobody who needs the kill is skipped.
+ */
 static bool active_class_godmode(int clientNum) {
     unsigned int name = scriptFields[FIELD_CAC_BODY_TYPE].name;
     if (!name) {
@@ -251,7 +270,7 @@ static bool active_class_godmode(int clientNum) {
     return !body || !is_body_type(body);
 }
 
-// Server frames a queued kill waits for the DObj, about a second at sv_fps 20.
+/** Server frames a queued kill waits for the DObj, about a second at sv_fps 20. */
 #define KILL_WAIT_FRAMES 20
 static int killWait[HOST_MENU_MAX_CLIENTS];
 
@@ -289,15 +308,17 @@ void anti_god_class_client_frame(void* ent) {
     }
 }
 
-// Checks a client's classes once its last stats chunk is in, before getdstat can read
-// them, and again after every later packet: the game only skips a packet when the mask
-// bits below the client's chunk count are set, so a count above 33 still overwrites a
-// chunk after the fix. All class bodies are in chunk 0 and a clean class is silent, so
-// the re-check is cheap. Every re-check fixes, but host_menu_report_client limits the
-// kill feed report, so a client resending godmode chunks can't flood the message queue.
-// The transition catches every new client, the connect clears the mask of the slot
-// (memset at 0x3E66D4). The count only bypasses the skip, the chunk index stays at 32 or
-// below, so the mask can't grow past complete.
+/**
+ * Checks a client's classes once its last stats chunk is in, before getdstat can read
+ * them, and again after every later packet: the game only skips a packet when the mask
+ * bits below the client's chunk count are set, so a count above 33 still overwrites a
+ * chunk after the fix. All class bodies are in chunk 0 and a clean class is silent, so
+ * the re-check is cheap. Every re-check fixes, but host_menu_report_client limits the
+ * kill feed report, so a client resending godmode chunks can't flood the message queue.
+ * The transition catches every new client, the connect clears the mask of the slot
+ * (memset at 0x3E66D4). The count only bypasses the skip, the chunk index stays at 32 or
+ * below, so the mask can't grow past complete.
+ */
 void SV_ReceiveStats_Hook(uint64_t from0, uint64_t from1, uint64_t from2, void* msg) {
     if (!hostMenu.antiGodClasses || !SV_CLIENTS) {
         SV_ReceiveStats_Trampoline(from0, from1, from2, msg);
@@ -327,12 +348,6 @@ void SV_ReceiveStats_Hook(uint64_t from0, uint64_t from1, uint64_t from2, void* 
     }
 }
 
-// The fixed body only reaches later getdstat reads: the loadout is read on spawn, so a
-// player who already spawned with the class keeps it until the next spawn. Such a player
-// is killed to respawn with the fixed class; one who plays a clean class and only had a
-// godmode class in another slot is left alive. Only here, the stats hook fixes before
-// the spawn. Calling player_die from ClientEndFrame of another client is assumed to be as
-// safe as the script's suicide() in the same game frame (unverified).
 void anti_god_class_check_clients() {
     if (!hostMenu.antiGodClasses || !SV_CLIENTS) {
         return;

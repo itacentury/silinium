@@ -12,7 +12,7 @@ Formatting is owned by `clang-format` (`.clang-format`, checked in CI with versi
 - Prefer pure functions where feasible; keep side effects (hooks, patches, game memory writes) in clearly named functions.
 - Break code into small, focused, reusable functions or modules.
 - Use early returns where they improve readability and reduce nesting.
-- **Comments:** explain "why", not "what", used sparingly and only when non-obvious. Only document what is not obvious.
+- **Comments:** explain "why", not "what", used sparingly and only when non-obvious. Only document what is not obvious. Documentation comments follow Doxygen (see [Documentation comments](#documentation-comments)).
 
 **Braces**
 
@@ -50,9 +50,19 @@ Formatting is owned by `clang-format` (`.clang-format`, checked in CI with versi
 - Use `const` for read-only pointers and lookup tables.
 - Use `sizeof(buffer)` / `sizeof(array) / sizeof(*array)` instead of repeating sizes.
 - Header guards are `#ifndef <FILE>_H` / `#define <FILE>_H`.
-- A function declaration in a header gets a one-line `//` comment when its purpose or return value is not obvious from the name (`// The active party the local player hosts, 0 if there is none.`).
 - `// clang-format off` only for tables where manual alignment carries meaning, such as the offset list, and for third-party code.
 - Third-party code (`src/printf.c`) stays in its current form (formatted once with the old rules, otherwise as taken over): it is excluded from clang-format with a `// clang-format off` after its license header, so neither formatting nor `InsertBraces` restyles it.
+
+### Documentation comments
+
+Documentation comments use Doxygen in Javadoc style, so clangd shows them in hovers. What gets documented is unchanged: only what is not obvious from the name.
+
+- A comment that documents one function, prototype, macro, type or global sits directly above it as `/** ... */`. One line stays one line (`/** The active party the local player hosts, 0 if there is none. */`); longer ones are a block with ` * ` lines. The first sentence is the brief (autobrief, no `@brief` needed); a blank ` *` line separates tags, and details where the brief should stand alone.
+- `@param <name>` and `@return` only for parameters and return values that need explaining (`may be NULL`, error codes, units, ownership); no tags that repeat the signature. The name must match the parameter exactly, clangd flags mismatches.
+- Struct fields, enum values and single defines get a trailing `///<` comment (`int ping;  ///< own ping to the host`).
+- A file whose purpose needs explaining gets an `@file` header like `src/host_menu/host_menu_list.c`: `/**`, ` * @file <name>`, ` * @brief <one sentence>`, details after a blank ` *` line.
+- Public functions are documented in the header, `static` ones and hooks (`<Name>_Hook`, declared through `t5nhd`) at their definition; never both.
+- Plain `//` stays for everything that is not about the next declaration: comments inside function bodies, section comments over a group of declarations (`// Patches` in `offsets.h`), `TODO`s and `// clang-format` directives. A `/** */` there would attach to the wrong symbol. `src/offsets.h` stays `//` throughout: it is one `clang-format off` table whose comments mix single addresses and groups.
 
 ## Python
 

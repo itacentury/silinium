@@ -1,10 +1,11 @@
 #ifndef ANTI_FREEZE_H
 #define ANTI_FREEZE_H
 
-/*
-    Drops server commands and text from other consoles that freeze the game (the "Freeze
-   PS3" options of RTM tools). MP only.
-*/
+/**
+ * @file anti_freeze.h
+ * @brief Drops server commands and text from other consoles that freeze the game (the
+ *        "Freeze PS3" options of RTM tools). MP only.
+ */
 
 #include <stdbool.h>
 #include <types.h>
@@ -35,8 +36,13 @@ t5nhd(void, Party_WriteMembers,
 t5nhd(void, DB_LoadXAssets, (void* zoneInfo, int zoneCount, int sync));
 
 int anti_freeze_init();
-// Host side: false if the client command being run (say, say_team) carries a text icon,
-// see anti_freeze.c. Called from the ClientCommand hook, see client_command.c.
+/**
+ * Host side: false if the client command being run (say, say_team) carries a text icon,
+ * see anti_freeze.c. Called from the ClientCommand hook, see client_command.c.
+ *
+ * The host sends chat to every client, also to the ones without this module. "SAY" is
+ * chat too, the game matches the command names case-insensitively.
+ */
 bool anti_freeze_client_command_ok(int clientNum, const char* cmd);
 
 #endif /* ANTI_FREEZE_H */

@@ -16,22 +16,24 @@
 #define WEAPON_VARIANT_DEF(i) (((void* const*)T5_BgWeaponDefs)[i])
 
 typedef struct SavedZoom {
-    int weaponIndex;         // 0 (no weapon) marks a free entry
-    const void* variantDef;  // the weapon the index meant when the level was saved
+    int weaponIndex;         ///< 0 (no weapon) marks a free entry
+    const void* variantDef;  ///< the weapon the index meant when the level was saved
     int level;
 } SavedZoom;
 
 typedef struct ClientZoom {
     uint64_t xuid;
-    int next;  // entry overwritten when all are used
+    int next;  ///< entry overwritten when all are used
     SavedZoom weapons[VARIABLE_ZOOM_MAX_WEAPONS];
 } ClientZoom;
 
-// Written and cleared only by the hooks, never while clients think.
+/** Written and cleared only by the hooks, never while clients think. */
 static ClientZoom clientZooms[HOST_MENU_MAX_CLIENTS];
 
-// The client number if ps is a server client's playerState, -1 for the cgame's
-// predicted one, which runs through PM_UpdateVariableZoom as well.
+/**
+ * The client number if ps is a server client's playerState, -1 for the cgame's
+ * predicted one, which runs through PM_UpdateVariableZoom as well.
+ */
 static int server_client_num(const void* ps) {
     int clients = LEVEL_CLIENTS;
     if (!clients) {
@@ -59,9 +61,11 @@ static int* held_weapon_zoom(void* ps, int weaponIndex) {
     return NULL;
 }
 
-// The saved levels of the client, cleared when another player took the slot. Relies on
-// the session table being indexed by the server's client number (unverified, only used
-// client-side elsewhere). An inactive entry still holds the previous occupant's xuid.
+/**
+ * The saved levels of the client, cleared when another player took the slot. Relies on
+ * the session table being indexed by the server's client number (unverified, only used
+ * client-side elsewhere). An inactive entry still holds the previous occupant's xuid.
+ */
 static ClientZoom* client_zoom(int clientNum) {
     ClientZoom* client = &clientZooms[clientNum];
     uint64_t xuid = SESSION_CLIENT_ACTIVE(clientNum) ? SESSION_CLIENT_XUID(clientNum) : 0;
@@ -96,7 +100,7 @@ static void save_zoom(ClientZoom* client, int weaponIndex, int level) {
     saved->level = level;
 }
 
-// Only records a level the player picked, never the reset of a spawn.
+/** Only records a level the player picked, never the reset of a spawn. */
 void PM_UpdateVariableZoom_Hook(void* pm) {
     void* ps = *(void**)pm;
     int weaponIndex = PS_WEAPON(ps);
@@ -115,9 +119,11 @@ void PM_UpdateVariableZoom_Hook(void* pm) {
     save_zoom(client_zoom(clientNum), weaponIndex, *zoom);
 }
 
-// Puts the saved level back into the slot the spawn's giveWeapon or an item pickup
-// (0x2E6F58, 0x2E9680) just created. A picked up weapon gets the picker's own level,
-// not the one of the player who dropped it.
+/**
+ * Puts the saved level back into the slot the spawn's giveWeapon or an item pickup
+ * (0x2E6F58, 0x2E9680) just created. A picked up weapon gets the picker's own level,
+ * not the one of the player who dropped it.
+ */
 int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a4) {
     int result = G_GivePlayerWeapon_Trampoline(ps, weaponIndex, altModelIndex, a4);
 
@@ -133,10 +139,12 @@ int G_GivePlayerWeapon_Hook(void* ps, int weaponIndex, char altModelIndex, int a
     return result;
 }
 
-// A new map registers its weapons in another order, so the saved indices only hold
-// within one map. A map_restart (restart != 0, unverified) keeps the map and
-// (unverified) its weapon indices. Should it reorder them, the restore's variant def
-// check drops the levels instead of writing them into another weapon.
+/**
+ * A new map registers its weapons in another order, so the saved indices only hold
+ * within one map. A map_restart (restart != 0, unverified) keeps the map and
+ * (unverified) its weapon indices. Should it reorder them, the restore's variant def
+ * check drops the levels instead of writing them into another weapon.
+ */
 void G_InitGame_Hook(int levelTime, int randomSeed, int restart, int registerDvars,
                      int loadGame) {
     if (!restart) {

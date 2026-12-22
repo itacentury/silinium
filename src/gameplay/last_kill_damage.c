@@ -15,7 +15,7 @@
 #define PARAM_MEANS_OF_DEATH 4
 #define PARAM_WEAPON 5
 
-// As in CenturyPackage; the kill path copes with the very negative health.
+/** As in CenturyPackage; the kill path copes with the very negative health. */
 #define LAST_KILL_DAMAGE 10000000
 // Score of one kill: _rank.gsc registers "kill" and "headshot" with 100 in team
 // gametypes and 50 otherwise (dm.gsc again with 50). In FFA checkScoreLimit compares
@@ -66,8 +66,10 @@ static const char* gametype() {
     return dvar && dvar->current.string ? dvar->current.string : "";
 }
 
-// ui_scorelimit is level.scoreLimit (_globallogic.gsc sets it from the gametype's
-// scorelimit dvar), created by script and so a string dvar. 0 means no limit.
+/**
+ * ui_scorelimit is level.scoreLimit (_globallogic.gsc sets it from the gametype's
+ * scorelimit dvar), created by script and so a string dvar. 0 means no limit.
+ */
 static int score_limit() {
     dvar_s* dvar = Dvar_FindVar("ui_scorelimit");
     if (!dvar) {
@@ -87,7 +89,7 @@ static bool is_one_kill_from_limit(int score, int killScore) {
     return limit > 0 && score + killScore >= limit;
 }
 
-// The host's server gclient, 0 if the local client isn't known.
+/** The host's server gclient, 0 if the local client isn't known. */
 static int host_gclient() {
     if (!CG_CLIENTINFO_BASE || !LEVEL_CLIENTS) {
         return 0;
@@ -145,7 +147,7 @@ static bool is_last_kill(int attacker, int victim) {
     return false;
 }
 
-// The attacker's gclient, 0 if the attacker is undefined or not a player.
+/** The attacker's gclient, 0 if the attacker is undefined or not a player. */
 static int attacker_gclient() {
     if (SCRIPT_PARAM_TYPE(PARAM_ATTACKER) != T5_VarPointer ||
         Scr_GetPointerType(PARAM_ATTACKER, SCRIPTINSTANCE_SERVER) != T5_VarEntity) {
@@ -170,7 +172,7 @@ static bool should_boost(int victim) {
     return is_last_kill(attacker, victim);
 }
 
-// The victim's gclient, 0 for anything but a player, which the game rejects itself.
+/** The victim's gclient, 0 for anything but a player, which the game rejects itself. */
 static int victim_gclient(uint64_t entref) {
     int entnum = ENTREF_ENTNUM(entref);
     if (ENTREF_CLASSNUM(entref) != CLASS_NUM_ENTITY || entnum >= HOST_MENU_MAX_CLIENTS) {

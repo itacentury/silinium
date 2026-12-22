@@ -1,11 +1,13 @@
 #ifndef HOST_MENU_INTERNAL_H
 #define HOST_MENU_INTERNAL_H
 
-/*
-    Shared by the host menu's UI files, not part of its interface (host_menu_ui.h).
-    host_menu_ui.c includes the UI files and lists them; they are compiled only
-    through it, as one translation unit, so everything declared here is static.
-*/
+/**
+ * @file host_menu_internal.h
+ * @brief Shared by the host menu's UI files, not part of its interface (host_menu_ui.h).
+ *
+ * host_menu_ui.c includes the UI files and lists them; they are compiled only through it,
+ * as one translation unit, so everything declared here is static.
+ */
 
 #include <stdbool.h>
 #include <sys/synchronization.h>
@@ -21,8 +23,10 @@
 #define LAYOUT_HEIGHT 720.0f
 #define PANEL_CENTER_X 650.0f
 #define PANEL_TOP 200.0f
-// panel_width doesn't measure the option rows (text plus value or toggle), this minimum
-// covers them. Before lowering it, check long stats file names and map value texts.
+/**
+ * panel_width doesn't measure the option rows (text plus value or toggle), this minimum
+ * covers them. Before lowering it, check long stats file names and map value texts.
+ */
 #define PANEL_MIN_WIDTH 300
 #define PANEL_MAX_WIDTH 600
 #define PANEL_PADDING 9.0f
@@ -38,7 +42,7 @@
 #define ROW_HEIGHT 16.5f
 #define ROW_SCALE 0.5f
 #define FOOTER_HEIGHT 19.0f
-// Info line, page name and footers, in SMALL_FONT.
+/** Info line, page name and footers, in SMALL_FONT. */
 #define SMALL_TEXT_PX 13.0f
 #define TOGGLE_SIZE 12.0f
 #define TOGGLE_BORDER 2.0f
@@ -48,54 +52,61 @@
 #define MODAL_TITLE_SCALE 0.45f
 #define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
 
-// Share of R_TextHeight above the baseline, used to center text vertically (unverified,
-// tune on a console).
+/**
+ * Share of R_TextHeight above the baseline, used to center text vertically (unverified,
+ * tune on a console).
+ */
 #define TEXT_CAP_RATIO 0.7f
 
 // Animation durations in µs and slide distances in screen units, start values to tune on
 // a console.
 #define ANIM_OPEN_US 240000
 #define ANIM_CLOSE_US 180000
-#define ANIM_SCROLL_US 100000   // below the 150 ms scroll repeat, so it settles in time
-#define ANIM_PAGE_US 140000     // tab switch, submenu in/out, tab underline
-#define ANIM_RESIZE_US 200000   // panel width and height
-#define ANIM_PAGE_OUT_US 60000  // the previous page fades out early in a page switch
+#define ANIM_SCROLL_US 100000   ///< below the 150 ms scroll repeat, so it settles in time
+#define ANIM_PAGE_US 140000     ///< tab switch, submenu in/out, tab underline
+#define ANIM_RESIZE_US 200000   ///< panel width and height
+#define ANIM_PAGE_OUT_US 60000  ///< the previous page fades out early in a page switch
 #define ANIM_TOGGLE_US 100000
 #define ANIM_STATUS_IN_US 150000
 #define ANIM_STATUS_OUT_US 300000
-#define ANIM_ROW_FADE_US 220000  // a row the resizing panel uncovers after a page switch
-#define ANIM_BAR_FADE_US 150000  // the overlay bar as a whole
-#define ANIM_BAR_GROUP_FADE_US 120000  // a group of the overlay bar
-// Share of the open animation in which the center line grows sideways; in the rest the
-// panel opens up and down from it.
+/** a row the resizing panel uncovers after a page switch */
+#define ANIM_ROW_FADE_US 220000
+#define ANIM_BAR_FADE_US 150000        ///< the overlay bar as a whole
+#define ANIM_BAR_GROUP_FADE_US 120000  ///< a group of the overlay bar
+/**
+ * Share of the open animation in which the center line grows sideways; in the rest the
+ * panel opens up and down from it.
+ */
 #define ANIM_OPEN_LINE_SHARE 0.35f
 #define ANIM_OPEN_LINE_HEIGHT 2.0f
-// A new page's rows come in from this far left or right; no farther than the padding, so
-// they stay inside the panel.
+/**
+ * A new page's rows come in from this far left or right; no farther than the padding, so
+ * they stay inside the panel.
+ */
 #define ANIM_PAGE_SLIDE PANEL_PADDING
 
-// A value easing from `from` to `to`, started at `start`.
+/** A value easing from `from` to `to`, started at `start`. */
 typedef struct Tween {
     float from;
     float to;
     system_time_t start;
-    bool easeInOut;  // ease_in_out instead of ease_out
-    bool linear;     // no easing at all
+    bool easeInOut;  ///< ease_in_out instead of ease_out
+    bool linear;     ///< no easing at all
 } Tween;
 
-// The tabs in the order of the tab bar, menus without a parent.
+/** The tabs in the order of the tab bar, menus without a parent. */
 static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
                                   HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
 #define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
 
-// Panel sections from top to bottom: title, info line, tabs, list, footer.
+/** Panel sections from top to bottom: title, info line, tabs, list, footer. */
 typedef struct PanelLayout {
     float left;
     float width;
     float top;
-    float tabsTop;    // the 1px divider sits at tabsTop + TAB_HEIGHT
-    float listTop;    // top of the first row
-    float footerTop;  // the 1px divider above the footer
+    float tabsTop;    ///< the 1px divider sits at tabsTop + TAB_HEIGHT
+    float listTop;    ///< top of the first row
+    float footerTop;  ///< the 1px divider above the footer
     float bottom;
 } PanelLayout;
 

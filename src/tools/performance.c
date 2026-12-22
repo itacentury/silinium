@@ -12,19 +12,19 @@
 #include "offsets.h"
 
 #define PERFORMANCE_WINDOW_US 500000
-// A window older than this belongs to a session that is gone, it isn't shown.
+/** A window older than this belongs to a session that is gone, it isn't shown. */
 #define PERFORMANCE_STALE_US 3000000
 
 typedef struct PerformanceWindow {
-    system_time_t duration;  // set when the window ends
+    system_time_t duration;  ///< set when the window ends
     int frames;
     int frameMsTotal;
     int frameMsMax;
-    bool server;  // a server ran when the window ended: the wait is shown, not the ping
+    bool server;  ///< a server ran when the window ended: the wait is shown, not the ping
     system_time_t waitTotal;
     system_time_t waitMax;
-    int ping;            // local player's ping to the host, -1 if unknown
-    int cpuTemperature;  // degrees in temperatureUnit, -1 if it couldn't be read
+    int ping;            ///< local player's ping to the host, -1 if unknown
+    int cpuTemperature;  ///< degrees in temperatureUnit, -1 if it couldn't be read
     int rsxTemperature;
     char temperatureUnit;
 } PerformanceWindow;
@@ -36,8 +36,10 @@ static PerformanceWindow last;
 static system_time_t windowStart;
 static system_time_t lastEnd;
 
-// The ping of the current snapshot, not the scoreboard's: that one only updates while
-// the scoreboard is open. As host it would be the loopback.
+/**
+ * The ping of the current snapshot, not the scoreboard's: that one only updates while
+ * the scoreboard is open. As host it would be the loopback.
+ */
 static int read_own_ping() {
     if (!Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE) {
         return -1;
@@ -46,16 +48,20 @@ static int read_own_ping() {
     return snap ? *(int*)(snap + T5_SnapPingOffset) : -1;
 }
 
-// sys_game_get_temperature (syscall 383) fails with ENOSYS in the game process, so the
-// temperatures come from webMAN, which reads them in the VSH.
+/**
+ * sys_game_get_temperature (syscall 383) fails with ENOSYS in the game process, so the
+ * temperatures come from webMAN, which reads them in the VSH.
+ */
 #define TEMPERATURE_INTERVAL_US 5000000
-// Also read while hidden, so the values are there as soon as the menu opens.
+/** Also read while hidden, so the values are there as soon as the menu opens. */
 #define TEMPERATURE_HIDDEN_INTERVAL_US 30000000
 #define TEMPERATURE_PATH "/cpursx.ps3"
-// How far after the digits the unit letter is looked for: past the degree sign, which
-// may be "\xB0", "\xC2\xB0" or "&deg;".
+/**
+ * How far after the digits the unit letter is looked for: past the degree sign, which
+ * may be `"\xB0"`, `"\xC2\xB0"` or "&deg;".
+ */
 #define TEMPERATURE_UNIT_SEARCH 7
-// Long enough for "CPU: " or "RSX: ", the digits and the unit that follow.
+/** Long enough for "CPU: " or "RSX: ", the digits and the unit that follow. */
 #define TEMPERATURE_CARRY 20
 
 typedef struct TemperatureScan {
@@ -66,8 +72,10 @@ typedef struct TemperatureScan {
     char unit;
 } TemperatureScan;
 
-// The unit letter after the digits at text[start], 'C' if there is none within
-// TEMPERATURE_UNIT_SEARCH; 0 if the text ends before, so the next piece may hold it.
+/**
+ * The unit letter after the digits at text[start], 'C' if there is none within
+ * TEMPERATURE_UNIT_SEARCH; 0 if the text ends before, so the next piece may hold it.
+ */
 static char find_unit(const char* text, int length, int start) {
     for (int i = start; i < start + TEMPERATURE_UNIT_SEARCH; i++) {
         if (i == length) {
@@ -80,9 +88,11 @@ static char find_unit(const char* text, int length, int start) {
     return 'C';
 }
 
-// The number right after the first label in text and its unit in *unit, -1 if there
-// is none; -2 if the digits or the unit run up to the end, so the next piece may
-// continue them.
+/**
+ * The number right after the first label in text and its unit in *unit, -1 if there
+ * is none; -2 if the digits or the unit run up to the end, so the next piece may
+ * continue them.
+ */
 static int find_temperature(const char* text, int length, const char* label, char* unit) {
     int labelLength = strlen(label);
     for (int i = 0; i + labelLength <= length; i++) {
@@ -107,9 +117,11 @@ static int find_temperature(const char* text, int length, const char* label, cha
     return -1;
 }
 
-// webMAN's page reads "CPU: 62°C ... RSX: 55°C" (cpursx.h), with °F when webMAN is set
-// to Fahrenheit (that page is unverified on console). Only the digits and the unit
-// letter are read, so the encoding of the degree sign doesn't matter.
+/**
+ * webMAN's page reads "CPU: 62°C ... RSX: 55°C" (cpursx.h), with °F when webMAN is set
+ * to Fahrenheit (that page is unverified on console). Only the digits and the unit
+ * letter are read, so the encoding of the degree sign doesn't matter.
+ */
 static bool scan_temperatures(const char* data, int length, void* context) {
     TemperatureScan* scan = context;
     char window[TEMPERATURE_CARRY + NOTIFY_WEBMAN_CHUNK];
@@ -143,14 +155,14 @@ static bool scan_temperatures(const char* data, int length, void* context) {
     return scan->cpu < 0 || scan->rsx < 0;
 }
 
-// Whether the values are drawn: then the temperatures are read more often.
+/** Whether the values are drawn: then the temperatures are read more often. */
 static bool performance_shown() { return hostMenu.showPerformance || hostMenu.open; }
 
 // Written by the temperature thread, -1 while webMAN isn't there or hasn't answered yet;
 // a failed read keeps the last value.
 static volatile int cpuTemperature = -1;
 static volatile int rsxTemperature = -1;
-// webMAN uses one unit for the whole page.
+/** webMAN uses one unit for the whole page. */
 static volatile char temperatureUnit = 'C';
 
 static void read_temperatures() {
@@ -186,11 +198,15 @@ static void read_temperatures() {
     }
 }
 
-// Below the host menu thread (1000): a busy webMAN can block a read for a long time,
-// which must not hold up the pad input.
+/**
+ * Below the host menu thread (1000): a busy webMAN can block a read for a long time,
+ * which must not hold up the pad input.
+ */
 #define TEMPERATURE_THREAD_PRIORITY 2000
-// Taken from the game's memory budget (see the memory note in CLAUDE.md), so kept
-// small: the deepest frame holds the 512 byte chunk, the request and the scan window.
+/**
+ * Taken from the game's memory budget (see the memory note in CLAUDE.md), so kept
+ * small: the deepest frame holds the 512 byte chunk, the request and the scan window.
+ */
 #define TEMPERATURE_THREAD_STACK 0x2000
 #define TEMPERATURE_THREAD_SLEEP_US 100000
 
@@ -218,7 +234,7 @@ static void finish_window(system_time_t now) {
     windowStart = now;
 }
 
-// Com_Frame calls it every frame, also while no server runs (see offsets.h).
+/** Com_Frame calls it every frame, also while no server runs (see offsets.h). */
 int SV_WakeServer_Hook(int unknown, int msec) {
     // msec 0 comes from the client calls outside Com_Frame, not from a frame.
     if (msec <= 0) {

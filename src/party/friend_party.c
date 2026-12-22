@@ -10,9 +10,11 @@
 #include "offsets.h"
 
 #define FRIEND_PARTY_REFRESH_US 250000
-// After boot or a PSN sign-in sceNpBasic may still be loading the friends list at match
-// start. An empty list can't be told apart from an account without friends, so the
-// rebuild is only retried for a while.
+/**
+ * After boot or a PSN sign-in sceNpBasic may still be loading the friends list at match
+ * start. An empty list can't be told apart from an account without friends, so the
+ * rebuild is only retried for a while.
+ */
 #define FRIEND_PARTY_REBUILD_WINDOW_US 30000000
 
 // The game's own friends list (filled from sceNpBasic on the main thread, rebuilt here
@@ -32,10 +34,12 @@ static system_time_t matchStart;
 static int lastMatches = -1;
 static uint32_t lastListCount = UINT32_MAX;
 
-// Teammates only: a friend on the enemy team must not look like a teammate. The name
-// colors check the team themselves, the compass is not verified to. The team is read
-// live: a spawn or team switch changes it at once, and a cached team showed the teammate
-// color until the next refresh.
+/**
+ * Teammates only: a friend on the enemy team must not look like a teammate. The name
+ * colors check the team themselves, the compass is not verified to. The team is read
+ * live: a spawn or team switch changes it at once, and a cached team showed the teammate
+ * color until the next refresh.
+ */
 static bool is_teammate(int clientNum) {
     if (!CG_CLIENTINFO_BASE) {
         return false;
@@ -75,9 +79,11 @@ static bool is_friend_xuid(uint64_t xuid) {
     return false;
 }
 
-// Matched by xuid against the list the game keeps anyway: the only sceNpBasic access is
-// the game's own rebuild, which reads sceNpBasic's local cache, and a changed in-game
-// name doesn't matter.
+/**
+ * Matched by xuid against the list the game keeps anyway: the only sceNpBasic access is
+ * the game's own rebuild, which reads sceNpBasic's local cache, and a changed in-game
+ * name doesn't matter.
+ */
 static void update_friend_flags() {
     // cl_ingame turns true during the loading screen, before the cg client info is set.
     if (!CG_CLIENTINFO_BASE) {

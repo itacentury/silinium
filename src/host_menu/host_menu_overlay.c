@@ -17,15 +17,15 @@
 // after a test on a console (720p); start values. Text heights are SMALL_FONT px.
 #define BAR_X 16.0f
 #define BAR_Y 16.0f
-#define BAR_HEIGHT 28.0f  // with the accent line
+#define BAR_HEIGHT 28.0f  ///< with the accent line
 #define BAR_ACCENT 2.0f
 #define BAR_PADDING 9.0f
-#define BAR_GROUP_GAP 11.0f     // between a group and the divider
-#define BAR_DIVIDER_INSET 5.0f  // free above and below the divider
-#define BAR_STATUS_GAP 8.0f     // between the bar and the status below it
-#define BAR_LABEL_PX 11.0f      // labels and units
+#define BAR_GROUP_GAP 11.0f     ///< between a group and the divider
+#define BAR_DIVIDER_INSET 5.0f  ///< free above and below the divider
+#define BAR_STATUS_GAP 8.0f     ///< between the bar and the status below it
+#define BAR_LABEL_PX 11.0f      ///< labels and units
 #define BAR_VALUE_PX 14.0f
-#define BAR_LABEL_GAP 3.0f  // between label, value and unit
+#define BAR_LABEL_GAP 3.0f  ///< between label, value and unit
 #define BAR_SEGMENT_GAP 12.0f
 #define BAR_CONTROLS_PX 13.0f
 #define BAR_CONTROLS_GAP 4.0f
@@ -51,7 +51,7 @@ void host_menu_ui_show_status(const char* text) { show_status(text); }
 
 #define STATUS_SCALE 0.5f
 
-// Baseline of the status at the top left: at the top, or below the overlay bar.
+/** Baseline of the status at the top left: at the top, or below the overlay bar. */
 static float status_baseline(bool belowBar) {
     if (!belowBar) {
         return 20;
@@ -60,9 +60,11 @@ static float status_baseline(bool belowBar) {
     return BAR_Y + BAR_HEIGHT + BAR_STATUS_GAP + 3 + fontHeight * STATUS_SCALE;
 }
 
-// Drawn at the top left, below the overlay bar while it is shown (Save Stats closes the
-// menu for the keyboard, so the bar may change under it). A status on screen eases to a
-// new place, a new one appears directly in its place.
+/**
+ * Drawn at the top left, below the overlay bar while it is shown (Save Stats closes the
+ * menu for the keyboard, so the bar may change under it). A status on screen eases to a
+ * new place, a new one appears directly in its place.
+ */
 static Tween statusY;
 
 static void draw_status(bool belowBar) {
@@ -86,8 +88,10 @@ static void draw_status(bool belowBar) {
     drawAlpha = 1;
 }
 
-// Width of a value with every digit as "0", so a value keeps its place while its digits
-// change (the font's digits aren't all equally wide).
+/**
+ * Width of a value with every digit as "0", so a value keeps its place while its digits
+ * change (the font's digits aren't all equally wide).
+ */
 static float value_slot_width(const char* value, float px) {
     char zeros[16];
     snprintf(zeros, sizeof(zeros), "%s", value);
@@ -99,8 +103,12 @@ static float value_slot_width(const char* value, float px) {
     return small_text_width(zeros, px);
 }
 
-// One performance segment ("FRAME 17/18 ms") at x, unit may be empty. Returns its width,
-// draws it only with draw.
+/**
+ * One performance segment ("FRAME 17/18 ms") at x, unit may be empty. Draws it only with
+ * draw.
+ *
+ * @return its width
+ */
 static float bar_segment(const char* label, const char* value, const char* unit, float x,
                          float baseline, bool draw) {
     float labelWidth = small_text_width(label, BAR_LABEL_PX);
@@ -125,12 +133,12 @@ static float bar_segment(const char* label, const char* value, const char* unit,
     return width;
 }
 
-// A row of performance segments being measured or drawn.
+/** A row of performance segments being measured or drawn. */
 typedef struct BarRow {
     float x;
     float baseline;
     bool draw;
-    float width;  // so far
+    float width;  ///< so far
 } BarRow;
 
 static void bar_add_segment(BarRow* row, const char* label, const char* value,
@@ -142,12 +150,14 @@ static void bar_add_segment(BarRow* row, const char* label, const char* value,
         bar_segment(label, value, unit, row->x + row->width, row->baseline, row->draw);
 }
 
-// The degree sign as one Latin-1 byte: the game draws western text one byte per
-// character and its fonts carry Latin-1 for the localizations (both unverified). Make it
-// "" if the console shows a box or a gap.
+/**
+ * The degree sign as one Latin-1 byte: the game draws western text one byte per
+ * character and its fonts carry Latin-1 for the localizations (both unverified). Make it
+ * "" if the console shows a box or a gap.
+ */
 #define BAR_DEGREE "\xB0"
 
-// The performance group at x; returns its width, draws it only with draw.
+/** The performance group at x; returns its width, draws it only with draw. */
 static float bar_performance(const PerformanceValues* values, float x, float baseline,
                              bool draw) {
     BarRow row = {x, baseline, draw, 0};
@@ -189,13 +199,16 @@ typedef struct BarPiece {
     const float* color;
 } BarPiece;
 
-// The open hint: L1 + Left + Triangle as the game's button glyphs (\x05, \x16, \x04).
+/**
+ * The open hint: L1 + Left + Triangle as the game's button glyphs (`\x05`, `\x16`,
+ * `\x04`).
+ */
 static const BarPiece controlsPieces[] = {
     {"Press", valueColor}, {"\x05", white}, {"+", toggleOff},        {"\x16", white},
     {"+", toggleOff},      {"\x04", white}, {"to open", valueColor},
 };
 
-// The controls group at x; returns its width, draws it only with draw.
+/** The controls group at x; returns its width, draws it only with draw. */
 static float bar_controls(float x, float baseline, bool draw) {
     float width = 0;
     for (int i = 0; i < (int)(sizeof(controlsPieces) / sizeof(*controlsPieces)); i++) {
@@ -216,10 +229,10 @@ static float bar_controls(float x, float baseline, bool draw) {
            (strlen(title) - 1) * BAR_TITLE_SPACING;
 }
 
-// Groups of the overlay bar, left to right.
+/** Groups of the overlay bar, left to right. */
 enum { BAR_PERFORMANCE, BAR_CONTROLS, BAR_GROUP_COUNT };
 
-// Width of the bar with the given groups.
+/** Width of the bar with the given groups. */
 static float bar_layout_width(const bool groups[BAR_GROUP_COUNT], float performanceWidth,
                               float controlsWidth) {
     float width = BAR_PADDING * 2;
@@ -242,11 +255,14 @@ static bool barGroups[BAR_GROUP_COUNT];
 static Tween barGroupAlpha[BAR_GROUP_COUNT] = {{.linear = true}, {.linear = true}};
 static Tween barAlpha = {.linear = true};
 static Tween barWidth = {.easeInOut = true};
-// Drawn while the performance group fades out, after its values went stale.
+/** Drawn while the performance group fades out, after its values went stale. */
 static PerformanceValues barValues;
 
-// Updates barGroups and the fades towards the wanted groups. Returns whether the groups
-// changed, so the width eases instead of jumping.
+/**
+ * Updates barGroups and the fades towards the wanted groups.
+ *
+ * @return whether the groups changed, so the width eases instead of jumping
+ */
 static bool bar_update_groups(const bool wanted[BAR_GROUP_COUNT]) {
     bool anyWanted = wanted[BAR_PERFORMANCE] || wanted[BAR_CONTROLS];
     bool anyShown = barGroups[BAR_PERFORMANCE] || barGroups[BAR_CONTROLS];
@@ -303,9 +319,12 @@ static bool bar_update_groups(const bool wanted[BAR_GROUP_COUNT]) {
     return changed;
 }
 
-// The bar at the top left with the performance values (showPerformance, if there are
-// any) and the open hint (showControls). Returns whether it is on screen, the status then
-// goes below it.
+/**
+ * The bar at the top left with the performance values (showPerformance, if there are
+ * any) and the open hint (showControls).
+ *
+ * @return whether it is on screen, the status then goes below it
+ */
 static bool draw_overlay_bar(bool showPerformance, bool showControls) {
     PerformanceValues values;
     bool performance = showPerformance && performance_values(&values);

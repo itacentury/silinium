@@ -28,9 +28,11 @@ static bool party_is_host(int party, int clientNum) {
            *(int*)(party + T5_PartyHostIndexOffset) == clientNum;
 }
 
-// ClientCommand only runs on the host, so the host's server slot is the local player's.
-// The party host index is unverified, so a client only counts as host if it agrees with
-// cg.clientNum.
+/**
+ * ClientCommand only runs on the host, so the host's server slot is the local player's.
+ * The party host index is unverified, so a client only counts as host if it agrees with
+ * cg.clientNum.
+ */
 static bool is_host(int clientNum) {
     return CG_CLIENTINFO_BASE && CG_CLIENTNUM == clientNum &&
            (party_is_host(T5_LobbyParty, clientNum) ||
@@ -57,11 +59,6 @@ bool host_menu_lobby_parties_both_active() {
     return host_menu_party_active(T5_LobbyParty) && host_menu_party_active(T5_GameParty);
 }
 
-// With both parties active LobbyParty ("Lobby") is shown unless the player switched to
-// GameParty ("Party") with Triangle (labels verified in game). The choice names a struct,
-// not the larger party, so the list doesn't change when members join one party before the
-// other. In matchmaking we can host the private party while being a client of the lobby,
-// so the shown party may not be one we host.
 int host_menu_lobby_view_party() {
     bool lobby = host_menu_party_active(T5_LobbyParty);
     bool game = host_menu_party_active(T5_GameParty);
@@ -82,9 +79,11 @@ int host_menu_lobby_party() {
     return party && host_menu_party_is_local_host(party) ? party : 0;
 }
 
-// The party copies the name into the local member only when it's added; members only
-// see the new one with the next partystate (see send_private_lobby_party_state). The host
-// index is unverified, so the slot must still hold the old name.
+/**
+ * The party copies the name into the local member only when it's added; members only
+ * see the new one with the next partystate (see send_private_lobby_party_state). The host
+ * index is unverified, so the slot must still hold the old name.
+ */
 static bool rename_local_party_member(int party, const char* oldName, const char* name) {
     if (!host_menu_party_is_local_host(party)) {
         return false;
@@ -98,12 +97,14 @@ static bool rename_local_party_member(int party, const char* oldName, const char
     return true;
 }
 
-// Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
-// ui_gametype into the party before sending.
-// In a private match those are the stock map / mode selection the stock lobby menus send
-// on load anyway; in other lobbies they may not be what the party advertises, so the
-// change only shows up with the next partystate there. That xblive_privatematch marks the
-// private match on 1.13 is unverified; without the dvar nothing is sent.
+/**
+ * Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
+ * ui_gametype into the party before sending.
+ * In a private match those are the stock map / mode selection the stock lobby menus send
+ * on load anyway; in other lobbies they may not be what the party advertises, so the
+ * change only shows up with the next partystate there. That xblive_privatematch marks the
+ * private match on 1.13 is unverified; without the dvar nothing is sent.
+ */
 static void send_private_lobby_party_state(int party) {
     if (Dvar_GetBool("cl_ingame") || !Dvar_GetBool("xblive_privatematch")) {
         return;
@@ -111,9 +112,11 @@ static void send_private_lobby_party_state(int party) {
     Party_UpdateState(party);
 }
 
-// Max Players sends partystate in any lobby, not in a match. Members take the value from
-// it (0x1FFAE8) and rebuild their count string; seen on the console that a member in a
-// public lobby keeps it, its own stock rules don't set it back.
+/**
+ * Max Players sends partystate in any lobby, not in a match. Members take the value from
+ * it (0x1FFAE8) and rebuild their count string; seen on the console that a member in a
+ * public lobby keeps it, its own stock rules don't set it back.
+ */
 static void send_lobby_party_state(int party) {
     if (Dvar_GetBool("cl_ingame")) {
         return;
@@ -125,10 +128,12 @@ static bool party_can_show_player_count(int party) {
     return host_menu_party_is_local_host(party) && Party_GetMemberCount(party) > 0;
 }
 
-// Rebuilds the lobby's "count/max" string once. A party without members would clear it,
-// and the last call wins, so only a party with members builds it, the LobbyParty first.
-// The GameParty only while no lobby is active: in a lobby someone else hosts it would
-// overwrite the lobby's count with the private party's.
+/**
+ * Rebuilds the lobby's "count/max" string once. A party without members would clear it,
+ * and the last call wins, so only a party with members builds it, the LobbyParty first.
+ * The GameParty only while no lobby is active: in a lobby someone else hosts it would
+ * overwrite the lobby's count with the private party's.
+ */
 static void refresh_lobby_player_count() {
     if (party_can_show_player_count(T5_LobbyParty)) {
         Party_UpdatePlayerCountStrings(T5_LobbyParty);
@@ -138,25 +143,27 @@ static void refresh_lobby_player_count() {
     }
 }
 
-// The rule strings of Max Players only run in Playlist_SetRotationEntry (0x440910) on the
-// next map or playlist change, while the party join check (0x213608) reads the
-// party_maxplayers dvar, so set it right away. The lobby shows the string dvar
-// party_lobbyPlayerCount, which Party_UpdatePlayerCountStrings only rebuilds on party
-// changes, so rebuild it too, after the partystates (Party_UpdateState rebuilds it for
-// its own party). Members take the host's dvar from partystate (sent at
-// 0x2092D8, set at 0x1FFAE8). In a public lobby a member then runs its own stock rules
-// (0x200A14), which set party_maxplayers themselves (logged on the console), yet it keeps
-// the host's value (seen on two consoles, why is not traced), so the LobbyParty gets
-// partystate in any lobby. The GameParty keeps the private match only path the rename
-// uses too. At the match start a member runs its own stock rules again (NetMsg_go,
-// 0x1F5348 -> 0x440910) and shows their maximum in the match (seen: 18 in the lobby, 12
-// after the start). Only its display; the limit is the host's sv_maxclients.
-// In game the match start (0x2066A0) fixed sv_maxclients to party_maxplayers; the server
-// loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
-// depend on it, so it stays and party_maxplayers is capped to it. No partystate there:
-// nobody checked what members do with one during a match.
-// Main thread only: Dvar_SetInt formats the value with va(), whose buffer is a game
-// thread-local slot (Sys_GetValue); on our own threads it faults on address 4.
+/**
+ * The rule strings of Max Players only run in Playlist_SetRotationEntry (0x440910) on the
+ * next map or playlist change, while the party join check (0x213608) reads the
+ * party_maxplayers dvar, so set it right away. The lobby shows the string dvar
+ * party_lobbyPlayerCount, which Party_UpdatePlayerCountStrings only rebuilds on party
+ * changes, so rebuild it too, after the partystates (Party_UpdateState rebuilds it for
+ * its own party). Members take the host's dvar from partystate (sent at
+ * 0x2092D8, set at 0x1FFAE8). In a public lobby a member then runs its own stock rules
+ * (0x200A14), which set party_maxplayers themselves (logged on the console), yet it keeps
+ * the host's value (seen on two consoles, why is not traced), so the LobbyParty gets
+ * partystate in any lobby. The GameParty keeps the private match only path the rename
+ * uses too. At the match start a member runs its own stock rules again (NetMsg_go,
+ * 0x1F5348 -> 0x440910) and shows their maximum in the match (seen: 18 in the lobby, 12
+ * after the start). Only its display; the limit is the host's sv_maxclients.
+ * In game the match start (0x2066A0) fixed sv_maxclients to party_maxplayers; the server
+ * loops and level.maxclients (G_InitGame, which links only those slots to a gclient)
+ * depend on it, so it stays and party_maxplayers is capped to it. No partystate there:
+ * nobody checked what members do with one during a match.
+ * Main thread only: Dvar_SetInt formats the value with va(), whose buffer is a game
+ * thread-local slot (Sys_GetValue); on our own threads it faults on address 4.
+ */
 static void apply_max_players(bool inGame) {
     if (inGame && !Dvar_GetBool("sv_running")) {
         return;
@@ -217,7 +224,7 @@ typedef struct {
     system_time_t time;
 } PartyRemoval;
 
-// Indexed by party (0 LobbyParty, 1 GameParty) and member slot.
+/** Indexed by party (0 LobbyParty, 1 GameParty) and member slot. */
 static PartyRemoval lastRemovals[2][HOST_MENU_MAX_CLIENTS];
 
 static PartyRemoval* party_removal(int party, int member) {
@@ -227,16 +234,18 @@ static PartyRemoval* party_removal(int party, int member) {
     return &lastRemovals[party == T5_GameParty][member];
 }
 
-// Goes through the stock kick: Party_RemoveMember with notify sends "endparty" instead,
-// and with the host's own party in the lobby that dropped every party member along with
-// the kicked player (seen in game, the exact chain is unverified).
-// Whether the kick frees the slot right away is unverified. If it doesn't, the
-// banned member would be removed (and sent "kicked") every frame, so a slot just
-// removed is skipped for a second. The cooldown is kept per slot, so several members
-// waiting to be freed don't reset each other's. The name is compared so another player
-// taking the slot in that second is still removed.
-// The kick also removes every other slot at the member's netadr, the host's included, so
-// players on this console are never kicked, like the stock kickPlayer does.
+/**
+ * Goes through the stock kick: Party_RemoveMember with notify sends "endparty" instead,
+ * and with the host's own party in the lobby that dropped every party member along with
+ * the kicked player (seen in game, the exact chain is unverified).
+ * Whether the kick frees the slot right away is unverified. If it doesn't, the
+ * banned member would be removed (and sent "kicked") every frame, so a slot just
+ * removed is skipped for a second. The cooldown is kept per slot, so several members
+ * waiting to be freed don't reset each other's. The name is compared so another player
+ * taking the slot in that second is still removed.
+ * The kick also removes every other slot at the member's netadr, the host's included, so
+ * players on this console are never kicked, like the stock kickPlayer does.
+ */
 static void remove_party_member(int party, int member, const char* reason) {
     static bool logged;
     if (Live_IsLocalXuid(PARTY_MEMBER_XUID(party, member))) {
@@ -262,15 +271,17 @@ static void remove_party_member(int party, int member, const char* reason) {
     }
 }
 
-// Same size as the game's ban list, so a full list here fits in it.
+/** Same size as the game's ban list, so a full list here fits in it. */
 #define HOST_MENU_MAX_BANS 16
 
-// Names banned through the menu, kept for the whole session. The game's list is shared by
-// both parties and cleared by the party reset at 0x1F98B0, so restore_bans puts these
-// back.
+/**
+ * Names banned through the menu, kept for the whole session. The game's list is shared by
+ * both parties and cleared by the party reset at 0x1F98B0, so restore_bans puts these
+ * back.
+ */
 static char bannedNames[HOST_MENU_MAX_BANS][sizeof(hostMenu.lobbyKickName)];
 static int bannedNext;
-// Set when Party_BanName did not add a name, cleared by Unban All.
+/** Set when Party_BanName did not add a name, cleared by Unban All. */
 static bool banRestoreDisabled;
 
 static void remember_ban(const char* name) {
@@ -296,9 +307,11 @@ int host_menu_ban_count() {
 
 static int free_ban_entries() { return HOST_MENU_MAX_BANS - host_menu_ban_count(); }
 
-// Clears the menu's remembered bans first, so restore_bans has nothing to put back, then
-// the game's list (menu and banClient bans), zeroed like the party reset's memset does,
-// and lets restoring start again after it stopped.
+/**
+ * Clears the menu's remembered bans first, so restore_bans has nothing to put back, then
+ * the game's list (menu and banClient bans), zeroed like the party reset's memset does,
+ * and lets restoring start again after it stopped.
+ */
 static void unban_all() {
     memset(bannedNames, 0, sizeof(bannedNames));
     bannedNext = 0;
@@ -308,12 +321,14 @@ static void unban_all() {
     printf(T5INFO "Unban All: cleared the ban list.");
 }
 
-// Which transitions call the reset at 0x1F98B0 (7 callers) is unverified, so the list is
-// checked every frame while we host a party. What Party_BanName does with a full list is
-// only read from its disassembly (replace the oldest entry), not seen in game. Names only
-// go into free entries, so if it replaces, a restored name never pushes out the next one
-// (or a banClient entry) every frame; if it adds nothing, the check after the call
-// catches it.
+/**
+ * Which transitions call the reset at 0x1F98B0 (7 callers) is unverified, so the list is
+ * checked every frame while we host a party. What Party_BanName does with a full list is
+ * only read from its disassembly (replace the oldest entry), not seen in game. Names only
+ * go into free entries, so if it replaces, a restored name never pushes out the next one
+ * (or a banClient entry) every frame; if it adds nothing, the check after the call
+ * catches it.
+ */
 static void restore_bans() {
     if (banRestoreDisabled || (!host_menu_party_is_local_host(T5_LobbyParty) &&
                                !host_menu_party_is_local_host(T5_GameParty))) {
@@ -343,14 +358,16 @@ static void restore_bans() {
     }
 }
 
-// Server commands don't reach the pregame lobby, so the member is removed through the
-// party code. The party and name were taken when the kick was chosen; if either changed
-// since, the slot holds someone else. The party only has to still be hosted by us, not
-// shown, so switching lists before it runs doesn't drop it. A ban adds the name to the
-// list party joins are checked against, which banClient fills too and both parties share.
-// A kick on LobbyParty also removes the member from GameParty if we host it. Only
-// LobbyParty joins are checked against the list, so enforce_game_party_bans covers
-// rejoins of GameParty.
+/**
+ * Server commands don't reach the pregame lobby, so the member is removed through the
+ * party code. The party and name were taken when the kick was chosen; if either changed
+ * since, the slot holds someone else. The party only has to still be hosted by us, not
+ * shown, so switching lists before it runs doesn't drop it. A ban adds the name to the
+ * list party joins are checked against, which banClient fills too and both parties share.
+ * A kick on LobbyParty also removes the member from GameParty if we host it. Only
+ * LobbyParty joins are checked against the list, so enforce_game_party_bans covers
+ * rejoins of GameParty.
+ */
 static void lobby_kick(int party, int member, const char* name, bool ban) {
     if (!host_menu_party_is_local_host(party) ||
         member == *(int*)(party + T5_PartyHostIndexOffset) ||
@@ -376,8 +393,10 @@ static void lobby_kick(int party, int member, const char* name, bool ban) {
                         ban ? "@EXE_PLAYERKICKED_BAN" : "@EXE_PLAYERKICKED");
 }
 
-// The join handler skips the ban check for party id 1 (GameParty, beq at 0x21348C), so a
-// banned player can rejoin it. Remove them again as soon as they show up.
+/**
+ * The join handler skips the ban check for party id 1 (GameParty, beq at 0x21348C), so a
+ * banned player can rejoin it. Remove them again as soon as they show up.
+ */
 static void enforce_game_party_bans() {
     int party = T5_GameParty;
     if (!host_menu_party_is_local_host(party)) {
@@ -398,7 +417,6 @@ static void write_stat_u8(int addr, uint8_t value) { *(uint8_t*)addr = value; }
 
 static void write_stat_u32(int addr, uint32_t value) { *(uint32_t*)addr = value; }
 
-// Level 50, COD points and pro perks.
 void host_menu_write_recovery() {
     write_stat_u32(T5_Stats_CodPoints, 0x00E1F505);  // 100000000
     write_stat_u32(T5_Stats_RankXp, 0x7F969800);     // 9999999, level 50
@@ -425,8 +443,10 @@ bool host_menu_open_combo(uint16_t digital1, uint16_t digital2) {
            digital2 == (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_TRIANGLE);
 }
 
-// L1 / R1 held at the last pad sample, per port: the game polls every connected port, and
-// a shared value would turn a held button into a new press after each other port.
+/**
+ * L1 / R1 held at the last pad sample, per port: the game polls every connected port, and
+ * a shared value would turn a held button into a new press after each other port.
+ */
 static uint16_t lastPadShoulders[CELL_PAD_MAX_PORT_NUM];
 
 int PadGetData_Hook(uint32_t port, CellPadData* data) {
@@ -477,11 +497,14 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
     return res;
 }
 
-// A menu script runs "statWriteDDL ... 0" on the prestige camos and the clan tag color
-// when joining a lobby. The menus themselves never write 0 to these fields with it
-// (deselecting goes through DDL_SetInt), so with Prestige Unlocks these writes are
-// dropped. Returns the field index (20 camos, then the clan tag color), -1 for other
-// bits.
+/**
+ * A menu script runs "statWriteDDL ... 0" on the prestige camos and the clan tag color
+ * when joining a lobby. The menus themselves never write 0 to these fields with it
+ * (deselecting goes through DDL_SetInt), so with Prestige Unlocks these writes are
+ * dropped.
+ *
+ * @return the field index (20 camos, then the clan tag color), -1 for other bits
+ */
 static int prestige_unlock_field(int bit) {
     if (bit == T5_Stats_ClanTagSelectedBit) {
         return 20;
@@ -536,8 +559,10 @@ int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
 static char gameMessages[GAME_MESSAGE_COUNT][128];
 static volatile uint32_t gameMessageHead;
 static volatile uint32_t gameMessageTail;
-// Set on the host's first spawn in a match, cleared on every server script load and while
-// no server runs.
+/**
+ * Set on the host's first spawn in a match, cleared on every server script load and while
+ * no server runs.
+ */
 static volatile bool hostSpawned;
 
 void host_menu_game_message(const char* format, ...) {
@@ -555,9 +580,11 @@ void host_menu_game_message(const char* format, ...) {
     gameMessageHead = head + 1;
 }
 
-// CL_ConsolePrint drops prints that don't come from the main thread, which guards buffers
-// that aren't thread-safe. Menu_PaintAll is expected to run on it; if it doesn't, the
-// messages are dropped instead of patching the check out for every caller.
+/**
+ * CL_ConsolePrint drops prints that don't come from the main thread, which guards buffers
+ * that aren't thread-safe. Menu_PaintAll is expected to run on it; if it doesn't, the
+ * messages are dropped instead of patching the check out for every caller.
+ */
 static void show_game_messages() {
     static bool warned;
     if (!hostSpawned) {
@@ -601,8 +628,10 @@ static volatile uint32_t keyboardState;
 static char16 keyboardTitle[64];
 static int keyboardClient;
 static char keyboardText[65];
-// String id of "keyboard_input", looked up on every server script load like
-// spawnedPlayerString.
+/**
+ * String id of "keyboard_input", looked up on every server script load like
+ * spawnedPlayerString.
+ */
 static unsigned int keyboardInputString;
 
 bool host_menu_request_keyboard(const char* title, int clientNum) {
@@ -625,7 +654,7 @@ bool host_menu_request_keyboard(const char* title, int clientNum) {
                                       KEYBOARD_REQUESTED) == KEYBOARD_IDLE;
 }
 
-// In the lobby there is no callkeyboard, so the name keyboard doesn't take the state.
+/** In the lobby there is no callkeyboard, so the name keyboard doesn't take the state. */
 static void open_name_keyboard(bool inGame) {
     if (inGame && cellAtomicCompareAndSwap32((uint32_t*)&keyboardState, KEYBOARD_IDLE,
                                              KEYBOARD_NAME) != KEYBOARD_IDLE) {
@@ -639,19 +668,25 @@ void host_menu_name_keyboard_closed() {
     cellAtomicCompareAndSwap32((uint32_t*)&keyboardState, KEYBOARD_NAME, KEYBOARD_IDLE);
 }
 
-// How long the game's keyboard may stay finished or unloading (2/3) before it counts as
-// closed anyway: the state values are only inferred, and a wait that never ends would
-// leave every later keyboard pending and a callkeyboard script without its answer.
+/**
+ * How long the game's keyboard may stay finished or unloading (2/3) before it counts as
+ * closed anyway: the state values are only inferred, and a wait that never ends would
+ * leave every later keyboard pending and a callkeyboard script without its answer.
+ */
 #define KEYBOARD_UNLOAD_TIMEOUT_US (2 * 1000 * 1000)
 
-// A longer gap between two polls means nobody waited in between (no request pending, or a
-// hitch): the wait starts over instead of counting the gap as unload time.
+/**
+ * A longer gap between two polls means nobody waited in between (no request pending, or a
+ * hitch): the wait starts over instead of counting the gap as unload time.
+ */
 #define KEYBOARD_POLL_GAP_US (300 * 1000)
 
-// Unloading (3) is not closed: its OSKDIALOG_UNLOADED still follows and sets 0, also
-// under a keyboard opened in between, and a new dialog most likely can't be loaded before
-// that. Open (1) never times out, the player may still be typing. Only called on the UI
-// thread.
+/**
+ * Unloading (3) is not closed: its OSKDIALOG_UNLOADED still follows and sets 0, also
+ * under a keyboard opened in between, and a new dialog most likely can't be loaded before
+ * that. Open (1) never times out, the player may still be typing. Only called on the UI
+ * thread.
+ */
 static bool game_keyboard_closed() {
     static system_time_t closingSince;
     static system_time_t lastPoll;
@@ -681,8 +716,10 @@ static bool game_keyboard_closed() {
     return true;
 }
 
-// An open keyboard stays up on the host's console; once its text is entered it is dropped
-// here.
+/**
+ * An open keyboard stays up on the host's console; once its text is entered it is dropped
+ * here.
+ */
 static void drop_keyboard_of_left_client() {
     uint32_t state = keyboardState;
     if ((state != KEYBOARD_REQUESTED && state != KEYBOARD_ENTERED) || !SV_CLIENTS ||
@@ -706,10 +743,12 @@ static void keyboard_input_callback(int localClientNum, const char16* text, int 
     keyboardState = KEYBOARD_ENTERED;
 }
 
-// In game UI_Refresh, the only caller of the keyboard update, runs only while a menu
-// catches the keys. Without one a finished dialog is never unloaded: it is gone from the
-// screen but keeps the pad and the PS button, and its callback never runs. A second call
-// in the same frame from UI_Refresh is harmless, the first one already left state 2.
+/**
+ * In game UI_Refresh, the only caller of the keyboard update, runs only while a menu
+ * catches the keys. Without one a finished dialog is never unloaded: it is gone from the
+ * screen but keeps the pad and the PS button, and its callback never runs. A second call
+ * in the same frame from UI_Refresh is harmless, the first one already left state 2.
+ */
 static void update_game_keyboard() {
     int state = *(volatile int*)T5_KeyboardState;
     if (state == T5_KeyboardStateOpen || state == T5_KeyboardStateFinished) {
@@ -717,10 +756,12 @@ static void update_game_keyboard() {
     }
 }
 
-// The game runs the callback before it leaves the finished state, so a callback that did
-// run has already moved the state on and nothing matches. A callkeyboard keyboard without
-// its callback is answered like a cancel, the script is still waiting on keyboard_input.
-// Both this and the callback run on the UI thread, so the callback's state check holds.
+/**
+ * The game runs the callback before it leaves the finished state, so a callback that did
+ * run has already moved the state on and nothing matches. A callkeyboard keyboard without
+ * its callback is answered like a cancel, the script is still waiting on keyboard_input.
+ * Both this and the callback run on the UI thread, so the callback's state check holds.
+ */
 static void release_closed_keyboard() {
     if (!game_keyboard_closed()) {
         return;
@@ -741,8 +782,10 @@ static void open_requested_keyboard() {
                     keyboard_input_callback);
 }
 
-// Runs in the server frame of the client that asked for the keyboard, so the entity is
-// still that player's.
+/**
+ * Runs in the server frame of the client that asked for the keyboard, so the entity is
+ * still that player's.
+ */
 static void send_keyboard_input(void* ent) {
     if (keyboardState != KEYBOARD_ENTERED || ent != G_ENTITY(keyboardClient) ||
         !keyboardInputString) {
@@ -754,12 +797,14 @@ static void send_keyboard_input(void* ent) {
     keyboardState = KEYBOARD_IDLE;
 }
 
-// Always keeps ^ for color codes. % is dropped only from the clan tag: it is sent to the
-// other consoles in the lobby, and a % there turns into a format specifier wherever they
-// print it with a printf-style function. Class names stay local, so they keep it.
-// Control characters are dropped only on request: the game draws button glyphs with them
-// (\x05, \x11, \x14...), so a tag set through the dvar or GSC may use them on purpose,
-// while a stats file can hold any bytes. Writes at most size - 1 characters.
+/**
+ * Always keeps ^ for color codes. % is dropped only from the clan tag: it is sent to the
+ * other consoles in the lobby, and a % there turns into a format specifier wherever they
+ * print it with a printf-style function. Class names stay local, so they keep it.
+ * Control characters are dropped only on request: the game draws button glyphs with them
+ * (`\x05`, `\x11`, `\x14`...), so a tag set through the dvar or GSC may use them on
+ * purpose, while a stats file can hold any bytes. Writes at most size - 1 characters.
+ */
 static void name_filter(const char* name, char* out, int size, bool dropPercent,
                         bool dropControlCharacters) {
     int length = 0;
@@ -773,7 +818,9 @@ static void name_filter(const char* name, char* out, int size, bool dropPercent,
     out[length] = 0;
 }
 
-// The dvars of the class names, in the order of the game's dvar table (see offsets.h).
+/**
+ * The dvars of the class names, in the order of the game's dvar table (see offsets.h).
+ */
 static const char* const classNameDvars[STATS_FILE_CLASS_COUNT] = {
     "customclass1",   "customclass2",   "customclass3",   "customclass4",
     "customclass5",   "prestigeclass1", "prestigeclass2", "prestigeclass3",
@@ -793,11 +840,13 @@ void host_menu_read_profile_names(StatsFileProfile* profile) {
     }
 }
 
-// Sets the loaded clan tag and class names like the game's class name keyboard does, so
-// they reach the gamer profile: the game sets the dvars back from the profile, clanName
-// included (GamerProfile_UpdateDvarsFromProfile). Empty class names keep the current
-// name. Control characters are dropped because a stats file can hold any bytes, % only
-// from the clan tag (see name_filter).
+/**
+ * Sets the loaded clan tag and class names like the game's class name keyboard does, so
+ * they reach the gamer profile: the game sets the dvars back from the profile, clanName
+ * included (GamerProfile_UpdateDvarsFromProfile). Empty class names keep the current
+ * name. Control characters are dropped because a stats file can hold any bytes, % only
+ * from the clan tag (see name_filter).
+ */
 static void apply_loaded_profile_names(const StatsFileProfile* profile) {
     int controller = CL_ControllerIndexFromClientNum(0);
     GamerProfile_UpdateDvarsFromProfile(controller);
@@ -960,9 +1009,11 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     host_menu_ui_draw();
 }
 
-// String id of "spawned_player", 0 until the first server script load. Game strings are
-// freed with the match, so it is looked up again on every server script load. Looking it
-// up once per load takes a single reference, freed with the match.
+/**
+ * String id of "spawned_player", 0 until the first server script load. Game strings are
+ * freed with the match, so it is looked up again on every server script load. Looking it
+ * up once per load takes a single reference, freed with the match.
+ */
 static unsigned int spawnedPlayerString;
 
 void host_menu_on_server_scripts_loaded() {
@@ -1040,10 +1091,6 @@ void host_menu_report_client(int clientNum, const char* name, HostMenuReport rep
     host_menu_game_message("^1%s %s", name, reportText[report]);
 }
 
-// Blocks "mr <n> <menu> endround" from everyone except the host. The command name is
-// matched with the game's I_stricmp like ClientCommand does, so "MR" can't slip past. The
-// response is compared case-sensitively by the script, so other casings of "endround" are
-// harmless.
 bool host_menu_client_command_ok(int clientNum, const char* cmd) {
     if (I_stricmp(cmd, "mr") != 0) {
         return true;
@@ -1059,7 +1106,7 @@ bool host_menu_client_command_ok(int clientNum, const char* cmd) {
     return true;
 }
 
-// Server frame: runs the queued kick, scorelimit, class check and keyboard requests.
+/** Server frame: runs the queued kick, scorelimit, class check and keyboard requests. */
 void ClientEndFrame_Hook(void* ent, void* a2) {
     char buffer[64];
 
@@ -1194,7 +1241,7 @@ static int init_host_menu_hooks() {
     return 0;
 }
 
-// Replaces the game's sanitizer, which turns ^ into a space (see name_filter).
+/** Replaces the game's sanitizer, which turns ^ into a space (see name_filter). */
 void ClanName_Sanitize_Hook() {
     const char* clanName = Dvar_GetString("clanName");
     if (!clanName) {
@@ -1209,10 +1256,12 @@ void ClanName_Sanitize_Hook() {
     Dvar_SetStringByName("clanName", sanitized);
 }
 
-// Lets the game's own menus take any class name and clan tag: skips the character,
-// profanity and "3arc"/"COD" checks of the keyboard callbacks. Always on. The clan tag
-// keeps its color codes through ClanName_Sanitize_Hook, which also runs when the profile
-// is loaded and saved.
+/**
+ * Lets the game's own menus take any class name and clan tag: skips the character,
+ * profanity and "3arc"/"COD" checks of the keyboard callbacks. Always on. The clan tag
+ * keeps its color codes through ClanName_Sanitize_Hook, which also runs when the profile
+ * is loaded and saved.
+ */
 static void unfilter_names() {
     static const InstructionPatch patches[] = {
         {T5_ClanTagInvalidChars_Patch, 0x4192011C, PPC_NOP},
