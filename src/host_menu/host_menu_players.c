@@ -1,8 +1,11 @@
-/*
-    The PLAYERS tab: which slots are shown (client nums in game, party members in the
-    lobby), the player modal with Kick / Ban, which only queue the kick for host_menu.c,
-    and the drawing of the player rows with clan tag, rank icon and level.
-*/
+/**
+ * @file host_menu_players.c
+ * @brief The PLAYERS tab.
+ *
+ * Which slots are shown (client nums in game, party members in the lobby), the player
+ * modal with Kick / Ban, which only queue the kick for host_menu.c, and the drawing of
+ * the player rows with clan tag, rank icon and level.
+ */
 
 #include <ppu_intrinsics.h>
 #include <stdio.h>

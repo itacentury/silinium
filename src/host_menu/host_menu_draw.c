@@ -1,9 +1,11 @@
-/*
-    Drawing primitives of the host menu: the color palette, fonts and materials, the
-    display scale (layout units to pixels) and the reveal band that clips everything while
-    the panel opens or closes. Everything else draws through draw_shader and draw_text*
-    here. Called from the Menu_PaintAll hook.
-*/
+/**
+ * @file host_menu_draw.c
+ * @brief Drawing primitives of the host menu.
+ *
+ * The color palette, fonts and materials, the display scale (layout units to pixels) and
+ * the reveal band that clips everything while the panel opens or closes. Everything else
+ * draws through draw_shader and draw_text* here. Called from the Menu_PaintAll hook.
+ */
 
 #include <stdio.h>
 #include <sysutil/sysutil_sysparam.h>

@@ -1,9 +1,11 @@
-/*
-    The panel itself and the entry point of the drawing: host_menu_ui_draw, called every
-    frame from the Menu_PaintAll hook, registers the fonts, runs the open / close
-    animation and draws the panel (header, tabs, page, footer), the modal, the overlay bar
-    and the status line. Page switches slide and fade the list.
-*/
+/**
+ * @file host_menu_panel.c
+ * @brief The panel itself and the entry point of the drawing.
+ *
+ * host_menu_ui_draw, called every frame from the Menu_PaintAll hook, registers the fonts,
+ * runs the open / close animation and draws the panel (header, tabs, page, footer), the
+ * modal, the overlay bar and the status line. Page switches slide and fade the list.
+ */
 
 #include <ppu_intrinsics.h>
 #include <stdio.h>

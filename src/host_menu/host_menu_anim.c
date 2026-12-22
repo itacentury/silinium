@@ -1,8 +1,11 @@
-/*
-    Animation helpers for the host menu's drawing: progress over a duration, easing
-    curves and tweens that ease a value towards a target. frameTime is read once per frame
-    in host_menu_ui_draw, so every animation of a frame agrees.
-*/
+/**
+ * @file host_menu_anim.c
+ * @brief Animation helpers for the host menu's drawing.
+ *
+ * Progress over a duration, easing curves and tweens that ease a value towards a target.
+ * frameTime is read once per frame in host_menu_ui_draw, so every animation of a frame
+ * agrees.
+ */
 
 #include "host_menu_internal.h"
 

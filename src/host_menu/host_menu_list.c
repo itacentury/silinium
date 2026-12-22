@@ -1,8 +1,11 @@
-/*
-    The rows of an option list: text, value, toggle and submenu arrow, the selection
-    bar, toggle animations and the fade-in of rows the resizing panel uncovers. Shared by
-    the tab pages, the Load Stats list and the modals.
-*/
+/**
+ * @file host_menu_list.c
+ * @brief The rows of an option list.
+ *
+ * Text, value, toggle and submenu arrow, the selection bar, toggle animations and the
+ * fade-in of rows the resizing panel uncovers. Shared by the tab pages, the Load Stats
+ * list and the modals.
+ */
 
 #include <stdio.h>
 
