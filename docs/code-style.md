@@ -66,7 +66,7 @@ Documentation comments use Doxygen in Javadoc style, so clangd shows them in hov
 
 ## Python
 
-Applies to the tooling scripts (`build.py`, `scripts/release.py`).
+Applies to the tooling scripts (`build.py` and `scripts/`).
 
 - ruff owns formatting and lint (`ruff.toml`, with the version pinned like clang-format's). Run `uv run build.py format` or `uvx ruff@0.17.8 format && uvx ruff@0.17.8 check`. ruff format also formats ` ```python ` code blocks in the Markdown files.
 - PEP 8 naming: `snake_case` functions and variables, `PascalCase` classes, `UPPER_SNAKE_CASE` constants. The C naming rules above (`camelCase` locals) don't apply.

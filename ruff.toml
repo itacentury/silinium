@@ -1,4 +1,4 @@
-# Python tooling (build.py, scripts/release.py), checked in CI. Run: uvx ruff@0.17.8 format && uvx ruff@0.17.8 check
+# Python tooling (build.py, scripts/), checked in CI. Run: uvx ruff@0.17.8 format && uvx ruff@0.17.8 check
 # Pinned like clang-format: the formatter style changes between versions. Keep in sync with
 # .github/workflows/format.yml and build.py. README.md, CLAUDE.md and docs/code-style.md name it
 # too: on a bump, grep the repo for the old version. required-version fails a missed spot loudly.

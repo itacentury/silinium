@@ -15,7 +15,7 @@ Environment:
   PS3_GAME    game folder for webMAN's /play.ps3, e.g. /dev_hdd0/GAMES/BLES01033-[...]
               (default: the first Black Ops folder in /dev_hdd0/GAMES)
 
-Usage: uv run console.py {deploy,quit,start,pad,log,run} ...
+Usage: uv run scripts/console.py {deploy,quit,start,pad,log,run} ...
   run --until "Host menu: display"   quit, deploy, start and log until the text or timeout
 """
 
@@ -33,7 +33,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 SPRX_TARGET = "/dev_hdd0/tmp/Silinium.sprx"
 GAMES_DIR = "/dev_hdd0/GAMES"
 GAME_PATTERN = re.compile(r"^(BLES|BLUS)\d{5}-\[.*Black.Ops\]$")
