@@ -3,11 +3,11 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "anti_freeze.h"
 #include "cshook.h"
 #include "host_menu/host_menu.h"
 #include "host_menu/host_menu_ui.h"
 #include "offsets.h"
+#include "protection/anti_freeze.h"
 #include "t5.h"
 
 #define PARAM_ATTACKER 1

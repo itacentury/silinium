@@ -6,13 +6,13 @@
 #include <sys/memory.h>
 #include <sys/timer.h>
 
-#include "anti_freeze.h"
-#include "client_command.h"
 #include "cshook.h"
 #include "friend_party.h"
 #include "host_menu/host_menu.h"
 #include "notify.h"
 #include "offsets.h"
+#include "protection/anti_freeze.h"
+#include "protection/client_command.h"
 #include "string.h"
 #include "utils.h"
 #include "variable_zoom.h"
