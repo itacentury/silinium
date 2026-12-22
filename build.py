@@ -7,6 +7,7 @@
 
 Usage: uv run build.py [debug|release|clean|format] [hen]
   hen: also sign bin/<config>/Silinium_hen.sprx for PS3HEN with scetool
+debug and release also write compile_commands.json (gitignored) for clangd.
 
 Environment:
   SCE_PS3_ROOT      PS3 SDK root (required)
@@ -31,6 +32,7 @@ fetch ruff (e.g. without network on the first run), ends it with exit 1 after cl
 """
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -168,6 +170,7 @@ class Toolchain:
         sdk_root = os.environ.get("SCE_PS3_ROOT")
         if not sdk_root:
             raise BuildError("SCE_PS3_ROOT is not set (path to the PS3 SDK)")
+        self.sdk_root = (REPO_ROOT / sdk_root).resolve()
         is_windows = sys.platform.startswith(("win32", "cygwin", "msys"))
         default_host = "host-win32" if is_windows else "host-linux"
         # The tools run from REPO_ROOT, so a relative path must resolve there for the check too.
@@ -185,6 +188,37 @@ class Toolchain:
 
     def run(self, tool: str, *args: str) -> None:
         run([*self.wrapper, tool, *args])
+
+
+def write_compile_commands(sdk_root: Path) -> None:
+    """compile_commands.json for clangd, which cannot read SCE_PS3_ROOT from a config file.
+
+    clangd cannot use ppu-lv2-gcc, so the entries are a clang command for the same code:
+    32-bit PowerPC like the PPU's pointers (unverified against every SDK header), without the
+    host's /usr/include, with the defines ppu-lv2-gcc sets on its own.
+    """
+    arguments = [
+        "clang",
+        "--target=powerpc-unknown-unknown",
+        "-nostdlibinc",
+        *CFLAGS,
+        "-D__PPU__",
+        "-D__CELLOS_LV2__",
+        f"-I{relative(SRC_DIR)}",
+        "-isystem",
+        str(sdk_root / "target" / "ppu" / "include"),
+        "-isystem",
+        str(sdk_root / "target" / "common" / "include"),
+    ]
+    entries = [
+        {
+            "directory": str(REPO_ROOT),
+            "file": relative(source),
+            "arguments": [*arguments, "-c", relative(source)],
+        }
+        for source in sorted(SRC_DIR.glob("*.c"))
+    ]
+    (REPO_ROOT / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
 
 
 def load_segment_sizes(elf: bytes) -> list[int]:
@@ -223,6 +257,7 @@ def build(config: str, hen: bool) -> None:
     # Check scetool before compiling, so a missing one fails fast.
     scetool = scetool_command() if hen else []
     toolchain = Toolchain()
+    write_compile_commands(toolchain.sdk_root)
     obj_dir = REPO_ROOT / "objs" / config
     out_dir = REPO_ROOT / "bin" / config
     obj_dir.mkdir(parents=True, exist_ok=True)
