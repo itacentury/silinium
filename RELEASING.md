@@ -9,7 +9,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files and the
 | `Silinium_hen.sprx` | PS3HEN | renamed to `/dev_hdd0/tmp/Silinium.sprx` |
 | `EBOOT_HEN.BIN` | PS3HEN | renamed to `EBOOT.BIN` in the game folder |
 
-`release.py` builds both SPRX files from the tag and collects all four files and `SHA256SUMS` in `dist/<tag>/`. Creating the tag and the GitHub release stays manual.
+`scripts/release.py` builds both SPRX files from the tag and collects all four files and `SHA256SUMS` in `dist/<tag>/`. Creating the tag and the GitHub release stays manual.
 
 ## Prerequisites
 
@@ -25,7 +25,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files and the
    ```
 3. Build the assets:
    ```
-   uv run release.py v0.3.0
+   uv run scripts/release.py v0.3.0
    ```
    This first downloads the EBOOTs from the previous release (see below), so a missing release fails before the build. Then it checks out the tag into a temporary worktree, so uncommitted changes never end up in a release, and runs its `build.py release hen` there, with the Python that runs `release.py`. Tags without `build.py` (v0.2.0 and older) cannot be built this way; `release.py` rejects them before downloading anything. Finally it writes `dist/v0.3.0/release-notes.md` and `dist/v0.3.0/SHA256SUMS` with the SHA-256 of the four files, and prints them.
    If the build fails or shows a problem, the tag is still local: delete it with `git tag -d v0.3.0`, fix the problem and tag again.

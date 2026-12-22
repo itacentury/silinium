@@ -9,7 +9,7 @@ Builds Silinium.sprx and Silinium_hen.sprx from the tag in a clean worktree (bui
 hen), downloads EBOOT.BIN and EBOOT_HEN.BIN from an earlier GitHub release (they do not change
 between releases), drafts the release notes and writes SHA256SUMS. See RELEASING.md.
 
-Usage: uv run release.py <tag> [--eboot-from <tag>] [--new-notes]
+Usage: uv run scripts/release.py <tag> [--eboot-from <tag>] [--new-notes]
 """
 
 import argparse
@@ -23,7 +23,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
 SPRX_FILES = ("Silinium.sprx", "Silinium_hen.sprx")
 EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN")
