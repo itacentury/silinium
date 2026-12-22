@@ -12,8 +12,6 @@
             "objs": true
         },
         "files.associations": {
-            "*.gsc": "c",
-            "*.csc": "c",
             "*.mod": "plaintext"
         },
         "files.eol": "\n",
@@ -138,7 +136,8 @@
             "charliermarsh.ruff",
             "ms-python.python",
             "tamasfe.even-better-toml",
-            "github.vscode-github-actions"
+            "github.vscode-github-actions",
+            "se2dev.cod-sense"
         ]
     }
 }
