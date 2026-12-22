@@ -10,8 +10,8 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
+#include "gameplay/last_kill_damage.h"
 #include "host_menu_ui.h"
-#include "last_kill_damage.h"
 #include "party/friend_party.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
