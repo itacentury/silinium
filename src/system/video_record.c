@@ -6,7 +6,7 @@
 #include "offsets.h"
 #include "utils.h"
 
-// Two per cellRec stub, the load id and the tail call.
+/** Two per cellRec stub, the load id and the tail call. */
 #define VIDEO_RECORD_PATCH_COUNT (2 * T5_CellRec_StubCount + 2)
 
 int video_record_remove() {

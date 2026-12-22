@@ -8,12 +8,14 @@
 #include "t5.h"
 #include "utils.h"
 
-// The flag patches, the popup skip, two per cellVoice stub and the load skip.
+/** The flag patches, the popup skip, two per cellVoice stub and the load skip. */
 #define VOICE_PATCH_COUNT (2 + 1 + 2 * T5_CellVoice_StubCount + 1)
 
-// In write order: the flag can no longer be cleared, the menu no longer reports it as a
-// chat restriction, every stub becomes li r3,0 / blr (CELL_OK without touching the out
-// parameters), and only then the init skips the load.
+/**
+ * In write order: the flag can no longer be cleared, the menu no longer reports it as a
+ * chat restriction, every stub becomes li r3,0 / blr (CELL_OK without touching the out
+ * parameters), and only then the init skips the load.
+ */
 static int build_patches(InstructionPatch* patches) {
     int count = 0;
     patches[count++] = (InstructionPatch){
