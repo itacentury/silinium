@@ -134,7 +134,11 @@
     },
     "extensions": {
         "recommendations": [
-            "llvm-vs-code-extensions.vscode-clangd"
+            "llvm-vs-code-extensions.vscode-clangd",
+            "charliermarsh.ruff",
+            "ms-python.python",
+            "tamasfe.even-better-toml",
+            "github.vscode-github-actions"
         ]
     }
 }
