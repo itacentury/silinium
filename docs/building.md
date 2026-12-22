@@ -36,6 +36,8 @@ HEN also needs a signed EBOOT that loads the SPRX. Create one from the CFW SPRX 
 python3 tools/hen_eboot.py path/to/cfw/EBOOT_MP.BIN /dev_hdd0/tmp/Silinium.sprx -o EBOOT_MP.BIN
 ```
 
+For zombies it works the same with the loader EBOOT of campaign and zombies (`EBOOT_SP_ZM.BIN`).
+
 Then copy `Silinium_hen.sprx` to the path baked into the EBOOT (here `/dev_hdd0/tmp/Silinium.sprx`).
 
 ## Formatting
