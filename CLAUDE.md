@@ -102,7 +102,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
   `apply_instruction_patch` and helpers. `printf.c`: own `printf`, the module is
   linked with `-nodefaultlibs`.
 
-`tmp/` holds an example mod for MP and ZM; `docs/` holds this style guide.
+`tmp/` holds an example mod for MP and ZM; `docs/` holds the style guide,
+`building.md` (build, HEN signing, development setup) and `script-loading.md` (script
+checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
 
 ## Key conventions
 

@@ -13,7 +13,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files and the
 
 ## Prerequisites
 
-- The build setup from the README: `SCE_PS3_ROOT` for the PS3 SDK, and scetool with its keys for the HEN build (`SCETOOL` and `PS3`). Relative paths resolve from the repo root, as in `build.py`, but a command such as `wine scetool.exe` needs an absolute path to the .exe. If `PS3` is unset, `release.py` uses `data/` in the repo root.
+- The build setup from [docs/building.md](docs/building.md): `SCE_PS3_ROOT` for the PS3 SDK, and scetool with its keys for the HEN build (`SCETOOL` and `PS3`). Relative paths resolve from the repo root, as in `build.py`, but a command such as `wine scetool.exe` needs an absolute path to the .exe. If `PS3` is unset, `release.py` uses `data/` in the repo root.
 - [uv](https://docs.astral.sh/uv/). It provides the Python for `release.py` and `build.py`, nothing else needs to be installed.
 
 ## Steps
@@ -40,4 +40,4 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding four files and the
 
 The EBOOTs only load `/dev_hdd0/tmp/Silinium.sprx` and do not change with the module, so every release reuses them. By default `release.py` takes them from the release of the previous tag; `--eboot-from <tag>` picks another one.
 
-They only need to be rebuilt if the SPRX path or the game's own EBOOT changes. The HEN one is made from the CFW one with `tools/hen_eboot.py` from [bo1-re](https://github.com/itacentury/bo1-re); the README's [HEN](README.md#hen) section describes how. The release's `EBOOT.BIN` is the CFW SPRX loader EBOOT of multiplayer (`EBOOT_MP.BIN` in the README's example), and the `hen_eboot.py` output (`-o EBOOT_MP.BIN` there) is uploaded renamed to `EBOOT_HEN.BIN`. Upload the new EBOOTs with that release, and later releases pick them up from there.
+They only need to be rebuilt if the SPRX path or the game's own EBOOT changes. The HEN one is made from the CFW one with `tools/hen_eboot.py` from [bo1-re](https://github.com/itacentury/bo1-re); the [HEN](docs/building.md#hen) section of docs/building.md describes how. The release's `EBOOT.BIN` is the CFW SPRX loader EBOOT of multiplayer (`EBOOT_MP.BIN` in the example there), and the `hen_eboot.py` output (`-o EBOOT_MP.BIN`) is uploaded renamed to `EBOOT_HEN.BIN`. Upload the new EBOOTs with that release, and later releases pick them up from there.

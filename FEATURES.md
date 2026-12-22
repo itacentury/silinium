@@ -1,6 +1,6 @@
 # Features
 
-Everything Silinium does, by area. Building, installing and writing a mod are described in the [README](README.md).
+Everything Silinium does, by area. Installing and writing a mod are described in the [README](README.md), building in [docs/building.md](docs/building.md).
 
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)
