@@ -7,10 +7,10 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
-#include "friend_party.h"
 #include "host_menu/host_menu.h"
 #include "notify.h"
 #include "offsets.h"
+#include "party/friend_party.h"
 #include "protection/anti_freeze.h"
 #include "protection/client_command.h"
 #include "string.h"

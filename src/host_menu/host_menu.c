@@ -10,11 +10,11 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
-#include "friend_party.h"
 #include "host_menu_ui.h"
 #include "last_kill_damage.h"
-#include "np_cache.h"
-#include "party_map.h"
+#include "party/friend_party.h"
+#include "party/np_cache.h"
+#include "party/party_map.h"
 #include "performance.h"
 #include "protection/anti_god_class.h"
 #include "protection/client_command.h"
