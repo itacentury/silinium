@@ -15,7 +15,7 @@
 
 // Only the host can act on players: in game the host runs the listen server, in the lobby
 // it hosts the lobby's party.
-bool can_manage_players(bool inGame) {
+static bool can_manage_players(bool inGame) {
     return inGame ? Dvar_GetBool("sv_running") : host_menu_lobby_party() != 0;
 }
 
@@ -29,13 +29,13 @@ static bool player_slot_used(int party, bool inGame, int i) {
 }
 
 // The player list only shows occupied slots. The option index is the slot.
-bool player_slot_visible(const HostMenuOption* option, bool inGame) {
+static bool player_slot_visible(const HostMenuOption* option, bool inGame) {
     int party = inGame ? 0 : host_menu_lobby_view_party();
     return player_slot_used(party, inGame, option - hostMenu.options[HOST_MENU_PLAYERS]);
 }
 
 // Only on a slot that holds someone, the modal acts on whoever is in it.
-void open_player_modal() {
+static void open_player_modal() {
     int member = hostMenu.cursor[HOST_MENU_PLAYERS];
     bool inGame = Dvar_GetBool("cl_ingame");
     if (!can_manage_players(inGame)) {
@@ -70,7 +70,7 @@ void open_player_modal() {
 // survive the switch. The same slot in the other party is someone else, so it also closes
 // when the shown party changes (one of the two went away), when host rights are lost and
 // when the player leaves (the row it was drawn at is gone).
-bool player_modal_stale(bool inGame) {
+static bool player_modal_stale(bool inGame) {
     return inGame != hostMenu.playerModalInGame || !can_manage_players(inGame) ||
            (!inGame && host_menu_lobby_view_party() != hostMenu.playerModalParty) ||
            !player_slot_used(hostMenu.playerModalParty, inGame,
@@ -111,18 +111,18 @@ static void queue_kick(bool ban) {
     hostMenu.lobbyKickMember = (signed char)(member | (ban ? HOST_MENU_KICK_BAN : 0));
 }
 
-void kick_selected() {
+static void kick_selected() {
     queue_kick(false);
     hostMenu.current = HOST_MENU_PLAYERS;
 }
 
-void ban_selected() {
+static void ban_selected() {
     queue_kick(true);
     hostMenu.current = HOST_MENU_PLAYERS;
 }
 
 // Only for slots player_slot_used accepts, the list doesn't show the others.
-const char* player_name(int party, bool inGame, int i) {
+static const char* player_name(int party, bool inGame, int i) {
     if (inGame) {
         return CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
     }
@@ -157,9 +157,9 @@ static bool playerIconsInGame;
 static char playerIconsMap[64];
 // The panel's widest width in the player list since the list was entered or its party
 // changed, 0 outside the list. Only the draw code touches these.
-int playerListWidth;
+static int playerListWidth;
 // The party the list showed last frame (0 in game), so the width is refit on a change.
-int playerListParty;
+static int playerListParty;
 
 // Rank icon size and the gap after the icon and after the level.
 #define RANK_ICON_SIZE 15.0f
@@ -171,7 +171,7 @@ int playerListParty;
 // Copies text without its ^0-^9 color codes and embedded icons into out (outSize bytes,
 // NUL-terminated). Reads at most size bytes of text, so it is safe on fixed-size fields
 // without a NUL.
-void strip_color_codes(const char* text, int size, char* out, int outSize) {
+static void strip_color_codes(const char* text, int size, char* out, int outSize) {
     int length = 0;
     for (int c = 0; c < size && text[c] && length < outSize - 1; c++) {
         bool caret = text[c] == '^' && c + 1 < size;
@@ -286,7 +286,7 @@ static void build_player_rank(int party, bool inGame, int i) {
 // width: wide enough for the longest "icon level [tag]name" row plus padding, within the
 // panel limits, so a long tag from a modded peer can't push the panel off screen (its row
 // overflows instead).
-int build_player_rows(int party, bool inGame) {
+static int build_player_rows(int party, bool inGame) {
     // Compared with the last build, so a switch while the menu was closed is caught too.
     char map[sizeof(playerIconsMap)];
     snprintf(map, sizeof(map), "%s", dvar_string("mapname"));
@@ -329,8 +329,8 @@ int build_player_rows(int party, bool inGame) {
 
 // The player rows, "Not in a lobby" outside a lobby or "No players" for an empty list.
 // The selection bar, the row limit, shift and fades work like in draw_options.
-void draw_player_list(const PanelLayout* layout, float shift, int party, bool inGame,
-                      bool notHost, float barRow, RowFade* fades) {
+static void draw_player_list(const PanelLayout* layout, float shift, int party,
+                             bool inGame, bool notHost, float barRow, RowFade* fades) {
     float bottom = layout->footerTop - LIST_PADDING;
     float left = layout->left + shift;
     const char* empty = notHost ? "Not in a lobby"

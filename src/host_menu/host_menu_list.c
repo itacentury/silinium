@@ -18,7 +18,7 @@ static system_time_t toggleTime[HOST_MENU_MAX_MENUS][HOST_MENU_MAX_OPTIONS];
 
 // Takes the current values as shown, so a toggle changed while its page was hidden
 // (for example by Load Stats) does not animate when the page appears.
-void sync_toggles() {
+static void sync_toggles() {
     for (int menu = 0; menu < HOST_MENU_MAX_MENUS; menu++) {
         for (int option = 0; option < hostMenu.optionCount[menu]; option++) {
             HostMenuOption* o = &hostMenu.options[menu][option];
@@ -56,25 +56,25 @@ static void draw_toggle(float x, float y, float on, float selected) {
 }
 
 // How much the selection bar at barRow covers row: 1 when it sits on it, 0 a row away.
-float bar_overlap(float barRow, int row) {
+static float bar_overlap(float barRow, int row) {
     float distance = barRow - row;
     return clamp01(1 - (distance < 0 ? -distance : distance));
 }
 
 // Whether the row at rowTop starts at or below bottom, so it and every later row
 // are cut off while the panel grows or shrinks past them.
-bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
+static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
 
 // Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
 // the baseline reaches it, so text, which can't be clipped, never reaches the footer
 // divider LIST_PADDING below (that descenders fit in that gap is unverified).
-float row_text_reveal(float y, float bottom) {
+static float row_text_reveal(float y, float bottom) {
     float fade = (ROW_HEIGHT - fontHeight * ROW_SCALE * TEXT_CAP_RATIO) / 2;
     return fade > 0 ? clamp01((bottom + 0.5f - y) / fade) : 1;
 }
 
 // Ends the reveal band at bottom if it reaches further; returns its previous end.
-float clip_reveal_bottom(float bottom) {
+static float clip_reveal_bottom(float bottom) {
     float previous = revealBottom;
     if (bottom < revealBottom) {
         revealBottom = bottom;
@@ -86,12 +86,12 @@ float clip_reveal_bottom(float bottom) {
 // switch come in with the page; rows the growing panel uncovers later fade in on their
 // own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
 // come in with the page: the switch frame of an open draws only the line, no rows.
-RowFade rowFades[LIST_MAX_ROWS];
+static RowFade rowFades[LIST_MAX_ROWS];
 static system_time_t rowFadesPageTime;
 // Set while the open animation runs.
-bool panelOpening;
+static bool panelOpening;
 
-void row_fades_reset() {
+static void row_fades_reset() {
     for (int i = 0; i < LIST_MAX_ROWS; i++) {
         rowFades[i].shown = false;
     }
@@ -99,7 +99,7 @@ void row_fades_reset() {
 }
 
 // Opacity of row as it fades in; 1 without fades (the page leaving after a switch).
-float row_fade_in(RowFade* fades, int row) {
+static float row_fade_in(RowFade* fades, int row) {
     if (!fades || row >= LIST_MAX_ROWS) {
         return 1;
     }
@@ -114,7 +114,7 @@ float row_fade_in(RowFade* fades, int row) {
 }
 
 // Rows from row on are out of view, so they fade in again when they come back.
-void row_fades_hide_from(RowFade* fades, int row) {
+static void row_fades_hide_from(RowFade* fades, int row) {
     if (!fades) {
         return;
     }
@@ -124,7 +124,7 @@ void row_fades_hide_from(RowFade* fades, int row) {
 }
 
 // Row of the cursor among the visible options of menu m.
-int cursor_row(int m, bool inGame) {
+static int cursor_row(int m, bool inGame) {
     int row = 0;
     for (int i = 0; i < hostMenu.cursor[m]; i++) {
         if (option_visible(&hostMenu.options[m][i], inGame)) {
@@ -139,8 +139,8 @@ int cursor_row(int m, bool inGame) {
 // reaching below bottom (the panel is resizing) are clipped there, their text fades out
 // before it. The row content is moved sideways by shift, the selection bar is not, so it
 // never leaves the list. fades (0 for none) fades rows in as they come into view.
-void draw_options(int m, bool inGame, float left, float width, float shift, float top,
-                  float barRow, float bottom, RowFade* fades) {
+static void draw_options(int m, bool inGame, float left, float width, float shift,
+                         float top, float barRow, float bottom, RowFade* fades) {
     float bandBottom = clip_reveal_bottom(bottom + 0.5f);
     if (visible_option_count(m, inGame)) {
         draw_shader(left, top + barRow * ROW_HEIGHT, width, ROW_HEIGHT, selection,

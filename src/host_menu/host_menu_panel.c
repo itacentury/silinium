@@ -32,7 +32,7 @@ static PanelLayout panel_layout(float width, float rows) {
 
 // Rounded up to an even whole number within the panel limits, so the panel centered at
 // PANEL_CENTER_X stays pixel aligned.
-int panel_width(float content) {
+static int panel_width(float content) {
     int width = (int)content;
     if (width < content) {
         width++;  // ceil (content >= 0)
@@ -48,8 +48,8 @@ int panel_width(float content) {
 }
 
 // Text with extra space between the characters.
-void draw_spaced_text(const char* text, void* textFont, float x, float y, float scale,
-                      float spacing, const float* color) {
+static void draw_spaced_text(const char* text, void* textFont, float x, float y,
+                             float scale, float spacing, const float* color) {
     char c[2] = {0, 0};
     for (; *text; text++) {
         c[0] = *text;

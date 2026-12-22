@@ -17,7 +17,7 @@ static bool wasInGame;
 
 // Menu current, or where it goes back to when it went stale. Only the menu thread writes
 // the result to hostMenu.current; the draw only shows it, so the two never both write it.
-int fresh_menu(int current, bool inGame) {
+static int fresh_menu(int current, bool inGame) {
     if (current == HOST_MENU_PLAYER && player_modal_stale(inGame)) {
         return HOST_MENU_PLAYERS;
     }
@@ -32,12 +32,12 @@ int fresh_menu(int current, bool inGame) {
     return current;
 }
 
-bool option_visible(const HostMenuOption* option, bool inGame) {
+static bool option_visible(const HostMenuOption* option, bool inGame) {
     return !(option->lobbyOnly && inGame) && !(option->inGameOnly && !inGame) &&
            (!option->visible || option->visible(option, inGame));
 }
 
-int visible_option_count(int m, bool inGame) {
+static int visible_option_count(int m, bool inGame) {
     int count = 0;
     for (int i = 0; i < hostMenu.optionCount[m]; i++) {
         if (option_visible(&hostMenu.options[m][i], inGame)) {
@@ -80,15 +80,15 @@ static void move_cursor_off_hidden(int m, bool inGame) {
     }
 }
 
-bool is_tab(int m) { return hostMenu.parent[m] == -1; }
+static bool is_tab(int m) { return hostMenu.parent[m] == -1; }
 
 // Menus drawn as a modal over the list they were opened from.
-bool is_modal(int m) {
+static bool is_modal(int m) {
     return m == HOST_MENU_PLAYER || m == HOST_MENU_STATS_FILE || m == HOST_MENU_MOD_LIST;
 }
 
 // Index in tabs of the tab menu m belongs to.
-int tab_index(int m) {
+static int tab_index(int m) {
     while (!is_tab(m)) {
         m = hostMenu.parent[m];
     }
@@ -102,13 +102,13 @@ int tab_index(int m) {
 
 // Triangle switches between the lobby's two parties, only in the list itself (the modal
 // acts on a member of the shown one).
-bool can_switch_lists(int m, bool inGame) {
+static bool can_switch_lists(int m, bool inGame) {
     return m == HOST_MENU_PLAYERS && !inGame && host_menu_lobby_parties_both_active();
 }
 
 // Square clears the ban list, only in the list itself and only while it holds a name. Not
 // limited to the host: in game the list is still the one the lobby checks afterwards.
-bool can_unban_all(int m, bool inGame) {
+static bool can_unban_all(int m, bool inGame) {
     return m == HOST_MENU_PLAYERS && (inGame || host_menu_lobby_view_party()) &&
            host_menu_ban_count() > 0;
 }

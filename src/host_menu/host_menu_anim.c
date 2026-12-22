@@ -10,10 +10,10 @@
 #include "host_menu_internal.h"
 
 // Time of the frame being drawn, read once per frame so all animations agree.
-system_time_t frameTime;
+static system_time_t frameTime;
 
 // 0..1 over duration µs from start.
-float anim_progress(system_time_t start, int duration) {
+static float anim_progress(system_time_t start, int duration) {
     system_time_t elapsed = frameTime - start;
     if (elapsed >= (system_time_t)duration) {
         return 1;
@@ -22,13 +22,13 @@ float anim_progress(system_time_t start, int duration) {
 }
 
 // Fast start, soft landing.
-float ease_out(float t) {
+static float ease_out(float t) {
     float inverse = 1 - t;
     return 1 - inverse * inverse * inverse;
 }
 
 // Soft start and landing, so a resize doesn't jump in the first frames.
-float ease_in_out(float t) {
+static float ease_in_out(float t) {
     if (t < 0.5f) {
         return 4 * t * t * t;
     }
@@ -36,7 +36,7 @@ float ease_in_out(float t) {
     return 1 - inverse * inverse * inverse / 2;
 }
 
-float clamp01(float value) {
+static float clamp01(float value) {
     if (value < 0) {
         return 0;
     }
@@ -46,7 +46,7 @@ float clamp01(float value) {
     return value;
 }
 
-float tween_value(const Tween* tween, int duration) {
+static float tween_value(const Tween* tween, int duration) {
     float progress = anim_progress(tween->start, duration);
     float t = tween->linear      ? progress
               : tween->easeInOut ? ease_in_out(progress)
@@ -55,7 +55,7 @@ float tween_value(const Tween* tween, int duration) {
 }
 
 // Eases to target from wherever the tween is now, so a new target mid-way doesn't jump.
-void tween_to(Tween* tween, float target, int duration) {
+static void tween_to(Tween* tween, float target, int duration) {
     if (tween->to == target) {
         return;
     }
@@ -64,7 +64,7 @@ void tween_to(Tween* tween, float target, int duration) {
     tween->start = frameTime;
 }
 
-void tween_snap(Tween* tween, float value) {
+static void tween_snap(Tween* tween, float value) {
     tween->from = value;
     tween->to = value;
     tween->start = 0;
@@ -72,9 +72,9 @@ void tween_snap(Tween* tween, float value) {
 
 // Set for the first frame after the menu opened: everything starts where it is instead of
 // sliding over from where it was when the menu closed.
-bool snapAnimations;
+static bool snapAnimations;
 
-float tween_follow(Tween* tween, float target, int duration) {
+static float tween_follow(Tween* tween, float target, int duration) {
     if (snapAnimations) {
         tween_snap(tween, target);
     } else {
@@ -83,7 +83,7 @@ float tween_follow(Tween* tween, float target, int duration) {
     return tween_value(tween, duration);
 }
 
-void mix_color(float* out, const float* a, const float* b, float t) {
+static void mix_color(float* out, const float* a, const float* b, float t) {
     for (int i = 0; i < 4; i++) {
         out[i] = a[i] + (b[i] - a[i]) * t;
     }

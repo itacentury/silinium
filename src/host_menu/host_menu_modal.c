@@ -12,7 +12,7 @@
 
 // The phases of the open and close animation at progress (0..1, linear): first a line
 // grows sideways by lineGrow, then the box opens up and down from it by expand.
-void open_phases(float progress, float* lineGrow, float* expand) {
+static void open_phases(float progress, float* lineGrow, float* expand) {
     *lineGrow = ease_in_out(clamp01(progress / ANIM_OPEN_LINE_SHARE));
     *expand = ease_in_out(
         clamp01((progress - ANIM_OPEN_LINE_SHARE) / (1 - ANIM_OPEN_LINE_SHARE)));
@@ -20,7 +20,7 @@ void open_phases(float progress, float* lineGrow, float* expand) {
 
 // The line of the open animation, centered at centerY in a box width wide. Fades as the
 // box opens, so it doesn't sit on top of the content.
-void draw_open_line(float centerY, float width, float lineGrow, float expand) {
+static void draw_open_line(float centerY, float width, float lineGrow, float expand) {
     if (expand >= 1) {
         return;
     }
@@ -151,7 +151,8 @@ static void draw_modal_dim(const PanelLayout* layout, float amount) {
     drawAlpha = outerAlpha;
 }
 
-void draw_modal_animated(const PanelLayout* layout, int m, int party, bool inGame) {
+static void draw_modal_animated(const PanelLayout* layout, int m, int party,
+                                bool inGame) {
     bool modal = is_modal(m);
     if (modal && (m != shownModal || modalClosing)) {
         // A reopen during the close continues from the state on screen.

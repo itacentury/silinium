@@ -20,7 +20,7 @@ static char lobbyModName[256];
 
 // Scans into a local buffer, so the info line drawn meanwhile doesn't see the name
 // cleared or a candidate the scan later replaces.
-void rescan_lobby_mod() {
+static void rescan_lobby_mod() {
     char name[sizeof(lobbyModName)];
     find_mod_file(name, NULL);
     strcpy(lobbyModName, name);
@@ -77,7 +77,7 @@ static void build_mod_list() {
     modCount = count;
 }
 
-void open_mod_modal() {
+static void open_mod_modal() {
     rescan_lobby_mod();
     build_mod_list();
     hostMenu.cursor[HOST_MENU_MOD_LIST] = active_mod_row();
@@ -117,7 +117,7 @@ static void select_mod() {
 }
 
 // The info line "Mod: <name>" into line. Returns its width.
-float build_info_line(bool inGame, char* line, int size) {
+static float build_info_line(bool inGame, char* line, int size) {
     // In game the mod of the current match, in the lobby the one the next match will
     // load. Shown without the ".mod" extension. A non-host only knows its own mod, not
     // the server's.

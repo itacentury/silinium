@@ -3,18 +3,8 @@
 
 /*
     Shared by the host menu's UI files, not part of its interface (host_menu_ui.h).
-
-    host_menu_draw.c     colors, fonts and the drawing primitives
-    host_menu_anim.c     easing and tweens
-    host_menu_options.c  menu structure (host_menu_ui_init) and the option callbacks
-    host_menu_players.c  player list, player modal and kicks
-    host_menu_stats.c    Save / Load / Delete Stats
-    host_menu_mods.c     Change Mod and the mod on the info line
-    host_menu_input.c    pad input, cursor and tabs, runs in the menu thread
-    host_menu_list.c     option rows, toggles and row fades
-    host_menu_modal.c    modals and the line of the open animation
-    host_menu_panel.c    panel layout and host_menu_ui_draw, called from the Menu_PaintAll
-   hook host_menu_overlay.c  status line and overlay bar
+    host_menu_ui.c includes the UI files and lists them; they are compiled only
+    through it, as one translation unit, so everything declared here is static.
 */
 
 #include <stdbool.h>
@@ -119,131 +109,134 @@ typedef struct RowFade {
 } RowFade;
 
 // host_menu_draw.c
-extern const float white[4];
-extern const float modalBackground[4];
-extern const float modalDim[4];
-extern const float panelBackground[4];
-extern const float selection[4];
-extern const float selectedText[4];
-extern const float valueColor[4];
-extern const float mutedColor[4];
-extern const float toggleOff[4];
-extern const float divider[4];
-extern const float barBackground[4];
-extern const float barDivider[4];
-extern void* font;
-extern float fontHeight;
-extern void* smallFont;
-extern float smallFontHeight;
-extern void* whiteMaterial;
-extern void* arrowMaterial;
-extern float drawAlpha;
-extern float revealTop;
-extern float revealBottom;
-void reset_reveal_band();
-extern bool displayScaleQueried;
-void init_display_scale();
-void draw_shader(float x, float y, float w, float h, const float* color, void* material);
-void draw_text_font(const char* text, void* textFont, float x, float y, float scale,
-                    const float* color);
-void draw_text(const char* text, float x, float y, float scale, const float* color);
-void draw_outline(float x, float y, float w, float h, float thickness,
-                  const float* color);
-void draw_text_box(const char* text, float x, float y, float scale);
-float text_width_font(const char* text, void* textFont, float scale);
-float text_width(const char* text, float scale);
-float text_baseline(float top, float height, float scale);
-float small_scale(float px);
-void draw_small_text(const char* text, float x, float y, float px, const float* color);
-float small_text_width(const char* text, float px);
-float small_baseline(float top, float height, float px);
-const char* dvar_string(const char* name);
+static const float white[4];
+static const float modalBackground[4];
+static const float modalDim[4];
+static const float panelBackground[4];
+static const float selection[4];
+static const float selectedText[4];
+static const float valueColor[4];
+static const float mutedColor[4];
+static const float toggleOff[4];
+static const float divider[4];
+static const float barBackground[4];
+static const float barDivider[4];
+static void* font;
+static float fontHeight;
+static void* smallFont;
+static float smallFontHeight;
+static void* whiteMaterial;
+static void* arrowMaterial;
+static float drawAlpha;
+static float revealTop;
+static float revealBottom;
+static void reset_reveal_band();
+static bool displayScaleQueried;
+static void init_display_scale();
+static void draw_shader(float x, float y, float w, float h, const float* color,
+                        void* material);
+static void draw_text_font(const char* text, void* textFont, float x, float y,
+                           float scale, const float* color);
+static void draw_text(const char* text, float x, float y, float scale,
+                      const float* color);
+static void draw_outline(float x, float y, float w, float h, float thickness,
+                         const float* color);
+static void draw_text_box(const char* text, float x, float y, float scale);
+static float text_width_font(const char* text, void* textFont, float scale);
+static float text_width(const char* text, float scale);
+static float text_baseline(float top, float height, float scale);
+static float small_scale(float px);
+static void draw_small_text(const char* text, float x, float y, float px,
+                            const float* color);
+static float small_text_width(const char* text, float px);
+static float small_baseline(float top, float height, float px);
+static const char* dvar_string(const char* name);
 
 // host_menu_anim.c
-extern system_time_t frameTime;
-float anim_progress(system_time_t start, int duration);
-float ease_out(float t);
-float ease_in_out(float t);
-float clamp01(float value);
-float tween_value(const Tween* tween, int duration);
-void tween_to(Tween* tween, float target, int duration);
-void tween_snap(Tween* tween, float value);
-extern bool snapAnimations;
-float tween_follow(Tween* tween, float target, int duration);
-void mix_color(float* out, const float* a, const float* b, float t);
+static system_time_t frameTime;
+static float anim_progress(system_time_t start, int duration);
+static float ease_out(float t);
+static float ease_in_out(float t);
+static float clamp01(float value);
+static float tween_value(const Tween* tween, int duration);
+static void tween_to(Tween* tween, float target, int duration);
+static void tween_snap(Tween* tween, float value);
+static bool snapAnimations;
+static float tween_follow(Tween* tween, float target, int duration);
+static void mix_color(float* out, const float* a, const float* b, float t);
 
 // host_menu_options.c
-void nothing();
-void prestige_unlocks();
-void close_menu();
+static void nothing();
+static void prestige_unlocks();
+static void close_menu();
 
 // host_menu_players.c
-bool can_manage_players(bool inGame);
-bool player_slot_visible(const HostMenuOption* option, bool inGame);
-void open_player_modal();
-bool player_modal_stale(bool inGame);
-void kick_selected();
-void ban_selected();
-const char* player_name(int party, bool inGame, int i);
-extern int playerListWidth;
-extern int playerListParty;
-void strip_color_codes(const char* text, int size, char* out, int outSize);
-int build_player_rows(int party, bool inGame);
-void draw_player_list(const PanelLayout* layout, float shift, int party, bool inGame,
-                      bool notHost, float barRow, RowFade* fades);
+static bool can_manage_players(bool inGame);
+static bool player_slot_visible(const HostMenuOption* option, bool inGame);
+static void open_player_modal();
+static bool player_modal_stale(bool inGame);
+static void kick_selected();
+static void ban_selected();
+static const char* player_name(int party, bool inGame, int i);
+static int playerListWidth;
+static int playerListParty;
+static void strip_color_codes(const char* text, int size, char* out, int outSize);
+static int build_player_rows(int party, bool inGame);
+static void draw_player_list(const PanelLayout* layout, float shift, int party,
+                             bool inGame, bool notHost, float barRow, RowFade* fades);
 
 // host_menu_stats.c
-void report_result(const char* text, bool success);
-extern volatile bool saveSkippedPending;
-void save_stats();
-void open_stats_menu();
-void load_selected_stats();
-void delete_selected_stats();
+static void report_result(const char* text, bool success);
+static volatile bool saveSkippedPending;
+static void save_stats();
+static void open_stats_menu();
+static void load_selected_stats();
+static void delete_selected_stats();
 
 // host_menu_mods.c
-void rescan_lobby_mod();
-void open_mod_modal();
-float build_info_line(bool inGame, char* line, int size);
+static void rescan_lobby_mod();
+static void open_mod_modal();
+static float build_info_line(bool inGame, char* line, int size);
 
 // host_menu_input.c
-int fresh_menu(int current, bool inGame);
-bool option_visible(const HostMenuOption* option, bool inGame);
-int visible_option_count(int m, bool inGame);
-bool is_tab(int m);
-bool is_modal(int m);
-int tab_index(int m);
-bool can_switch_lists(int m, bool inGame);
-bool can_unban_all(int m, bool inGame);
+static int fresh_menu(int current, bool inGame);
+static bool option_visible(const HostMenuOption* option, bool inGame);
+static int visible_option_count(int m, bool inGame);
+static bool is_tab(int m);
+static bool is_modal(int m);
+static int tab_index(int m);
+static bool can_switch_lists(int m, bool inGame);
+static bool can_unban_all(int m, bool inGame);
 
 // host_menu_list.c
-void sync_toggles();
-float bar_overlap(float barRow, int row);
-bool row_hidden(float rowTop, float bottom);
-float row_text_reveal(float y, float bottom);
-float clip_reveal_bottom(float bottom);
-extern RowFade rowFades[LIST_MAX_ROWS];
-extern bool panelOpening;
-void row_fades_reset();
-float row_fade_in(RowFade* fades, int row);
-void row_fades_hide_from(RowFade* fades, int row);
-int cursor_row(int m, bool inGame);
-void draw_options(int m, bool inGame, float left, float width, float shift, float top,
-                  float barRow, float bottom, RowFade* fades);
+static void sync_toggles();
+static float bar_overlap(float barRow, int row);
+static bool row_hidden(float rowTop, float bottom);
+static float row_text_reveal(float y, float bottom);
+static float clip_reveal_bottom(float bottom);
+static RowFade rowFades[LIST_MAX_ROWS];
+static bool panelOpening;
+static void row_fades_reset();
+static float row_fade_in(RowFade* fades, int row);
+static void row_fades_hide_from(RowFade* fades, int row);
+static int cursor_row(int m, bool inGame);
+static void draw_options(int m, bool inGame, float left, float width, float shift,
+                         float top, float barRow, float bottom, RowFade* fades);
 
 // host_menu_modal.c
-void open_phases(float progress, float* lineGrow, float* expand);
-void draw_open_line(float centerY, float width, float lineGrow, float expand);
-void draw_modal_animated(const PanelLayout* layout, int m, int party, bool inGame);
+static void open_phases(float progress, float* lineGrow, float* expand);
+static void draw_open_line(float centerY, float width, float lineGrow, float expand);
+static void draw_modal_animated(const PanelLayout* layout, int m, int party, bool inGame);
 
 // host_menu_panel.c
-int panel_width(float content);
-void draw_spaced_text(const char* text, void* textFont, float x, float y, float scale,
-                      float spacing, const float* color);
+static int panel_width(float content);
+static void draw_spaced_text(const char* text, void* textFont, float x, float y,
+                             float scale, float spacing, const float* color);
 
 // host_menu_overlay.c
-extern sys_lwmutex_t statusMutex;
-void show_status(const char* text);
-void draw_status(bool belowBar);
-bool draw_overlay_bar(bool showPerformance, bool showControls);
+static sys_lwmutex_t statusMutex;
+static void show_status(const char* text);
+static void draw_status(bool belowBar);
+static bool draw_overlay_bar(bool showPerformance, bool showControls);
 
 #endif /* HOST_MENU_INTERNAL_H */

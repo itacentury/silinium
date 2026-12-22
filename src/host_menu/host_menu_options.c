@@ -139,7 +139,7 @@ int host_menu_get_scorelimit() {
     return 10000;
 }
 
-void nothing() {}
+static void nothing() {}
 
 static void force_host() {
     static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
@@ -250,7 +250,7 @@ static const InstructionPatch prestigeUnlockPatches[] = {
 // Lets everything locked by prestige be bought and used at any prestige (rank locks and
 // costs stay), turning it off restores the checks. What was bought or picked meanwhile is
 // in the stats and stays.
-void prestige_unlocks() {
+static void prestige_unlocks() {
     for (int i = 0; i < sizeof(prestigeUnlockPatches) / sizeof(*prestigeUnlockPatches);
          i++) {
         apply_instruction_patch(&prestigeUnlockPatches[i], hostMenu.prestigeUnlocks);
@@ -260,7 +260,7 @@ void prestige_unlocks() {
 // Starts the close fade right away and keeps the buttons hidden from the game for a fixed
 // 200 ms, a little longer than the fade (ANIM_CLOSE_US), so the pressed one doesn't reach
 // the game while the panel is still on screen.
-void close_menu() {
+static void close_menu() {
     hostMenu.closing = true;
     sys_timer_usleep(200000);
     hostMenu.open = false;

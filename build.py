@@ -104,6 +104,16 @@ def source_files(*patterns: str) -> list[Path]:
     return sorted(path for pattern in patterns for path in SRC_DIR.rglob(pattern))
 
 
+def unity_parts() -> set[Path]:
+    """Sources that another source #includes, compiled only through it (unity build)."""
+    include = re.compile(r'^#include "([^"]+\.c)"', re.MULTILINE)
+    return {
+        (source.parent / name).resolve()
+        for source in source_files("*.c")
+        for name in include.findall(source.read_text(encoding="utf-8"))
+    }
+
+
 def relative(path: Path) -> str:
     """Repo-relative path, so compiler messages link to the file in the editor."""
     return path.relative_to(REPO_ROOT).as_posix()
@@ -223,11 +233,20 @@ def write_compile_commands(sdk_root: Path, host_dir: Path) -> None:
             for argument in ("-idirafter", str(folder))
         ),
     ]
+    parts = unity_parts()
+    # clangd parses a unity part on its own, so the static functions it uses from a sibling
+    # part look undefined.
+    part_arguments = ["-Wno-undefined-internal"]
     entries = [
         {
             "directory": str(REPO_ROOT),
             "file": relative(source),
-            "arguments": [*arguments, "-c", relative(source)],
+            "arguments": [
+                *arguments,
+                *(part_arguments if source.resolve() in parts else []),
+                "-c",
+                relative(source),
+            ],
         }
         for source in source_files("*.c")
     ]
@@ -277,7 +296,10 @@ def build(config: str, hen: bool) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     objects = []
+    parts = unity_parts()
     for source in source_files("*.c"):
+        if source.resolve() in parts:
+            continue
         # Mirrors the folders of src/, so equal names in different folders don't collide.
         obj_path = obj_dir / source.relative_to(SRC_DIR).with_suffix(".o")
         obj_path.parent.mkdir(parents=True, exist_ok=True)

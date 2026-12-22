@@ -64,8 +64,10 @@ All sources are in `src/`, the host menu in `src/host_menu/`.
   is the UI's interface; its implementation is split by topic (`host_menu_options.c`:
   menu structure and option callbacks, `host_menu_input.c`: pad input in the menu thread,
   `host_menu_panel.c`: `host_menu_ui_draw`, plus players, stats, mods, list, modal,
-  overlay, draw and anim). `host_menu_internal.h` holds what these files share and lists
-  them.
+  overlay, draw and anim). `host_menu_ui.c` includes and lists these files and is the only
+  one compiled (unity build, `build.py` skips a `.c` that another `.c` includes), so what
+  they share in `host_menu_internal.h` is `static`: compiled one by one, the module took a
+  page more. A new UI file goes into that include list.
 - `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
   friends menu calls per friend per frame (it stalled the host's server).
   `performance.c`: Show Performance overlay, frame and server wait times via the

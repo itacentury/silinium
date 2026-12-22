@@ -38,9 +38,9 @@
 // statusMutex.
 static char statusText[64];
 static system_time_t statusTime;
-sys_lwmutex_t statusMutex;
+static sys_lwmutex_t statusMutex;
 
-void show_status(const char* text) {
+static void show_status(const char* text) {
     sys_lwmutex_lock(&statusMutex, 0);
     snprintf(statusText, sizeof(statusText), "%s", text);
     statusTime = sys_time_get_system_time();
@@ -65,7 +65,7 @@ static float status_baseline(bool belowBar) {
 // new place, a new one appears directly in its place.
 static Tween statusY;
 
-void draw_status(bool belowBar) {
+static void draw_status(bool belowBar) {
     float y = status_baseline(belowBar);
     char text[sizeof(statusText)];
     sys_lwmutex_lock(&statusMutex, 0);
@@ -306,7 +306,7 @@ static bool bar_update_groups(const bool wanted[BAR_GROUP_COUNT]) {
 // The bar at the top left with the performance values (showPerformance, if there are
 // any) and the open hint (showControls). Returns whether it is on screen, the status then
 // goes below it.
-bool draw_overlay_bar(bool showPerformance, bool showControls) {
+static bool draw_overlay_bar(bool showPerformance, bool showControls) {
     PerformanceValues values;
     bool performance = showPerformance && performance_values(&values);
     if (performance) {

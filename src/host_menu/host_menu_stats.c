@@ -16,7 +16,7 @@
 
 // As a PS3 notification, or in the menu if webMAN didn't take it. Blocks while webMAN is
 // asked, so only the menu thread reports.
-void report_result(const char* text, bool success) {
+static void report_result(const char* text, bool success) {
     char popup[96];
     snprintf(popup, sizeof(popup), "Silinium: %s", text);
     bool shown = success ? notify_popup(popup, NOTIFY_ICON_INFO, NOTIFY_SOUND_OK)
@@ -27,7 +27,7 @@ void report_result(const char* text, bool success) {
 }
 
 // Set by the keyboard callback on the UI thread, reported by the menu thread.
-volatile bool saveSkippedPending;
+static volatile bool saveSkippedPending;
 
 // The list of HOST_MENU_STATS_LIST, rebuilt each time it is opened and after a delete
 // while the UI thread draws it. The directory is read into the buffer the options don't
@@ -73,12 +73,12 @@ static void build_stats_list() {
 }
 
 // The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll.
-void save_stats() {
+static void save_stats() {
     close_menu();
     hostMenu.saveStatsKeyboardPending = true;
 }
 
-void open_stats_menu() {
+static void open_stats_menu() {
     build_stats_list();
     hostMenu.current = HOST_MENU_STATS_LIST;
 }
@@ -105,12 +105,12 @@ static void queue_stats_action(HostMenuStatsAction action) {
     hostMenu.statsAction = action;
 }
 
-void load_selected_stats() {
+static void load_selected_stats() {
     queue_stats_action(HOST_MENU_STATS_LOAD);
     hostMenu.current = HOST_MENU_ACCOUNT;
 }
 
-void delete_selected_stats() {
+static void delete_selected_stats() {
     queue_stats_action(HOST_MENU_STATS_DELETE);
     hostMenu.current = HOST_MENU_STATS_LIST;
 }
