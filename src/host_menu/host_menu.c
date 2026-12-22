@@ -15,10 +15,10 @@
 #include "party/friend_party.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
-#include "performance.h"
 #include "protection/anti_god_class.h"
 #include "protection/client_command.h"
 #include "t5.h"
+#include "tools/performance.h"
 #include "utils.h"
 
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }

@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 #include "defines.h"
-#include "stats_file.h"
+#include "tools/stats_file.h"
 
 #define HOST_MENU_MAX_MENUS 9
 #define HOST_MENU_MAX_OPTIONS 30
