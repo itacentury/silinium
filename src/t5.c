@@ -15,9 +15,9 @@
 #include "protection/anti_freeze.h"
 #include "protection/client_command.h"
 #include "string.h"
+#include "system/video_record.h"
+#include "system/voice_chat.h"
 #include "utils.h"
-#include "video_record.h"
-#include "voice_chat.h"
 
 bool isMultiplayer;
 GSCLoader loader;
