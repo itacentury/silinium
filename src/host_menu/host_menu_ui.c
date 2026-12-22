@@ -4,13 +4,10 @@
 #include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/synchronization.h>
-#include <sys/sys_time.h>
 #include <sys/timer.h>
-#include <sysutil/sysutil_sysparam.h>
 
 #include "anti_god_class.h"
-#include "host_menu.h"
+#include "host_menu_internal.h"
 #include "last_kill_damage.h"
 #include "notify.h"
 #include "performance.h"
@@ -42,59 +39,6 @@ static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
 static char playlistRuleBuffer[64][0x100];
 
-static const float white[4] = {1, 1, 1, 1};
-static const float border[4] = {0.4549f, 0.7765f, 0.9882f, 0.2f};
-static const float modalBackground[4] = {0, 0, 0, 0.85f};
-// Over the panel behind an open modal, so the focus is on the modal (tune on a console).
-static const float modalDim[4] = {0, 0, 0, 0.6f};
-static const float textBoxBackground[4] = {0, 0, 0, 0.2f};
-static const float panelBackground[4] = {0, 0, 0, 0.86f};
-// Selection bar, tab underline, toggle on, modal border.
-static const float selection[4] = {0.4549f, 0.7765f, 0.9882f, 1};
-static const float selectedText[4] = {0.043f, 0.051f, 0.059f, 1};
-// Info line and values on the right.
-static const float valueColor[4] = {0.788f, 0.820f, 0.839f, 1};
-// Inactive tabs and footer.
-static const float mutedColor[4] = {0.667f, 0.706f, 0.729f, 1};
-static const float toggleOff[4] = {0.545f, 0.588f, 0.616f, 1};
-static const float divider[4] = {1, 1, 1, 0.18f};
-// Overlay bar at the top left (performance values and open hint).
-static const float barBackground[4] = {0.031f, 0.039f, 0.047f, 0.86f};
-static const float barDivider[4] = {1, 1, 1, 0.2f};
-
-// Panel layout in 1280x720 layout units, scaled to the display in draw_shader and
-// draw_text_font. Derived from a 1280x720 mockup (factor ~0.55); start values, only
-// verifiable on a console.
-#define LAYOUT_WIDTH 1280.0f
-#define LAYOUT_HEIGHT 720.0f
-#define PANEL_CENTER_X 650.0f
-#define PANEL_TOP 200.0f
-// panel_width doesn't measure the option rows (text plus value or toggle), this minimum
-// covers them. Before lowering it, check long stats file names and map value texts.
-#define PANEL_MIN_WIDTH 300
-#define PANEL_MAX_WIDTH 600
-#define PANEL_PADDING 9.0f
-#define TITLE_HEIGHT 24.0f
-#define TITLE_SCALE 0.55f
-#define TITLE_SPACING 2.0f
-#define INFO_HEIGHT 14.0f
-#define TAB_HEIGHT 19.0f
-#define TAB_SCALE 0.42f
-#define TAB_GAP 12.0f
-#define TAB_UNDERLINE 2.0f
-#define LIST_PADDING 3.5f
-#define ROW_HEIGHT 16.5f
-#define ROW_SCALE 0.5f
-#define FOOTER_HEIGHT 19.0f
-// Info line, page name and footers, in SMALL_FONT.
-#define SMALL_TEXT_PX 13.0f
-#define TOGGLE_SIZE 12.0f
-#define TOGGLE_BORDER 2.0f
-#define ARROW_SIZE 15.0f
-#define MODAL_WIDTH 180.0f
-#define MODAL_TITLE_HEIGHT 20.0f
-#define MODAL_TITLE_SCALE 0.45f
-#define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
 // Overlay bar in screen units, from a 1280x720 mockup, slightly enlarged for SMALL_FONT
 // after a test on a console (720p); start values. Text heights are SMALL_FONT px.
 #define BAR_X 16.0f
@@ -112,9 +56,6 @@ static const float barDivider[4] = {1, 1, 1, 0.2f};
 #define BAR_CONTROLS_PX 13.0f
 #define BAR_CONTROLS_GAP 4.0f
 #define BAR_TITLE_SPACING 1.0f
-// Share of R_TextHeight above the baseline, used to center text vertically (unverified,
-// tune on a console).
-#define TEXT_CAP_RATIO 0.7f
 
 typedef struct DisplayName {
     const char* internal;
@@ -162,264 +103,6 @@ static const char16 keyboardTitle[] = {'C', 'h', 'a', 'n', 'g', 'e',
 static const char16 keyboardPreset[] = {0};
 static const char16 statsKeyboardTitle[] = {'S', 'a', 'v', 'e', ' ', 'S',
                                             't', 'a', 't', 's', 0};
-
-// Registered once on the first draw.
-static void* font;
-// R_TextHeight(font), measured once per frame.
-static float fontHeight;
-// Falls back to font if the game doesn't have it.
-static void* smallFont;
-// R_TextHeight(smallFont), measured once per frame.
-static float smallFontHeight;
-static void* whiteMaterial;
-static void* arrowMaterial;
-
-// ---------------------------------------------------------------------------
-// Drawing
-// ---------------------------------------------------------------------------
-
-// Animation durations in µs and slide distances in screen units, start values to tune on
-// a console.
-#define ANIM_OPEN_US 240000
-#define ANIM_CLOSE_US 180000
-#define ANIM_SCROLL_US 100000   // below the 150 ms scroll repeat, so it settles in time
-#define ANIM_PAGE_US 140000     // tab switch, submenu in/out, tab underline
-#define ANIM_RESIZE_US 200000   // panel width and height
-#define ANIM_PAGE_OUT_US 60000  // the previous page fades out early in a page switch
-#define ANIM_TOGGLE_US 100000
-#define ANIM_STATUS_IN_US 150000
-#define ANIM_STATUS_OUT_US 300000
-#define ANIM_ROW_FADE_US 220000  // a row the resizing panel uncovers after a page switch
-#define ANIM_BAR_FADE_US 150000  // the overlay bar as a whole
-#define ANIM_BAR_GROUP_FADE_US 120000  // a group of the overlay bar
-// Share of the open animation in which the center line grows sideways; in the rest the
-// panel opens up and down from it.
-#define ANIM_OPEN_LINE_SHARE 0.35f
-#define ANIM_OPEN_LINE_HEIGHT 2.0f
-// A new page's rows come in from this far left or right; no farther than the padding, so
-// they stay inside the panel.
-#define ANIM_PAGE_SLIDE PANEL_PADDING
-
-// Time of the frame being drawn, read once per frame so all animations agree.
-static system_time_t frameTime;
-// Multiplied into the alpha of everything draw_shader and draw_text draw.
-static float drawAlpha = 1;
-
-// 0..1 over duration µs from start.
-static float anim_progress(system_time_t start, int duration) {
-    system_time_t elapsed = frameTime - start;
-    if (elapsed >= (system_time_t)duration) {
-        return 1;
-    }
-    return elapsed > 0 ? (float)elapsed / duration : 0;
-}
-
-// Fast start, soft landing.
-static float ease_out(float t) {
-    float inverse = 1 - t;
-    return 1 - inverse * inverse * inverse;
-}
-
-// Soft start and landing, so a resize doesn't jump in the first frames.
-static float ease_in_out(float t) {
-    if (t < 0.5f) {
-        return 4 * t * t * t;
-    }
-    float inverse = 2 - 2 * t;
-    return 1 - inverse * inverse * inverse / 2;
-}
-
-static float clamp01(float value) {
-    if (value < 0) {
-        return 0;
-    }
-    if (value > 1) {
-        return 1;
-    }
-    return value;
-}
-
-// A value easing from `from` to `to`, started at `start`.
-typedef struct Tween {
-    float from;
-    float to;
-    system_time_t start;
-    bool easeInOut;  // ease_in_out instead of ease_out
-    bool linear;     // no easing at all
-} Tween;
-
-static float tween_value(const Tween* tween, int duration) {
-    float progress = anim_progress(tween->start, duration);
-    float t = tween->linear      ? progress
-              : tween->easeInOut ? ease_in_out(progress)
-                                 : ease_out(progress);
-    return tween->from + (tween->to - tween->from) * t;
-}
-
-// Eases to target from wherever the tween is now, so a new target mid-way doesn't jump.
-static void tween_to(Tween* tween, float target, int duration) {
-    if (tween->to == target) {
-        return;
-    }
-    tween->from = tween_value(tween, duration);
-    tween->to = target;
-    tween->start = frameTime;
-}
-
-static void tween_snap(Tween* tween, float value) {
-    tween->from = value;
-    tween->to = value;
-    tween->start = 0;
-}
-
-// Set for the first frame after the menu opened: everything starts where it is instead of
-// sliding over from where it was when the menu closed.
-static bool snapAnimations;
-
-static float tween_follow(Tween* tween, float target, int duration) {
-    if (snapAnimations) {
-        tween_snap(tween, target);
-    } else {
-        tween_to(tween, target, duration);
-    }
-    return tween_value(tween, duration);
-}
-
-static void mix_color(float* out, const float* a, const float* b, float t) {
-    for (int i = 0; i < 4; i++) {
-        out[i] = a[i] + (b[i] - a[i]) * t;
-    }
-}
-
-// Vertical band draw_shader and draw_text are limited to, unbounded by default.
-#define REVEAL_UNBOUNDED 100000.0f
-static float revealTop = -REVEAL_UNBOUNDED;
-static float revealBottom = REVEAL_UNBOUNDED;
-
-static void reset_reveal_band() {
-    revealTop = -REVEAL_UNBOUNDED;
-    revealBottom = REVEAL_UNBOUNDED;
-}
-
-// Layout units to display pixels, 1 until init_display_scale() succeeds.
-static float displayScaleX = 1;
-static float displayScaleY = 1;
-static bool displayScaleQueried = false;
-
-// The video out resolution is the size of the game's buffer, not of the output: at 1080p
-// it is 1280x1080 and the hardware scaler stretches it horizontally, hence separate X
-// and Y factors (checked on a console at 720p and 1080p).
-static void init_display_scale() {
-    CellVideoOutState state;
-    int result = cellVideoOutGetState(CELL_VIDEO_OUT_PRIMARY, 0, &state);
-    if (result != CELL_OK) {
-        printf(T5WARNING "Host menu: cellVideoOutGetState failed (0x%x).", result);
-        return;
-    }
-    CellVideoOutResolution resolution;
-    result = cellVideoOutGetResolution(state.displayMode.resolutionId, &resolution);
-    if (result != CELL_OK || !resolution.width || !resolution.height) {
-        printf(T5WARNING "Host menu: cellVideoOutGetResolution failed (0x%x).", result);
-        return;
-    }
-    displayScaleX = resolution.width / LAYOUT_WIDTH;
-    displayScaleY = resolution.height / LAYOUT_HEIGHT;
-    printf(T5INFO "Host menu: display %ux%u.", resolution.width, resolution.height);
-}
-
-// Cut to the reveal band; a texture is cropped with it instead of squashed.
-static void draw_shader(float x, float y, float w, float h, const float* color,
-                        void* material) {
-    float top = y > revealTop ? y : revealTop;
-    float bottom = y + h < revealBottom ? y + h : revealBottom;
-    if (h <= 0 || bottom <= top) {
-        return;
-    }
-    float t0 = (top - y) / h;
-    float t1 = (bottom - y) / h;
-    float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha};
-    R_AddCmdDrawStretchPic(x * displayScaleX, top * displayScaleY, w * displayScaleX,
-                           (bottom - top) * displayScaleY, 0, t0, 1, t1, faded, material);
-}
-
-// Text can't be clipped, so it fades by the share of its line inside the reveal band.
-// Whether the ^ color codes in a text keep the alpha passed here is unverified.
-static void draw_text_font(const char* text, void* textFont, float x, float y,
-                           float scale, const float* color) {
-    float height = R_TextHeight(textFont) * scale;
-    float top = y - height > revealTop ? y - height : revealTop;
-    float bottom = y < revealBottom ? y : revealBottom;
-    float reveal = height > 0 ? clamp01((bottom - top) / height) : 1;
-    if (reveal <= 0) {
-        return;
-    }
-    float faded[4] = {color[0], color[1], color[2], color[3] * drawAlpha * reveal};
-    R_AddCmdDrawText(text, 0x7FFFFFFF, textFont, x * displayScaleX, y * displayScaleY,
-                     scale * displayScaleX, scale * displayScaleY, 0, faded, 0);
-}
-
-static void draw_text(const char* text, float x, float y, float scale,
-                      const float* color) {
-    draw_text_font(text, font, x, y, scale, color);
-}
-
-// Rectangle border, drawn inside x, y, w, h.
-static void draw_outline(float x, float y, float w, float h, float thickness,
-                         const float* color) {
-    draw_shader(x, y, w, thickness, color, whiteMaterial);                  // top
-    draw_shader(x, y + h - thickness, w, thickness, color, whiteMaterial);  // bottom
-    draw_shader(x, y, thickness, h, color, whiteMaterial);                  // left
-    draw_shader(x + w - thickness, y, thickness, h, color, whiteMaterial);  // right
-}
-
-// Text with a 2px border and a translucent black background.
-static void draw_text_box(const char* text, float x, float y, float scale) {
-    float h = fontHeight * scale;
-    float w = R_TextWidth(text, 0x7FFFFFFF, font) * scale;
-    float top = y - h;
-
-    draw_outline(x - 1, top - 3, w + 8, h + 6, 2, border);
-    draw_shader(x + 1, top - 1, w + 4, h + 2, textBoxBackground, whiteMaterial);
-
-    draw_text(text, x + 3, y, scale, white);
-}
-
-static float text_width_font(const char* text, void* textFont, float scale) {
-    return R_TextWidth(text, 0x7FFFFFFF, textFont) * scale;
-}
-
-static float text_width(const char* text, float scale) {
-    return text_width_font(text, font, scale);
-}
-
-// Baseline that centers text of the given scale in the band top..top + height.
-static float text_baseline(float top, float height, float scale) {
-    return top + (height + fontHeight * scale * TEXT_CAP_RATIO) / 2;
-}
-
-// Small text is sized by its text height in screen units (px) instead of a scale.
-static float small_scale(float px) {
-    return smallFontHeight > 0 ? px / smallFontHeight : 0;
-}
-
-static void draw_small_text(const char* text, float x, float y, float px,
-                            const float* color) {
-    draw_text_font(text, smallFont, x, y, small_scale(px), color);
-}
-
-static float small_text_width(const char* text, float px) {
-    return text_width_font(text, smallFont, small_scale(px));
-}
-
-// Like text_baseline, for small text of the given height.
-static float small_baseline(float top, float height, float px) {
-    return top + (height + px * TEXT_CAP_RATIO) / 2;
-}
-
-static const char* dvar_string(const char* name) {
-    dvar_s* dvar = Dvar_FindVar(name);
-    return dvar && dvar->current.string ? dvar->current.string : "";
-}
 
 // Unknown names are shown as they are.
 static const char* lookup_name(const DisplayName* names, int count,
@@ -1251,11 +934,6 @@ static void move_cursor_off_hidden(int m, bool inGame) {
     }
 }
 
-// The tabs in the order of the tab bar, menus without a parent.
-static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
-                                  HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
-#define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
-
 static bool is_tab(int m) { return hostMenu.parent[m] == -1; }
 
 // Menus drawn as a modal over the list they were opened from.
@@ -1719,17 +1397,6 @@ static void build_player_rank(int party, bool inGame, int i) {
     sprintf(playerLevels[i], "%i", rank + 1);
 }
 
-// Panel sections from top to bottom: title, info line, tabs, list, footer.
-typedef struct PanelLayout {
-    float left;
-    float width;
-    float top;
-    float tabsTop;    // the 1px divider sits at tabsTop + TAB_HEIGHT
-    float listTop;    // top of the first row
-    float footerTop;  // the 1px divider above the footer
-    float bottom;
-} PanelLayout;
-
 // rows may be fractional while the panel resizes.
 static PanelLayout panel_layout(float width, float rows) {
     PanelLayout layout;
@@ -1922,17 +1589,6 @@ static float clip_reveal_bottom(float bottom) {
     return previous;
 }
 
-// When each row of the shown list page came into view. The rows in view right at a page
-// switch come in with the page; rows the growing panel uncovers later fade in on their
-// own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
-// come in with the page: the switch frame of an open draws only the line, no rows.
-#define LIST_MAX_ROWS                                                      \
-    (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
-                                                   : HOST_MENU_MAX_CLIENTS)
-typedef struct RowFade {
-    bool shown;
-    system_time_t since;
-} RowFade;
 static RowFade rowFades[LIST_MAX_ROWS];
 static system_time_t rowFadesPageTime;
 // Set while the open animation runs.
