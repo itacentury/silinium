@@ -47,7 +47,7 @@ if (callkeyboard("Say something", self getEntityNumber()))
 ```
 
 ## Host menu
-In multiplayer the loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu.c](src/host_menu.c), [src/host_menu_ui.c](src/host_menu_ui.c)). It is not available in zombies.
+In multiplayer the loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu/](src/host_menu/)). It is not available in zombies.
 
 Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened while alive in a match, the game may still switch to the attachment under the barrel. The options are grouped in the tabs MAIN, PATCHES, ACCOUNT, SETTINGS and PLAYERS; **L1 / R1** switch to the previous / next tab, and the menu opens on the tab that was open last. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back, or closes the menu on a tab. The panel shows the mod (in the lobby the `.mod` file that is in the folder when the menu is opened or the mod is changed with Change Mod, in game the mod loaded for the match; `None` if no mod was found, e.g. no `.mod` file or the scripts folder couldn't be opened) below the title, and the controls and the position in the list in its footer. If you are not the host, the mod reads `Local mod`, because it shows your console's mod, not the server's. While the menu is open the game doesn't receive any button presses except Select (the sticks still work).
 
