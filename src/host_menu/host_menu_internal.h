@@ -6,6 +6,10 @@
 
     host_menu_draw.c     colors, fonts and the drawing primitives
     host_menu_anim.c     easing and tweens
+    host_menu_options.c  menu structure (host_menu_ui_init) and the option callbacks
+    host_menu_players.c  player list, player modal and kicks
+    host_menu_stats.c    Save / Load / Delete Stats
+    host_menu_mods.c     Change Mod and the mod on the info line
     host_menu_ui.c       everything not split off yet
 */
 
@@ -166,5 +170,50 @@ void tween_snap(Tween* tween, float value);
 extern bool snapAnimations;
 float tween_follow(Tween* tween, float target, int duration);
 void mix_color(float* out, const float* a, const float* b, float t);
+
+// host_menu_options.c
+void nothing();
+void prestige_unlocks();
+void close_menu();
+
+// host_menu_players.c
+bool can_manage_players(bool inGame);
+bool player_slot_visible(const HostMenuOption* option, bool inGame);
+void open_player_modal();
+bool player_modal_stale(bool inGame);
+void kick_selected();
+void ban_selected();
+const char* player_name(int party, bool inGame, int i);
+extern int playerListWidth;
+extern int playerListParty;
+void strip_color_codes(const char* text, int size, char* out, int outSize);
+int build_player_rows(int party, bool inGame);
+void draw_player_list(const PanelLayout* layout, float shift, int party, bool inGame,
+                      bool notHost, float barRow, RowFade* fades);
+
+// host_menu_stats.c
+void report_result(const char* text, bool success);
+extern volatile bool saveSkippedPending;
+void save_stats();
+void open_stats_menu();
+void load_selected_stats();
+void delete_selected_stats();
+
+// host_menu_mods.c
+void rescan_lobby_mod();
+void open_mod_modal();
+float build_info_line(bool inGame, char* line, int size);
+
+// host_menu_ui.c
+int visible_option_count(int m, bool inGame);
+float bar_overlap(float barRow, int row);
+bool row_hidden(float rowTop, float bottom);
+float row_text_reveal(float y, float bottom);
+float clip_reveal_bottom(float bottom);
+float row_fade_in(RowFade* fades, int row);
+void row_fades_hide_from(RowFade* fades, int row);
+int panel_width(float content);
+extern sys_lwmutex_t statusMutex;
+void show_status(const char* text);
 
 #endif /* HOST_MENU_INTERNAL_H */
