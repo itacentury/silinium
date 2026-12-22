@@ -52,6 +52,8 @@ CLANG_FORMAT_VERSION = "20"
 RUFF_VERSION = "0.17.8"
 
 CFLAGS = (
+    # Sources in subfolders include headers from src/; the commands run from REPO_ROOT.
+    "-Isrc",
     "-std=c99",
     "-ffunction-sections",
     "-fdata-sections",
@@ -211,7 +213,6 @@ def write_compile_commands(sdk_root: Path, host_dir: Path) -> None:
         *CFLAGS,
         "-D__PPU__",
         "-D__CELLOS_LV2__",
-        f"-I{relative(SRC_DIR)}",
         "-isystem",
         str(sdk_root / "target" / "ppu" / "include"),
         "-isystem",
