@@ -40,7 +40,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding six files and thei
 
 ## EBOOTs
 
-The EBOOTs only load `/dev_hdd0/tmp/Silinium.sprx` and do not change with the module, so every release reuses them. By default `release.py` takes them from the release of the previous tag; `--eboot-from <tag>` picks another one.
+The EBOOTs only load `/dev_hdd0/tmp/Silinium.sprx` and do not change with the module, so every release reuses them. By default `release.py` takes them from the release of the previous tag; `--eboot-from <tag>` picks another one. It has to be v1.0.0 or newer, older releases have no zombies EBOOTs. Rebuilding v1.0.0 itself therefore needs `--eboot-from v1.0.0`.
 
 They only need to be rebuilt if the SPRX path or the game's own EBOOT changes. The HEN one is made from the CFW one with `tools/hen_eboot.py` from [bo1-re](https://github.com/itacentury/bo1-re); the [HEN](docs/building.md#hen) section of docs/building.md describes how. The release's `EBOOT.BIN` is the CFW SPRX loader EBOOT of multiplayer (`EBOOT_MP.BIN` in the example there), and the `hen_eboot.py` output (`-o EBOOT_MP.BIN`) is uploaded renamed to `EBOOT_HEN.BIN`.
 
