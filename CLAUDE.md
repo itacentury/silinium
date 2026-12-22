@@ -11,7 +11,9 @@ checksums so modded hosts can play with others, removes the dvar protections, ad
 custom GSC functions and contains a host menu (MP only). Written in C99 against
 the PS3 SDK. There is no test suite; behavior can only be verified on a console.
 User-facing features and host menu options are documented in `FEATURES.md`; update it
-with every new or changed feature.
+with every new or changed feature. Users install the latest release while the docs describe
+`main`, so also add the change to the "Newer than v…" note at the top of `FEATURES.md` (start
+it again if the last release removed it), and mark it in `README.md` if it is mentioned there.
 
 ## Code Style
 
@@ -25,13 +27,13 @@ See @docs/code-style.md for code style and convention rules (applies on every ma
 uv run build.py [debug|release|clean]   # build; output bin/<config>/Silinium.sprx
 uv run build.py release hen             # additionally sign Silinium_hen.sprx with scetool
 uv run build.py format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
-uv run release.py <tag>                 # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
+uv run scripts/release.py <tag>         # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
 uvx ruff@0.17.8 format && uvx ruff@0.17.8 check  # format / lint the Python scripts (ruff.toml, version pinned)
-uv run console.py run --until "Host menu: display"  # exit the game, upload bin/release/Silinium.sprx, start BO1, print the log
-uv run console.py {deploy,quit,start,log,pad}       # the single steps
+uv run scripts/console.py run --until "Host menu: display"  # exit the game, upload bin/release/Silinium.sprx, start BO1, print the log
+uv run scripts/console.py {deploy,quit,start,log,pad}       # the single steps
 ```
 
-`console.py` drives a PS3 with webMAN MOD (HTTP, FTP) and reads the TTY through the
+`scripts/console.py` drives a PS3 with webMAN MOD (HTTP, FTP) and reads the TTY through the
 ProDG Target Manager (`ps3ctrl`). `PS3_HOST` names the console (its Target Manager entry
 is found by the same host), `PS3_GAME` optionally the game folder for webMAN's `/play.ps3`.
 It does not build; run `uv run build.py release` first.
@@ -102,7 +104,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
   `apply_instruction_patch` and helpers. `printf.c`: own `printf`, the module is
   linked with `-nodefaultlibs`.
 
-`tmp/` holds an example mod for MP and ZM; `docs/` holds this style guide.
+`tmp/` holds an example mod for MP and ZM; `docs/` holds the style guide,
+`building.md` (build, HEN signing, development setup) and `script-loading.md` (script
+checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
 
 ## Key conventions
 

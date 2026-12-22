@@ -6,10 +6,10 @@
 """Builds the release assets of a tag into dist/<tag>/.
 
 Builds Silinium.sprx and Silinium_hen.sprx from the tag in a clean worktree (build.py release
-hen), downloads EBOOT.BIN and EBOOT_HEN.BIN from an earlier GitHub release (they do not change
+hen), downloads the EBOOTs (EBOOT_FILES) from an earlier GitHub release (they do not change
 between releases), drafts the release notes and writes SHA256SUMS. See RELEASING.md.
 
-Usage: uv run release.py <tag> [--eboot-from <tag>] [--new-notes]
+Usage: uv run scripts/release.py <tag> [--eboot-from <tag>] [--new-notes]
 """
 
 import argparse
@@ -23,10 +23,10 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
 SPRX_FILES = ("Silinium.sprx", "Silinium_hen.sprx")
-EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN")
+EBOOT_FILES = ("EBOOT.BIN", "EBOOT_HEN.BIN", "EBOOT_ZM.BIN", "EBOOT_ZM_HEN.BIN")
 CHECKSUMS_FILE = "SHA256SUMS"
 DEFAULT_GITHUB_REPO = "itacentury/silinium"
 RELEASE_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+")
@@ -36,16 +36,29 @@ PATH_VARIABLES = ("SCE_PS3_ROOT", "PS3_HOST_DIR", "PS3")
 
 INSTALL_NOTES = """## Notes
 
+Back up the original `EBOOT.BIN` first. Multiplayer and zombies need different EBOOTs that are \
+both installed as `EBOOT.BIN`, so only one of them can be installed at a time. The \
+`.sprx` is the same for both.
+
 ### CFW
 
 - Put `Silinium.sprx` in `/dev_hdd0/tmp/`
-- Put `EBOOT.BIN` in `/dev_hdd0/game/<Title-ID>/USRDIR/`
-- Mods go in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>` (lowercase names)
+- Multiplayer: put `EBOOT.BIN` in `/dev_hdd0/game/<Title-ID>/USRDIR/`
+- Zombies: rename `EBOOT_ZM.BIN` to `EBOOT.BIN` and put it in the same folder
 
 ### HEN
 
 - Rename `Silinium_hen.sprx` to `Silinium.sprx` and put it in `/dev_hdd0/tmp/`
-- Rename `EBOOT_HEN.BIN` to `EBOOT.BIN` and put it in the game folder (as above)
+- Multiplayer: rename `EBOOT_HEN.BIN` to `EBOOT.BIN` and put it in \
+`/dev_hdd0/game/<Title-ID>/USRDIR/`
+- Zombies: rename `EBOOT_ZM_HEN.BIN` to `EBOOT.BIN` and put it in the same folder
+
+### Mods
+
+- Mods go in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>` (lowercase names)
+- The host menu and the other multiplayer features are not available in zombies
+- The zombies EBOOT also runs the campaign, so a `zm` mod also replaces the scripts the \
+campaign loads from the same path
 """
 
 
@@ -213,7 +226,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--eboot-from",
         metavar="TAG",
-        help="release to take EBOOT.BIN / EBOOT_HEN.BIN from (default: the previous tag)",
+        help="release to take the EBOOTs from (default: the previous tag)",
     )
     parser.add_argument(
         "--new-notes",
@@ -247,7 +260,8 @@ def release(tag: str, eboot_from: str | None, new_notes: bool) -> None:
     log(f"assets in {output_dir}:")
     print(checksums.read_text(encoding="utf-8"), end="")
     log(f"release notes draft: {notes}")
-    log(f"next: edit the notes, create the {tag} release on GitHub and upload the 5 files")
+    file_count = len((*SPRX_FILES, *EBOOT_FILES, CHECKSUMS_FILE))
+    log(f"next: edit the notes, create the {tag} release on GitHub, upload the {file_count} files")
 
 
 def main() -> int:

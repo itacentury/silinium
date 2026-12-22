@@ -1,6 +1,17 @@
 # Features
 
-Everything Silinium does, by area. Building, installing and writing a mod are described in the [README](README.md).
+Everything Silinium does, by area. Installing and writing a mod are described in the [README](README.md), building in [docs/building.md](docs/building.md).
+
+> [!NOTE]
+> This list describes the current `main` branch. Newer than v1.0.0, so not in that release (see [its feature list](https://github.com/itacentury/silinium/blob/v1.0.0/FEATURES.md)):
+>
+> - [No voice chat](#no-voice-chat): always on. v1.0.0 has the option Disable Voice Chat (PATCHES) instead.
+> - [No video recording module](#no-video-recording-module)
+> - UAV Shows Ghost and One-Shot Sniper Last Kill (PATCHES)
+> - The SETTINGS tab with Change Mod. Show Controls and Show Performance are in the MAIN tab in v1.0.0.
+> - Max Players applies right away in the lobby and in game.
+> - The menu shows the mod below its title. v1.0.0 shows the host, map and gametype there; the host is now in the performance bar.
+> - With several `.mod` files the alphabetically first one is used and a warning is logged.
 
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)
@@ -13,8 +24,8 @@ Everything Silinium does, by area. Building, installing and writing a mod are de
 ## Mod loader
 Multiplayer and zombies.
 
-- Replaces the game scripts (GSC/CSC) with the files of the enabled mod in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`. Setup and rules are in the README's [Usage](README.md#usage).
-- Patches the script checksums, so a host with a mod can still play with others ([Patching Checksum](README.md#patching-checksum)).
+- Replaces the game scripts (GSC/CSC) with the files of the enabled mod in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`. Setup and rules are in the README's [Mods](README.md#mods).
+- Patches the script checksums, so a host with a mod can still play with others ([how it works](docs/script-loading.md#what-silinium-does-differently)).
 - Removes the dvar protections (read only, write protected, cheat) and the out-of-memory error in `Hunk_AllocateTempMemoryHigh`, which is used for the replaced files.
 
 ## No voice chat
@@ -31,7 +42,7 @@ Multiplayer only, always on.
 - Like the voice library, only takes effect if Silinium loads before the game loads it; otherwise the log says that video recording stays loaded.
 
 ## GSC functions
-Functions the scripts of a mod can call. How to add your own is described in the README's [Calling C functions](README.md#calling-c-functions).
+Functions the scripts of a mod can call. How to add your own is described by iMCSx in [Calling C functions](docs/script-loading.md#calling-c-functions).
 
 | Function | Modes | Effect |
 |---|---|---|

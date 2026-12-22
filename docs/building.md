@@ -1,0 +1,70 @@
+# Building and development
+
+- [Build](#build)
+- [HEN](#hen)
+- [Formatting](#formatting)
+- [Development](#development)
+
+Publishing a release is described in [RELEASING.md](../RELEASING.md).
+
+## Build
+`build.py` calls the PS3 toolchain directly. Run it from the repo root with [uv](https://docs.astral.sh/uv/) (`uv run build.py`) or any Python 3.12+ (`python build.py`), on Windows from any shell:
+
+```
+uv run build.py release       # or: debug (default), clean, format
+uv run build.py release hen   # also sign Silinium_hen.sprx for PS3HEN
+```
+
+- `SCE_PS3_ROOT` must point to the SDK.
+- Outputs are `bin/<config>/Silinium.prx` and `.sprx`.
+- On Linux the SDK needs a `host-linux` toolchain, or run the Windows tools through Wine: `PS3_HOST_DIR=$SCE_PS3_ROOT/host-win32 PS3_TOOL_WRAPPER=wine uv run build.py release`.
+
+## HEN
+The code is the same for CFW and PS3HEN, only the signature differs: HEN does not load fake-signed SELFs.
+
+### Module
+`uv run build.py release hen` additionally signs `bin/release/Silinium_hen.sprx` with [scetool](https://github.com/naehrwert/scetool) (retail APP SELF, key revision 4, like the HEN build of InfinityOps). scetool and its keys are not part of the repo.
+
+- `PS3`: folder with the keys. Keep them outside the repo; `data/` in the repo root (scetool's default) is gitignored as a fallback.
+- `SCETOOL`: the scetool binary, if it is not on `PATH`. It is not run through `PS3_TOOL_WRAPPER`; for a Windows scetool under Wine use e.g. `SCETOOL="wine scetool.exe"`.
+- Relative paths in both resolve from the repo root, where `build.py` runs scetool.
+
+### EBOOT
+HEN also needs a signed EBOOT that loads the SPRX. Create one from the CFW SPRX loader EBOOT with [`tools/hen_eboot.py`](https://github.com/itacentury/bo1-re/blob/main/tools/hen_eboot.py) from [bo1-re](https://github.com/itacentury/bo1-re). Run it from a bo1-re clone, because it imports other scripts from the same `tools/` folder. It also signs with scetool and uses the same `SCETOOL` / `PS3` setup. In Git Bash set `MSYS_NO_PATHCONV=1`, otherwise the `/dev_hdd0/...` path gets rewritten. For example:
+
+```
+python3 tools/hen_eboot.py path/to/cfw/EBOOT_MP.BIN /dev_hdd0/tmp/Silinium.sprx -o EBOOT_MP.BIN
+```
+
+For zombies it works the same with the loader EBOOT of campaign and zombies (`EBOOT_SP_ZM.BIN`).
+
+Then copy `Silinium_hen.sprx` to the path baked into the EBOOT (here `/dev_hdd0/tmp/Silinium.sprx`).
+
+## Formatting
+Run `uv run build.py format` before committing. It formats the C sources and the Python scripts.
+
+- **C**: clang-format 20 (`.clang-format`). Other versions format differently, so `build.py` refuses to run with them. Set `CLANG_FORMAT` if version 20 is not the first `clang-format` on `PATH` (e.g. `CLANG_FORMAT=clang-format-20`).
+- **Python**: [ruff](https://docs.astral.sh/ruff/) (`ruff.toml`), for formatting and linting. `build.py format` runs it through `uvx` when [uv](https://docs.astral.sh/uv/) is installed, or run `uvx ruff@0.17.8 format && uvx ruff@0.17.8 check` yourself. The version is pinned (in `ruff.toml`, `build.py` and the CI workflow), because its formatting changes between versions. ruff also formats ` ```python ` code blocks in the Markdown files.
+
+CI (`.github/workflows/format.yml`) only checks the formatting, with the same versions. It does not build, because the PS3 SDK cannot be redistributed, so build locally before pushing.
+
+The style rules the tools don't enforce are in [code-style.md](code-style.md).
+
+## Development
+### VS Code
+Install:
+
+* The clangd extension. `Build Debug/Release` writes the `compile_commands.json` it reads the SDK include paths and flags from, so build once after cloning or moving the SDK.
+* [uv](https://docs.astral.sh/uv/) (runs `build.py`).
+* clang-format 20 for the `Format All` task, e.g. from the [LLVM 20 release](https://github.com/llvm/llvm-project/releases) or `pip install "clang-format==20.*"`. Set `CLANG_FORMAT` to its path if another version comes first on `PATH`.
+
+Then open `Silinium.code-workspace` and press `Ctrl+Shift+B` to pick a task: `Build Debug/Release`, `Build Debug/Release (HEN)`, `Clean` or `Format All`.
+
+### Visual Studio
+Visual Studio also works, but needs a new solution created with the VSIX from the SDK. Include the required libraries `libc.a libfs_stub.a liblv2_stub.a libsysutil_stub.a`.
+
+### Log output
+The output of the custom `printf` shows up in Target Manager under "Console Output".
+
+### Stats layout
+[`data/mp/stats_ddl.txt`](https://github.com/itacentury/bo1-re/blob/main/data/mp/stats_ddl.txt) in bo1-re is a dump of the MP stats DDL, the layout the stats offsets come from (bo1-re generates `include/bo1_mp/stats.h` from it). Its byte and bit offsets count from `T5_Stats_Base + 0x28`, bits from the lowest one. Arrays with an enum are indexed by the position in that enum, listed at the end of the file.
