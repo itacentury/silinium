@@ -63,7 +63,7 @@ VS Code is used for this project, you can also use Visual Studio if you prefer b
 
 For a better experience with VS Code and use the tasks:
 
-* Install C/C++ Extension.
+* Install the clangd extension. `Build Debug/Release` writes the `compile_commands.json` it reads the SDK include paths and flags from, so build once after cloning or moving the SDK.
 * [uv](https://docs.astral.sh/uv/) (runs `build.py`).
 * clang-format 20 for the `Format All` task, e.g. from the [LLVM 20 release](https://github.com/llvm/llvm-project/releases) or `pip install "clang-format==20.*"`. Set `CLANG_FORMAT` to its path if another version comes first on `PATH`.
 

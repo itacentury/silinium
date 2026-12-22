@@ -14,22 +14,7 @@
         "files.associations": {
             "*.mod": "plaintext"
         },
-        "files.eol": "\n",
-
-        "C_Cpp.default.cStandard": "c99",
-        "C_Cpp.default.intelliSenseMode": "gcc-x64",
-        "C_Cpp.default.compilerPath": "${env:SCE_PS3_ROOT}/host-win32/ppu/bin/ppu-lv2-gcc.exe",
-        "C_Cpp.default.includePath": [
-            "${workspaceFolder}/src",
-            "${env:SCE_PS3_ROOT}/target/ppu/include",
-            "${env:SCE_PS3_ROOT}/target/common/include",
-            "${env:SCE_PS3_ROOT}/host-win32/ppu/lib/gcc/ppu-lv2/4.1.1/include"
-        ],
-        "C_Cpp.default.defines": [
-            "__PPU__",
-            "__CELLOS_LV2__"
-        ],
-        "C_Cpp.errorSquiggles": "disabled"
+        "files.eol": "\n"
     },
     "tasks": {
         "version": "2.0.0",
