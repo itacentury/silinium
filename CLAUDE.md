@@ -46,7 +46,11 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 
 ## Architecture
 
-All sources are in `src/`, the host menu in `src/host_menu/`.
+All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
+features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
+anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
+(variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
+(performance, stats_file). Includes across folders use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
   main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
