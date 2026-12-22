@@ -14,7 +14,7 @@ Everything Silinium does, by area. Building, installing and writing a mod are de
 Multiplayer and zombies.
 
 - Replaces the game scripts (GSC/CSC) with the files of the enabled mod in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`. Setup and rules are in the README's [Usage](README.md#usage).
-- Patches the script checksums, so a host with a mod can still play with others ([Patching Checksum](README.md#patching-checksum)).
+- Patches the script checksums, so a host with a mod can still play with others ([how it works](docs/script-loading.md#what-silinium-does-differently)).
 - Removes the dvar protections (read only, write protected, cheat) and the out-of-memory error in `Hunk_AllocateTempMemoryHigh`, which is used for the replaced files.
 
 ## No voice chat
@@ -31,7 +31,7 @@ Multiplayer only, always on.
 - Like the voice library, only takes effect if Silinium loads before the game loads it; otherwise the log says that video recording stays loaded.
 
 ## GSC functions
-Functions the scripts of a mod can call. How to add your own is described in the README's [Calling C functions](README.md#calling-c-functions).
+Functions the scripts of a mod can call. How to add your own is described by iMCSx in [Calling C functions](docs/script-loading.md#calling-c-functions).
 
 | Function | Modes | Effect |
 |---|---|---|
