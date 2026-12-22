@@ -46,9 +46,6 @@ void scrfct_setmemory() {
     }
 }
 
-// callkeyboard(title, clientNum): opens the keyboard on the host console and returns 1,
-// or 0 if another keyboard request is still running. The text is sent to the player as
-// notify: self waittill("keyboard_input", text);
 void scrfct_callkeyboard() {
     if (Scr_GetNumParam(SCRIPTINSTANCE_SERVER) != 2) {
         printf(T5ERROR "'callkeyboard' needs 2 parameters (title, clientNum).");

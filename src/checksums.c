@@ -3,9 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Bob Jenkins' one-at-a-time hash (signed arithmetic shifts, as in InfinityOps).
-// Wrapping math is done in uint32_t to avoid signed overflow UB; only the right shifts
-// are signed.
 int jenkins_hash(const char* key) {
     uint32_t hash = 0;
     for (; *key; key++) {

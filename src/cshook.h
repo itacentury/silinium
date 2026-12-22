@@ -1,9 +1,10 @@
 #ifndef CSHOOK_H
 #define CSHOOK_H
 
-/*
-    iMCSx's Simple Hook Library
-*/
+/**
+ * @file cshook.h
+ * @brief iMCSx's Simple Hook Library.
+ */
 
 #include "defines.h"
 

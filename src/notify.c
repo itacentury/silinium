@@ -12,8 +12,10 @@
 #include "utils.h"
 
 #define WEBMAN_PORT 80
-// webMAN answers over loopback within milliseconds; keep this short, the menu thread
-// that calls notify_popup also handles pad input.
+/**
+ * webMAN answers over loopback within milliseconds; keep this short, the menu thread
+ * that calls notify_popup also handles pad input.
+ */
 #define WEBMAN_TIMEOUT_MS 250
 
 static bool netResolved;
@@ -23,8 +25,10 @@ static bool url_safe(char c) {
            c == '-' || c == '_' || c == '.' || c == '~';
 }
 
-// Percent-encodes text into out (size bytes), cut off where the next character no longer
-// fits.
+/**
+ * Percent-encodes text into out (size bytes), cut off where the next character no longer
+ * fits.
+ */
 static void url_encode(const char* text, char* out, size_t size) {
     static const char hex[] = "0123456789ABCDEF";
     size_t length = 0;
@@ -47,14 +51,14 @@ static void url_encode(const char* text, char* out, size_t size) {
     out[length] = 0;
 }
 
-// Whether lv2 also bounds connect with SO_SNDTIMEO is unverified.
+/** Whether lv2 also bounds connect with SO_SNDTIMEO is unverified. */
 static void set_timeouts(int s) {
     struct timeval timeout = {0, WEBMAN_TIMEOUT_MS * 1000};
     Net_setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
     Net_setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 }
 
-// Connects to webMAN on 127.0.0.1, -1 if it can't be reached.
+/** Connects to webMAN on 127.0.0.1, -1 if it can't be reached. */
 static int webman_connect() {
     int s = Net_socket(AF_INET, SOCK_STREAM, 0);
     if (s < 0) {
@@ -77,7 +81,7 @@ static int webman_connect() {
     return s;
 }
 
-// Sets *connected to whether webMAN was reached, see notify_webman_get.
+/** Sets *connected to whether webMAN was reached, see notify_webman_get. */
 static bool webman_get(const char* path, NotifyWebmanReader reader, void* context,
                        bool* connected) {
     *connected = false;
@@ -116,8 +120,10 @@ bool notify_webman_get(const char* path, NotifyWebmanReader reader, void* contex
     return webman_get(path, reader, context, &connected);
 }
 
-// Closing before webMAN answered could reset the connection before it read the
-// request, so the first bytes of the answer are waited for.
+/**
+ * Closing before webMAN answered could reset the connection before it read the
+ * request, so the first bytes of the answer are waited for.
+ */
 static bool first_chunk_only(const char* data, int length, void* context) {
     (void)data;
     (void)length;

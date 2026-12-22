@@ -9,20 +9,22 @@
 #include "t5.h"
 #include "utils.h"
 
-// Active mod path, resolved on the first script of a load. Scr_GetChecksum_Hook only
-// flags it for re-resolution.
+/**
+ * Active mod path, resolved on the first script of a load. Scr_GetChecksum_Hook only
+ * flags it for re-resolution.
+ */
 static char modPath[CELL_FS_MAX_FS_PATH_LENGTH];
 static bool modPathResolved = false;
 
-// Main thread only, between loads: queued from Change Mod and run in Menu_PaintAll_Hook,
-// so it never lands inside a load.
 void hooks_reload_mod_path() { modPathResolved = false; }
 
-// The host sets sv_running in SV_SpawnServer before it compiles the server scripts. A
-// non-host compiles them only for the checksum check, and only while sv_running is false
-// (CG_RegisterGraphics). Traced in MP, inferred for ZM. A host through migration takes
-// the same path (NetMsg_migrateto queues "map <mapname> 1 1"); traced in MP, untested on
-// console.
+/**
+ * The host sets sv_running in SV_SpawnServer before it compiles the server scripts. A
+ * non-host compiles them only for the checksum check, and only while sv_running is false
+ * (CG_RegisterGraphics). Traced in MP, inferred for ZM. A host through migration takes
+ * the same path (NetMsg_migrateto queues "map <mapname> 1 1"); traced in MP, untested on
+ * console.
+ */
 static bool is_server_running() {
     // Dvars are never moved or freed once registered.
     static dvar_s* svRunning = NULL;

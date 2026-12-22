@@ -12,8 +12,10 @@
 #define PPC_ORIS_R12_R12 0x658C0000
 #define PPC_LWZ_R12_R12 0x818C0000
 #define PPC_LI_R12_0 0x39800000
-// Size of a PRX import stub (li, oris, lwz, std, mflr, std, lwz, lwz, mtctr, bctrl, ld,
-// mtlr, ld, blr).
+/**
+ * Size of a PRX import stub (li, oris, lwz, std, mflr, std, lwz, lwz, mtctr, bctrl, ld,
+ * mtlr, ld, blr).
+ */
 #define IMPORT_STUB_SIZE 0x38
 
 int sys_dbg_process_write(uint64_t address, const void* data, size_t size) {
@@ -157,8 +159,10 @@ int hex_str_to_int32(char* hexStr, size_t hexLen) {
     return *(int*)(&out);
 }
 
-// key (length chars, not NUL-terminated) equals the lowercase lower, A-Z folded like
-// I_stricmp.
+/**
+ * key (length chars, not NUL-terminated) equals the lowercase lower, A-Z folded like
+ * I_stricmp.
+ */
 static bool key_equals(const char* key, size_t length, const char* lower) {
     for (size_t i = 0; i < length; i++) {
         char c = key[i];
