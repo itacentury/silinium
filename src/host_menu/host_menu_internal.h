@@ -10,7 +10,11 @@
     host_menu_players.c  player list, player modal and kicks
     host_menu_stats.c    Save / Load / Delete Stats
     host_menu_mods.c     Change Mod and the mod on the info line
-    host_menu_ui.c       everything not split off yet
+    host_menu_input.c    pad input, cursor and tabs, runs in the menu thread
+    host_menu_list.c     option rows, toggles and row fades
+    host_menu_modal.c    modals and the line of the open animation
+    host_menu_panel.c    panel layout and host_menu_ui_draw, called from the Menu_PaintAll
+   hook host_menu_overlay.c  status line and overlay bar
 */
 
 #include <stdbool.h>
@@ -105,13 +109,10 @@ typedef struct PanelLayout {
     float bottom;
 } PanelLayout;
 
-// When each row of the shown list page came into view. The rows in view right at a page
-// switch come in with the page; rows the growing panel uncovers later fade in on their
-// own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
-// come in with the page: the switch frame of an open draws only the line, no rows.
 #define LIST_MAX_ROWS                                                      \
     (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
                                                    : HOST_MENU_MAX_CLIENTS)
+
 typedef struct RowFade {
     bool shown;
     system_time_t since;
@@ -204,16 +205,45 @@ void rescan_lobby_mod();
 void open_mod_modal();
 float build_info_line(bool inGame, char* line, int size);
 
-// host_menu_ui.c
+// host_menu_input.c
+int fresh_menu(int current, bool inGame);
+bool option_visible(const HostMenuOption* option, bool inGame);
 int visible_option_count(int m, bool inGame);
+bool is_tab(int m);
+bool is_modal(int m);
+int tab_index(int m);
+bool can_switch_lists(int m, bool inGame);
+bool can_unban_all(int m, bool inGame);
+
+// host_menu_list.c
+void sync_toggles();
 float bar_overlap(float barRow, int row);
 bool row_hidden(float rowTop, float bottom);
 float row_text_reveal(float y, float bottom);
 float clip_reveal_bottom(float bottom);
+extern RowFade rowFades[LIST_MAX_ROWS];
+extern bool panelOpening;
+void row_fades_reset();
 float row_fade_in(RowFade* fades, int row);
 void row_fades_hide_from(RowFade* fades, int row);
+int cursor_row(int m, bool inGame);
+void draw_options(int m, bool inGame, float left, float width, float shift, float top,
+                  float barRow, float bottom, RowFade* fades);
+
+// host_menu_modal.c
+void open_phases(float progress, float* lineGrow, float* expand);
+void draw_open_line(float centerY, float width, float lineGrow, float expand);
+void draw_modal_animated(const PanelLayout* layout, int m, int party, bool inGame);
+
+// host_menu_panel.c
 int panel_width(float content);
+void draw_spaced_text(const char* text, void* textFont, float x, float y, float scale,
+                      float spacing, const float* color);
+
+// host_menu_overlay.c
 extern sys_lwmutex_t statusMutex;
 void show_status(const char* text);
+void draw_status(bool belowBar);
+bool draw_overlay_bar(bool showPerformance, bool showControls);
 
 #endif /* HOST_MENU_INTERNAL_H */

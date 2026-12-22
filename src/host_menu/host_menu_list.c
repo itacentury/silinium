@@ -1,0 +1,194 @@
+#include <stdio.h>
+
+#include "host_menu_internal.h"
+
+// The value each toggle showed last frame and when it last flipped, so a flip eases the
+// core in or out.
+static bool shownToggle[HOST_MENU_MAX_MENUS][HOST_MENU_MAX_OPTIONS];
+static system_time_t toggleTime[HOST_MENU_MAX_MENUS][HOST_MENU_MAX_OPTIONS];
+
+// Takes the current values as shown, so a toggle changed while its page was hidden
+// (for example by Load Stats) does not animate when the page appears.
+void sync_toggles() {
+    for (int menu = 0; menu < HOST_MENU_MAX_MENUS; menu++) {
+        for (int option = 0; option < hostMenu.optionCount[menu]; option++) {
+            HostMenuOption* o = &hostMenu.options[menu][option];
+            if (o->type == HOST_MENU_TYPE_BOOL) {
+                shownToggle[menu][option] = *(bool*)o->value;
+            }
+        }
+    }
+}
+
+// 0 (off) .. 1 (on), easing after a flip.
+static float toggle_amount(int m, int i, bool on) {
+    if (on != shownToggle[m][i]) {
+        shownToggle[m][i] = on;
+        toggleTime[m][i] = frameTime;
+    }
+    float t = ease_out(anim_progress(toggleTime[m][i], ANIM_TOGGLE_US));
+    return on ? t : 1 - t;
+}
+
+// On: border, gap and a filled core. Off: only the border. Dark on the selection bar,
+// where blue would vanish. on and selected are 0..1 while they animate; the core grows
+// from the center.
+static void draw_toggle(float x, float y, float on, float selected) {
+    float color[4];
+    mix_color(color, toggleOff, selection, on);
+    mix_color(color, color, selectedText, selected);
+    draw_outline(x, y, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_BORDER, color);
+    if (on > 0) {
+        float inset = TOGGLE_BORDER * 2;
+        float core = (TOGGLE_SIZE - inset * 2) * on;
+        float offset = (TOGGLE_SIZE - core) / 2;
+        draw_shader(x + offset, y + offset, core, core, color, whiteMaterial);
+    }
+}
+
+// How much the selection bar at barRow covers row: 1 when it sits on it, 0 a row away.
+float bar_overlap(float barRow, int row) {
+    float distance = barRow - row;
+    return clamp01(1 - (distance < 0 ? -distance : distance));
+}
+
+// Whether the row at rowTop starts at or below bottom, so it and every later row
+// are cut off while the panel grows or shrinks past them.
+bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
+
+// Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
+// the baseline reaches it, so text, which can't be clipped, never reaches the footer
+// divider LIST_PADDING below (that descenders fit in that gap is unverified).
+float row_text_reveal(float y, float bottom) {
+    float fade = (ROW_HEIGHT - fontHeight * ROW_SCALE * TEXT_CAP_RATIO) / 2;
+    return fade > 0 ? clamp01((bottom + 0.5f - y) / fade) : 1;
+}
+
+// Ends the reveal band at bottom if it reaches further; returns its previous end.
+float clip_reveal_bottom(float bottom) {
+    float previous = revealBottom;
+    if (bottom < revealBottom) {
+        revealBottom = bottom;
+    }
+    return previous;
+}
+
+// When each row of the shown list page came into view. The rows in view right at a page
+// switch come in with the page; rows the growing panel uncovers later fade in on their
+// own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
+// come in with the page: the switch frame of an open draws only the line, no rows.
+RowFade rowFades[LIST_MAX_ROWS];
+static system_time_t rowFadesPageTime;
+// Set while the open animation runs.
+bool panelOpening;
+
+void row_fades_reset() {
+    for (int i = 0; i < LIST_MAX_ROWS; i++) {
+        rowFades[i].shown = false;
+    }
+    rowFadesPageTime = frameTime;
+}
+
+// Opacity of row as it fades in; 1 without fades (the page leaving after a switch).
+float row_fade_in(RowFade* fades, int row) {
+    if (!fades || row >= LIST_MAX_ROWS) {
+        return 1;
+    }
+    RowFade* fade = &fades[row];
+    if (!fade->shown) {
+        fade->shown = true;
+        bool withPage = snapAnimations || panelOpening || frameTime == rowFadesPageTime;
+        fade->since = withPage ? 0 : frameTime;
+    }
+    // Soft start, so the row doesn't jump to half opacity in its first frames.
+    return ease_in_out(anim_progress(fade->since, ANIM_ROW_FADE_US));
+}
+
+// Rows from row on are out of view, so they fade in again when they come back.
+void row_fades_hide_from(RowFade* fades, int row) {
+    if (!fades) {
+        return;
+    }
+    for (int i = row; i < LIST_MAX_ROWS; i++) {
+        fades[i].shown = false;
+    }
+}
+
+// Row of the cursor among the visible options of menu m.
+int cursor_row(int m, bool inGame) {
+    int row = 0;
+    for (int i = 0; i < hostMenu.cursor[m]; i++) {
+        if (option_visible(&hostMenu.options[m][i], inGame)) {
+            row++;
+        }
+    }
+    return row;
+}
+
+// The visible options of menu m as rows of a list spanning left..left + width, the first
+// row's top at top. The selection bar sits at barRow (fractional while it slides). Rows
+// reaching below bottom (the panel is resizing) are clipped there, their text fades out
+// before it. The row content is moved sideways by shift, the selection bar is not, so it
+// never leaves the list. fades (0 for none) fades rows in as they come into view.
+void draw_options(int m, bool inGame, float left, float width, float shift, float top,
+                  float barRow, float bottom, RowFade* fades) {
+    float bandBottom = clip_reveal_bottom(bottom + 0.5f);
+    if (visible_option_count(m, inGame)) {
+        draw_shader(left, top + barRow * ROW_HEIGHT, width, ROW_HEIGHT, selection,
+                    whiteMaterial);
+    }
+    left += shift;
+    float right = left + width - PANEL_PADDING;
+    int row = 0;
+    for (int i = 0; i < hostMenu.optionCount[m]; i++) {
+        HostMenuOption* option = &hostMenu.options[m][i];
+        if (!option_visible(option, inGame)) {
+            continue;
+        }
+
+        float rowTop = top + row * ROW_HEIGHT;
+        if (row_hidden(rowTop, bottom)) {
+            break;
+        }
+        float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
+        float listAlpha = drawAlpha;
+        drawAlpha *= row_text_reveal(y, bottom) * row_fade_in(fades, row);
+        bool selected = hostMenu.cursor[m] == i;
+        // Text darkens as far as the bar slides under it, so it never goes dark on dark.
+        float covered = bar_overlap(barRow, row);
+        float textColor[4];
+        mix_color(textColor, white, selectedText, covered);
+        draw_text(option->text, left + PANEL_PADDING, y, ROW_SCALE, textColor);
+
+        char value[32] = "";
+        switch (option->type) {
+            case HOST_MENU_TYPE_SUBMENU:
+                draw_shader(right - ARROW_SIZE, rowTop + (ROW_HEIGHT - ARROW_SIZE) / 2,
+                            ARROW_SIZE, ARROW_SIZE, textColor, arrowMaterial);
+                break;
+            case HOST_MENU_TYPE_INT:
+                snprintf(value, sizeof(value), selected ? "< %i >" : "%i",
+                         *(signed char*)option->value);
+                break;
+            case HOST_MENU_TYPE_BOOL:
+                draw_toggle(right - TOGGLE_SIZE, rowTop + (ROW_HEIGHT - TOGGLE_SIZE) / 2,
+                            toggle_amount(m, i, *(bool*)option->value), covered);
+                break;
+            default:
+                break;
+        }
+        if (option->valueText) {
+            option->valueText(value, sizeof(value));
+        }
+
+        if (*value) {
+            float color[4];
+            mix_color(color, valueColor, selectedText, covered);
+            draw_text(value, right - text_width(value, ROW_SCALE), y, ROW_SCALE, color);
+        }
+        drawAlpha = listAlpha;
+        row++;
+    }
+    row_fades_hide_from(fades, row);
+    revealBottom = bandBottom;
+}
