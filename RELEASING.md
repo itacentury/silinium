@@ -20,7 +20,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding six files and thei
 
 ## Steps
 
-1. Make sure `main` is clean, formatted (`uv run build.py format`) and pushed, and that the build was tested on a console with CFW and with HEN.
+1. Make sure `main` is clean, formatted (`uv run build.py format`) and pushed, and that the build was tested on a console with CFW and with HEN. Remove the "newer than v…" notes from README.md and FEATURES.md (`git grep "ewer than v"`), the new release has those features.
 2. Pick the version (semver; releases stay pre-releases while below `1.0.0`) and tag it locally:
    ```
    git tag -a v0.3.0 -m "Short summary"
