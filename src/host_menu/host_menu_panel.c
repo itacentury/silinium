@@ -13,11 +13,13 @@
 #include "host_menu_internal.h"
 
 #define FONT "fonts/normalFont"
-// Small text (overlay bar, info line, footers): reads better on a 720p TV than normalFont
-// scaled down (font test on a console: smallfont is 27 high, normalFont 33).
+/**
+ * Small text (overlay bar, info line, footers): reads better on a 720p TV than normalFont
+ * scaled down (font test on a console: smallfont is 27 high, normalFont 33).
+ */
 #define SMALL_FONT "fonts/smallfont"
 
-// rows may be fractional while the panel resizes.
+/** rows may be fractional while the panel resizes. */
 static PanelLayout panel_layout(float width, float rows) {
     PanelLayout layout;
     layout.width = width;
@@ -30,8 +32,10 @@ static PanelLayout panel_layout(float width, float rows) {
     return layout;
 }
 
-// Rounded up to an even whole number within the panel limits, so the panel centered at
-// PANEL_CENTER_X stays pixel aligned.
+/**
+ * Rounded up to an even whole number within the panel limits, so the panel centered at
+ * PANEL_CENTER_X stays pixel aligned.
+ */
 static int panel_width(float content) {
     int width = (int)content;
     if (width < content) {
@@ -47,7 +51,7 @@ static int panel_width(float content) {
     return width;
 }
 
-// Text with extra space between the characters.
+/** Text with extra space between the characters. */
 static void draw_spaced_text(const char* text, void* textFont, float x, float y,
                              float scale, float spacing, const float* color) {
     char c[2] = {0, 0};
@@ -58,7 +62,7 @@ static void draw_spaced_text(const char* text, void* textFont, float x, float y,
     }
 }
 
-// The tab labels with the gaps between them, as draw_header lays them out.
+/** The tab labels with the gaps between them, as draw_header lays them out. */
 static float tab_bar_width() {
     float width = (TAB_COUNT - 1) * TAB_GAP;
     for (int i = 0; i < TAB_COUNT; i++) {
@@ -67,7 +71,7 @@ static float tab_bar_width() {
     return width;
 }
 
-// Title, info line and the tab bar with activeTab (index in tabs) highlighted.
+/** Title, info line and the tab bar with activeTab (index in tabs) highlighted. */
 static void draw_header(const PanelLayout* layout, const char* info, int activeTab) {
     float x = layout->left + PANEL_PADDING;
     draw_spaced_text("SILINIUM", font, x,
@@ -114,7 +118,9 @@ static void draw_header(const PanelLayout* layout, const char* info, int activeT
     draw_shader(layout->left, dividerY, layout->width, 1, divider, whiteMaterial);
 }
 
-// The title of a submenu page, right in the title row, as the tab bar only names tabs.
+/**
+ * The title of a submenu page, right in the title row, as the tab bar only names tabs.
+ */
 static void draw_page_label(const PanelLayout* layout, int page) {
     const char* title = hostMenu.title[page];
     if (is_tab(page) || !title) {
@@ -126,7 +132,7 @@ static void draw_page_label(const PanelLayout* layout, int page) {
                     SMALL_TEXT_PX, mutedColor);
 }
 
-// Controls on the left, position on the right.
+/** Controls on the left, position on the right. */
 static void draw_footer(const PanelLayout* layout, const char* controls,
                         const char* position) {
     draw_shader(layout->left, layout->footerTop, layout->width, 1, divider,
@@ -138,10 +144,10 @@ static void draw_footer(const PanelLayout* layout, const char* controls,
                     SMALL_TEXT_PX, mutedColor);
 }
 
-// \x05 is L1, \x06 is R1.
+/** `\x05` is L1, `\x06` is R1. */
 #define TAB_HINT "\x05\x06 Tab"
 
-// The footer's controls for menu m.
+/** The footer's controls for menu m. */
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
                            int size) {
     if (!is_tab(m)) {
@@ -179,8 +185,10 @@ static Tween panelWidth = {.easeInOut = true};
 static Tween panelRows = {.easeInOut = true};
 static Tween listBar;
 
-// A list page as drawn, kept so the previous one can fade out after a switch. menu is -1
-// when there is none.
+/**
+ * A list page as drawn, kept so the previous one can fade out after a switch. menu is -1
+ * when there is none.
+ */
 typedef struct ListPage {
     int menu;
     int party;
@@ -210,8 +218,10 @@ static int page_direction(int from, int to) {
     return hostMenu.parent[from] == to ? -1 : 1;
 }
 
-// The open panel while it opens or closes: first a line in its vertical center grows
-// sideways by lineGrow, then the panel opens up and down from it by expand (both 0..1).
+/**
+ * The open panel while it opens or closes: first a line in its vertical center grows
+ * sideways by lineGrow, then the panel opens up and down from it by expand (both 0..1).
+ */
 static void draw_panel(float lineGrow, float expand) {
     bool inGame = Dvar_GetBool("cl_ingame");
     int m = fresh_menu(hostMenu.current, inGame);

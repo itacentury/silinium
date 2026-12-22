@@ -9,10 +9,10 @@
 
 #include "host_menu_internal.h"
 
-// Time of the frame being drawn, read once per frame so all animations agree.
+/** Time of the frame being drawn, read once per frame so all animations agree. */
 static system_time_t frameTime;
 
-// 0..1 over duration µs from start.
+/** 0..1 over duration µs from start. */
 static float anim_progress(system_time_t start, int duration) {
     system_time_t elapsed = frameTime - start;
     if (elapsed >= (system_time_t)duration) {
@@ -21,13 +21,13 @@ static float anim_progress(system_time_t start, int duration) {
     return elapsed > 0 ? (float)elapsed / duration : 0;
 }
 
-// Fast start, soft landing.
+/** Fast start, soft landing. */
 static float ease_out(float t) {
     float inverse = 1 - t;
     return 1 - inverse * inverse * inverse;
 }
 
-// Soft start and landing, so a resize doesn't jump in the first frames.
+/** Soft start and landing, so a resize doesn't jump in the first frames. */
 static float ease_in_out(float t) {
     if (t < 0.5f) {
         return 4 * t * t * t;
@@ -54,7 +54,9 @@ static float tween_value(const Tween* tween, int duration) {
     return tween->from + (tween->to - tween->from) * t;
 }
 
-// Eases to target from wherever the tween is now, so a new target mid-way doesn't jump.
+/**
+ * Eases to target from wherever the tween is now, so a new target mid-way doesn't jump.
+ */
 static void tween_to(Tween* tween, float target, int duration) {
     if (tween->to == target) {
         return;
@@ -70,8 +72,10 @@ static void tween_snap(Tween* tween, float value) {
     tween->start = 0;
 }
 
-// Set for the first frame after the menu opened: everything starts where it is instead of
-// sliding over from where it was when the menu closed.
+/**
+ * Set for the first frame after the menu opened: everything starts where it is instead of
+ * sliding over from where it was when the menu closed.
+ */
 static bool snapAnimations;
 
 static float tween_follow(Tween* tween, float target, int duration) {

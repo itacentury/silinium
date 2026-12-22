@@ -1,10 +1,11 @@
 #ifndef HOST_MENU_H
 #define HOST_MENU_H
 
-/*
-    "The Shake Package" mod menu, ported from the reconstruction of TheShakeBO1.sprx (MP
-   only).
-*/
+/**
+ * @file host_menu.h
+ * @brief "The Shake Package" mod menu, ported from the reconstruction of TheShakeBO1.sprx
+ *        (MP only).
+ */
 
 #include <cell/pad.h>
 #include <stdbool.h>
@@ -51,20 +52,26 @@
 
 #define G_ENTITY(clientNum) ((void*)(T5_GEntities + (clientNum) * T5_GEntitySize))
 #define G_ENTITY_NUM(ent) (((int)(ent) - T5_GEntities) / T5_GEntitySize)
-// 0 while no server runs, but not only then: a non-host in a match has it set too (seen
-// on the console). Whether the local machine hosts is sv_running.
+/**
+ * 0 while no server runs, but not only then: a non-host in a match has it set too (seen
+ * on the console). Whether the local machine hosts is sv_running.
+ */
 #define SV_CLIENTS (*(int*)T5_SvClients)
 #define SV_CLIENT(i) (SV_CLIENTS + (i) * T5_ClientSize)
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
 #define SV_CLIENT_IN_USE(i) \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
-// An active client connected over the network, the ones the game's own ping checks count.
+/**
+ * An active client connected over the network, the ones the game's own ping checks count.
+ */
 #define SV_CLIENT_REMOTE_ACTIVE(i)                                           \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) == T5_ClientStateActive && \
      *(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset) == T5_NetAddressTypeIp)
 #define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
-// The session's client table, indexed by client number. Field meanings are unverified,
-// see offsets.h.
+/**
+ * The session's client table, indexed by client number. Field meanings are unverified,
+ * see offsets.h.
+ */
 #define SESSION_CLIENT(i) (T5_SessionClients + (i) * T5_SessionClientSize)
 #define SESSION_CLIENT_ACTIVE(i) (*(char*)SESSION_CLIENT(i))
 #define SESSION_CLIENT_XUID(i) \
@@ -126,38 +133,55 @@ t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 t5nhd(void, ClanName_Sanitize, ());
 
 int host_menu_init();
-// The host menu hooks are installed.
+/** The host menu hooks are installed. */
 bool host_menu_ready();
-// The buttons are exactly L1 + D-pad left + Triangle, the combo that opens the menu.
+/** The buttons are exactly L1 + D-pad left + Triangle, the combo that opens the menu. */
 bool host_menu_open_combo(uint16_t digital1, uint16_t digital2);
-// The party struct is active.
+/** The party struct is active. */
 bool host_menu_party_active(int party);
-// The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS.
+/** The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS. */
 int host_menu_max_clients();
-// Both party structs are active, so the player list can switch between them.
+/** Both party structs are active, so the player list can switch between them. */
 bool host_menu_lobby_parties_both_active();
-// The party of the pregame lobby the player list shows, 0 outside a lobby.
+/**
+ * The party of the pregame lobby the player list shows, 0 outside a lobby.
+ *
+ * With both parties active LobbyParty ("Lobby") is shown unless the player switched to
+ * GameParty ("Party") with Triangle (labels verified in game). The choice names a struct,
+ * not the larger party, so the list doesn't change when members join one party before the
+ * other. In matchmaking we can host the private party while being a client of the lobby,
+ * so the shown party may not be one we host.
+ */
 int host_menu_lobby_view_party();
-// That party if the local player hosts it, else 0.
+/** That party if the local player hosts it, else 0. */
 int host_menu_lobby_party();
-// The party is active and the local player hosts it.
+/** The party is active and the local player hosts it. */
 bool host_menu_party_is_local_host(int party);
-// The dvar's string, empty if it doesn't exist.
+/** The dvar's string, empty if it doesn't exist. */
 void host_menu_read_dvar_string(const char* name, char* out, int size);
-// Names in the game's ban list (menu and banClient bans).
+/** Names in the game's ban list (menu and banClient bans). */
 int host_menu_ban_count();
-// Host side: false if the client command being run is blocked (endround from a client
-// that isn't the host). Called from the ClientCommand hook, see client_command.c.
+/**
+ * Host side: false if the client command being run is blocked (endround from a client
+ * that isn't the host). Called from the ClientCommand hook, see client_command.c.
+ *
+ * Blocks "mr <n> <menu> endround" from everyone except the host. The command name is
+ * matched with the game's I_stricmp like ClientCommand does, so "MR" can't slip past. The
+ * response is compared case-sensitively by the script, so other casings of "endround" are
+ * harmless.
+ */
 bool host_menu_client_command_ok(int clientNum, const char* cmd);
-// Called once per server script load, after the scripts are compiled.
+/** Called once per server script load, after the scripts are compiled. */
 void host_menu_on_server_scripts_loaded();
-// Write into the local stats.
+/** Writes level 50, COD points and pro perks into the local stats. */
 void host_menu_write_recovery();
 void host_menu_write_prestige(int prestige);
-// Shows a message in the kill feed of the local player, in game only. Called from the
-// server thread; queued until the host has spawned, dropped while the queue is full.
+/**
+ * Shows a message in the kill feed of the local player, in game only. Called from the
+ * server thread; queued until the host has spawned, dropped while the queue is full.
+ */
 void host_menu_game_message(const char* format, ...);
-// Blocked attempts of a client, reported to the host with host_menu_game_message.
+/** Blocked attempts of a client, reported to the host with host_menu_game_message. */
 typedef enum {
     HOST_MENU_REPORT_END_GAME,
     HOST_MENU_REPORT_FREEZE,
@@ -165,23 +189,31 @@ typedef enum {
     HOST_MENU_REPORT_GODMODE_KILL,
     HOST_MENU_REPORT_COUNT
 } HostMenuReport;
-// "<name> <report text>" in the host's kill feed, at most once per client and kind every
-// few seconds. Called from the server thread, also works if host_menu_init failed. NULL
-// as name takes it from the host's cgame client info, which only holds it once the client
-// is in the game.
+/**
+ * "<name> <report text>" in the host's kill feed, at most once per client and kind every
+ * few seconds. Called from the server thread, also works if host_menu_init failed. NULL
+ * as name takes it from the host's cgame client info, which only holds it once the client
+ * is in the game.
+ */
 void host_menu_report_client(int clientNum, const char* name, HostMenuReport report);
 struct StatsFileProfile;
-// Renames the local player: in the hosted parties' member lists (sent to the members
-// right away in a private match lobby) and, in game, through the userinfo. On the UI
-// thread, party state is only changed there.
+/**
+ * Renames the local player: in the hosted parties' member lists (sent to the members
+ * right away in a private match lobby) and, in game, through the userinfo. On the UI
+ * thread, party state is only changed there.
+ */
 void host_menu_set_local_name(const char* name);
-// Reads the clan tag and class names from their dvars, for Save Stats. On the UI thread.
+/**
+ * Reads the clan tag and class names from their dvars, for Save Stats. On the UI thread.
+ */
 void host_menu_read_profile_names(struct StatsFileProfile* profile);
 
-// Opens the game keyboard on the host console (callkeyboard). The entered text is sent to
-// the client's player as "keyboard_input" notify. False while another request is waiting.
+/**
+ * Opens the game keyboard on the host console (callkeyboard). The entered text is sent to
+ * the client's player as "keyboard_input" notify. False while another request is waiting.
+ */
 bool host_menu_request_keyboard(const char* title, int clientNum);
-// Called from the Change Name keyboard's callback, lets callkeyboard open again.
+/** Called from the Change Name keyboard's callback, lets callkeyboard open again. */
 void host_menu_name_keyboard_closed();
 
 #endif /* HOST_MENU_H */

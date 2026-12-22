@@ -59,8 +59,10 @@ static const DisplayName mapNames[] = {
     {"mp_silo", "Silo"},
 };
 
-// For the Select Gametype row: the internal name uppercased, except koth and hlnd, which
-// don't read as their modes.
+/**
+ * For the Select Gametype row: the internal name uppercased, except koth and hlnd, which
+ * don't read as their modes.
+ */
 static const DisplayName gametypeShortNames[] = {
     {"koth", "HQ"},
     {"hlnd", "S&S"},
@@ -72,7 +74,7 @@ static const char16 keyboardPreset[] = {0};
 static const char16 statsKeyboardTitle[] = {'S', 'a', 'v', 'e', ' ', 'S',
                                             't', 'a', 't', 's', 0};
 
-// Unknown names are shown as they are.
+/** Unknown names are shown as they are. */
 static const char* lookup_name(const DisplayName* names, int count,
                                const char* internal) {
     for (int i = 0; i < count; i++) {
@@ -83,7 +85,7 @@ static const char* lookup_name(const DisplayName* names, int count,
     return internal;
 }
 
-// The map and gametype picked in the lobby for the next match.
+/** The map and gametype picked in the lobby for the next match. */
 static const char* lobby_map() {
     const char* map = dvar_string("ui_mapname");
     return *map ? map : dvar_string("mapname");
@@ -151,15 +153,17 @@ static void force_host() {
     apply_instruction_patch(&patch, hostMenu.forceHost);
 }
 
-// The hook only forces values when the game writes them, so apply a new player count
-// right away.
+/**
+ * The hook only forces values when the game writes them, so apply a new player count
+ * right away.
+ */
 static void set_players_to_start() {
     if (hostMenu.forceHost) {
         host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
     }
 }
 
-// Appends "party_maxplayers N" to every playlist rule string.
+/** Appends "party_maxplayers N" to every playlist rule string. */
 static void set_max_players() {
     bool applied = false;
     for (int i = 0; i < 64; i++) {
@@ -210,8 +214,10 @@ static void depatch_bounces() {
     host_menu_set_bounce_dvars(hostMenu.depatchBounces);
 }
 
-// The Ghost checks are client-side, so this also works in matches the console doesn't
-// host.
+/**
+ * The Ghost checks are client-side, so this also works in matches the console doesn't
+ * host.
+ */
 static void uav_shows_ghost() {
     static const InstructionPatch patches[] = {
         {T5_GhostRadar_UavPatch, 0x4086FB84, PPC_NOP},
@@ -222,8 +228,10 @@ static void uav_shows_ghost() {
     }
 }
 
-// The plevel branches either become a nop (branch to locked) or an unconditional b
-// (branch past the lock).
+/**
+ * The plevel branches either become a nop (branch to locked) or an unconditional b
+ * (branch past the lock).
+ */
 static const InstructionPatch prestigeUnlockPatches[] = {
     {T5_PrestigeUnlock_ItemLocked, 0x41800008, PPC_NOP},
     {T5_PrestigeUnlock_ItemParentLocked, 0x41800008, PPC_NOP},
@@ -247,9 +255,11 @@ static const InstructionPatch prestigeUnlockPatches[] = {
     {T5_PrestigeUnlock_EmblemIconLockedUi, 0x4199FFC4, PPC_NOP},
 };
 
-// Lets everything locked by prestige be bought and used at any prestige (rank locks and
-// costs stay), turning it off restores the checks. What was bought or picked meanwhile is
-// in the stats and stays.
+/**
+ * Lets everything locked by prestige be bought and used at any prestige (rank locks and
+ * costs stay), turning it off restores the checks. What was bought or picked meanwhile is
+ * in the stats and stays.
+ */
 static void prestige_unlocks() {
     for (int i = 0; i < sizeof(prestigeUnlockPatches) / sizeof(*prestigeUnlockPatches);
          i++) {
@@ -257,9 +267,11 @@ static void prestige_unlocks() {
     }
 }
 
-// Starts the close fade right away and keeps the buttons hidden from the game for a fixed
-// 200 ms, a little longer than the fade (ANIM_CLOSE_US), so the pressed one doesn't reach
-// the game while the panel is still on screen.
+/**
+ * Starts the close fade right away and keeps the buttons hidden from the game for a fixed
+ * 200 ms, a little longer than the fade (ANIM_CLOSE_US), so the pressed one doesn't reach
+ * the game while the panel is still on screen.
+ */
 static void close_menu() {
     hostMenu.closing = true;
     sys_timer_usleep(200000);
@@ -288,8 +300,6 @@ static const char* dlcDvars[] = {"ui_showDLCMaps", "dlc2", "dlc3", "dlc4", "dlc5
 #define DLC_DVAR_COUNT (sizeof(dlcDvars) / sizeof(*dlcDvars))
 static bool dlcOriginal[DLC_DVAR_COUNT];
 
-// Clears the DLC map dvars. One that is set again was (re)set by the game, so that's what
-// to restore later.
 void host_menu_hide_dlc_maps() {
     for (int i = 0; i < DLC_DVAR_COUNT; i++) {
         dvar_s* dvar = Dvar_FindVar(dlcDvars[i]);
@@ -300,8 +310,10 @@ void host_menu_hide_dlc_maps() {
     }
 }
 
-// Hides the DLC maps by clearing their dvars, turning it off restores what they were
-// before.
+/**
+ * Hides the DLC maps by clearing their dvars, turning it off restores what they were
+ * before.
+ */
 static void disable_dlc() {
     for (int i = 0; i < DLC_DVAR_COUNT; i++) {
         dvar_s* dvar = Dvar_FindVar(dlcDvars[i]);
@@ -316,12 +328,12 @@ static void disable_dlc() {
     }
 }
 
-// The check writes the clients' stats, so it runs on the server thread.
+/** The check writes the clients' stats, so it runs on the server thread. */
 static void anti_god_classes() {
     hostMenu.antiGodClassCheckPending = hostMenu.antiGodClasses;
 }
 
-// Without its hooks the check would run on stats that were never fixed.
+/** Without its hooks the check would run on stats that were never fixed. */
 static bool anti_god_classes_visible(const HostMenuOption* option, bool inGame) {
     return anti_god_class_available();
 }
@@ -332,7 +344,7 @@ static bool last_kill_damage_visible(const HostMenuOption* option, bool inGame) 
 
 static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
 
-// The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll.
+/** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
     if (!hostMenu.originalName[0]) {
         strcpy(hostMenu.originalName, (char*)T5_PlayerName2);
@@ -343,7 +355,7 @@ static void change_name() {
 
 static void reset_name() { hostMenu.resetNamePending = true; }
 
-// Both options are lobby only, so these show the picks for the next match.
+/** Both options are lobby only, so these show the picks for the next match. */
 static void map_value_text(char* out, int size) {
     const char* map =
         lookup_name(mapNames, sizeof(mapNames) / sizeof(*mapNames), lobby_map());
@@ -382,8 +394,10 @@ void host_menu_ui_open_name_keyboard() {
     UI_OpenKeyboard(0, keyboardTitle, keyboardPreset, 16, keyboard_callback);
 }
 
-// Runs on the UI thread, so the clan tag and class names are read here rather than in the
-// menu thread.
+/**
+ * Runs on the UI thread, so the clan tag and class names are read here rather than in the
+ * menu thread.
+ */
 static void stats_keyboard_callback(int localClientNum, const char16* text, int length) {
     if (hostMenu.saveStatsPending) {
         saveSkippedPending = true;
