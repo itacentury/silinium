@@ -13,7 +13,7 @@ Everything Silinium does, by area. Installing and writing a mod are described in
 ## Mod loader
 Multiplayer and zombies.
 
-- Replaces the game scripts (GSC/CSC) with the files of the enabled mod in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`. Setup and rules are in the README's [Usage](README.md#usage).
+- Replaces the game scripts (GSC/CSC) with the files of the enabled mod in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`. Setup and rules are in the README's [Mods](README.md#mods).
 - Patches the script checksums, so a host with a mod can still play with others ([how it works](docs/script-loading.md#what-silinium-does-differently)).
 - Removes the dvar protections (read only, write protected, cheat) and the out-of-memory error in `Hunk_AllocateTempMemoryHigh`, which is used for the replaced files.
 
