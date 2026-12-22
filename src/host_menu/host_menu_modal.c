@@ -1,3 +1,9 @@
+/*
+    Modals drawn over the list they were opened from (player, stats file, mod list): the
+    open / close animation shared with the panel, the scroll window that keeps the cursor
+    on the middle row, and the dimming of the panel behind.
+*/
+
 #include <stdio.h>
 
 #include "host_menu_internal.h"

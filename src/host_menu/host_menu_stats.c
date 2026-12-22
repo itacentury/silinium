@@ -1,3 +1,9 @@
+/*
+    Save / Load / Delete Stats: the Load Stats list and the modal per file. The options
+    queue the action; host_menu_ui_run_stats_actions runs it in the menu thread (file
+    access) and reports the result as a PS3 notification or in the status line.
+*/
+
 #include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <string.h>

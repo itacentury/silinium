@@ -1,3 +1,9 @@
+/*
+    What the host menu draws outside the panel: the status line at the top left
+    (written from the menu and UI threads under statusMutex) and the overlay bar with the
+    performance values (performance.c) and the open hint, whose groups fade in and out.
+*/
+
 #include <stdio.h>
 #include <string.h>
 

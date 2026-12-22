@@ -1,3 +1,9 @@
+/*
+    Change Mod: the list of mod folders, the modal to pick one and the switch of the .mod
+    files, plus the mod shown on the panel's info line (rescanned in the lobby, where the
+    last load may be outdated).
+*/
+
 #include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <string.h>

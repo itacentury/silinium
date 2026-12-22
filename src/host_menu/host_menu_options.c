@@ -1,3 +1,11 @@
+/*
+    The menu structure and what the options do. host_menu_ui_init builds the tabs and
+    their options; the callbacks run in the menu thread when an option is selected or
+    changed. Work that needs the main or server thread (va()-based dvar setters, map /
+    gametype select, keyboards) is only queued here and run by Menu_PaintAll or
+    ClientEndFrame (host_menu.c).
+*/
+
 #include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <string.h>

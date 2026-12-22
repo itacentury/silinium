@@ -1,3 +1,10 @@
+/*
+    Pad input of the open menu, polled in the menu thread: the open combo, cursor
+    movement over the visible options, tab switching with L1 / R1 and the buttons'
+    actions. Also the menu structure queries the drawing shares (visibility, tabs, modals,
+    fresh_menu).
+*/
+
 #include <cell/atomic.h>
 #include <sys/timer.h>
 
