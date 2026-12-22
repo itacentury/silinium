@@ -181,6 +181,7 @@ class Toolchain:
             raise BuildError(f"toolchain not found at {host_dir} (set PS3_HOST_DIR)")
         # An empty PS3_EXE_SUFFIX is a valid choice, only an unset one gets the default.
         suffix = os.environ.get("PS3_EXE_SUFFIX", ".exe" if "host-win32" in str(host_dir) else "")
+        self.host_dir = host_dir.resolve()
         self.wrapper = os.environ.get("PS3_TOOL_WRAPPER", "").split()
         self.cc = f"{host_dir}/ppu/bin/ppu-lv2-gcc{suffix}"
         self.prx_strip = f"{host_dir}/bin/ppu-lv2-prx-strip{suffix}"
@@ -190,12 +191,13 @@ class Toolchain:
         run([*self.wrapper, tool, *args])
 
 
-def write_compile_commands(sdk_root: Path) -> None:
+def write_compile_commands(sdk_root: Path, host_dir: Path) -> None:
     """compile_commands.json for clangd, which cannot read SCE_PS3_ROOT from a config file.
 
     clangd cannot use ppu-lv2-gcc, so the entries are a clang command for the same code:
     32-bit PowerPC like the PPU's pointers (unverified against every SDK header), without the
-    host's /usr/include, with the defines ppu-lv2-gcc sets on its own.
+    host's /usr/include, with the defines ppu-lv2-gcc sets on its own. GCC's own include folder
+    (ppu_intrinsics.h) comes last, so clang's builtin stddef.h and stdarg.h still win.
     """
     arguments = [
         "clang",
@@ -209,6 +211,11 @@ def write_compile_commands(sdk_root: Path) -> None:
         str(sdk_root / "target" / "ppu" / "include"),
         "-isystem",
         str(sdk_root / "target" / "common" / "include"),
+        *(
+            argument
+            for folder in sorted(host_dir.glob("ppu/lib/gcc/ppu-lv2/*/include"))
+            for argument in ("-idirafter", str(folder))
+        ),
     ]
     entries = [
         {
@@ -257,7 +264,7 @@ def build(config: str, hen: bool) -> None:
     # Check scetool before compiling, so a missing one fails fast.
     scetool = scetool_command() if hen else []
     toolchain = Toolchain()
-    write_compile_commands(toolchain.sdk_root)
+    write_compile_commands(toolchain.sdk_root, toolchain.host_dir)
     obj_dir = REPO_ROOT / "objs" / config
     out_dir = REPO_ROOT / "bin" / config
     obj_dir.mkdir(parents=True, exist_ok=True)
