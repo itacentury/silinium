@@ -16,8 +16,14 @@
 #define PARTY_STATE(party) (*(uint8_t*)((party) + T5_PartyStateOffset))
 #define PARTY_VOTE_OPEN(party) (*(uint8_t*)((party) + T5_PartyVoteOpenOffset))
 #define PARTY_RUNNING(party) (*(int*)((party) + T5_PartyRunningOffset))
+#define PLAYLIST_ROTATION_WEIGHT(i) \
+    (*(int*)(PLAYLIST_ROTATION_ENTRY(i) + T5_PlaylistRotationWeightOffset))
+#define PLAYLIST_ROTATION_REMAINING(i) \
+    (*(int*)(PLAYLIST_ROTATION_ENTRY(i) + T5_PlaylistRotationRemainingOffset))
 
 t5nhd(void, Party_BecomeHost, (int party, int localClientNum));
+t5nhd(int, Playlist_PickRotationEntry, (int localClientNum, int currentIndex));
+t5nd(bool, Party_HasMapPack, (int party, const char* mapName));
 
 /** Installs the hooks. Returns the negative hook error. */
 int map_vote_init();

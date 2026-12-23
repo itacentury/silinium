@@ -119,6 +119,13 @@
 #define T5_PlaylistRotationNone 0xFF // ring entry without a map, Playlist_SetRotationEntry skips it (0x440950)
 #define T5_PlaylistRotationEntries 0x1898250 // + i * 16: +0 map name, +4 gametype name (read at 0x440EDC)
 #define T5_PlaylistRotationEntrySize 16
+#define T5_PlaylistRotationWeightOffset 0x8 // int, how often the entry comes up per refill
+#define T5_PlaylistRotationRemainingOffset 0xC // int, draws left until the refill (0x441CCC), both traced statically
+// (localClientNum, currentIndex) draws a rotation entry of the current playlist other than currentIndex, weighted by the
+// remaining draws, and uses one up. Refills all entries once none is left. Name inferred.
+#define T5_Playlist_PickRotationEntry 0x441930
+// (party, mapName), false if a member lacks the map's pack (mask at party + 0x57C4). Name inferred.
+#define T5_Party_HasMapPack 0x2083B8
 // The gametype of a rotation entry (+4) is a playlist gametype name, not the ui_gametype value: 0x440910 looks it up in
 // this table (+4, I_stricmp at 0x440D20 ff., 64 entries) and sets ui_gametype to +0 of the hit (0x44104C - 0x4410A8),
 // an unknown name is a Com_Error (0x440EB0). Field meanings inferred from that code, unverified.

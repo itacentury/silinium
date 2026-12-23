@@ -87,7 +87,7 @@ anti_god_class, client_command), `party/` (party_map, map_vote, friend_party, np
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
 - `map_vote.c`: fixes the game's map vote in public lobbies on the host and on a console
-  that becomes the host (MP only, hooks `Party_BecomeHost`).
+  that becomes the host (MP only, hooks `Party_BecomeHost` and `Playlist_PickRotationEntry`).
 - `friend_party.c`: Friends As Party, shows PSN friends in the party color by hooking
   `CG_IsPartyMember` (MP only, friends list refreshed from `Menu_PaintAll_Hook`).
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across

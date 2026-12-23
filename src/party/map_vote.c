@@ -5,6 +5,7 @@
 #include "cshook.h"
 #include "host_menu/host_menu.h"
 #include "party_map.h"
+#include "t5.h"
 
 /**
  * The game opens the vote again on a new host, also when the countdown was running and
@@ -27,7 +28,135 @@ void Party_BecomeHost_Hook(int party, int localClientNum) {
     }
 }
 
+/** One draw from the current playlist's rotation, indices are within the rotation. */
+typedef struct {
+    int first;  ///< the rotation's first entry in the table of all playlists
+    int count;
+    int current;   ///< never drawn
+    int previous;  ///< not drawn either, -1 if it may be
+} RotationDraw;
+
+static bool rotation_entry_allowed(const RotationDraw* draw, int index) {
+    const char* map = PLAYLIST_ROTATION_MAP(draw->first + index);
+    return map && Party_HasMapPack(T5_LobbyParty, map);
+}
+
+static bool rotation_entry_is_candidate(const RotationDraw* draw, int index) {
+    return index != draw->current && index != draw->previous &&
+           PLAYLIST_ROTATION_WEIGHT(draw->first + index) > 0 &&
+           rotation_entry_allowed(draw, index);
+}
+
+static int count_candidates(const RotationDraw* draw, bool withTickets) {
+    int candidates = 0;
+    for (int i = 0; i < draw->count; i++) {
+        if (withTickets && PLAYLIST_ROTATION_REMAINING(draw->first + i) <= 0) {
+            continue;
+        }
+        candidates += rotation_entry_is_candidate(draw, i);
+    }
+    return candidates;
+}
+
+/**
+ * Adds the weights instead of resetting to them, so an entry that is still left keeps its
+ * ticket and the maps come up as often as the playlist wants. The limit is for entries
+ * that are never drawn because someone lacks the map pack.
+ */
+static void refill_tickets(const RotationDraw* draw) {
+    for (int i = draw->first; i < draw->first + draw->count; i++) {
+        int limit = PLAYLIST_ROTATION_WEIGHT(i) * 2;
+        int tickets = PLAYLIST_ROTATION_REMAINING(i) + PLAYLIST_ROTATION_WEIGHT(i);
+        PLAYLIST_ROTATION_REMAINING(i) = tickets < limit ? tickets : limit;
+    }
+}
+
+/** The ring's entry before the current one, the vote's Previous. */
+static int previous_ring_entry() {
+    unsigned int index = PARTY_MAP_RING_INDEX(T5_LobbyParty);
+    return PARTY_MAP_RING_ENTRY(T5_LobbyParty, (index - 1) % T5_PartyMapRingSize);
+}
+
+/**
+ * The game draws from a bag of tickets and refills it only once it is empty, so the last
+ * map of a bag is known in advance. It may also draw Previous when Random won the vote,
+ * and returns entry 0 without checking the map packs if no entry is left.
+ */
+int Playlist_PickRotationEntry_Hook(int localClientNum, int currentIndex) {
+    dvar_s* playlist = Dvar_FindVar("playlist");
+    if (!playlist || !party_map_uses_rotation_ring() ||
+        Dvar_GetBool("party_linearMapCycle") ||
+        Dvar_GetBool("party_linearMapCycleRandom")) {
+        return Playlist_PickRotationEntry_Trampoline(localClientNum, currentIndex);
+    }
+    int slot = party_map_playlist_slot(playlist->current.integer);
+    if (slot < 0) {
+        return Playlist_PickRotationEntry_Trampoline(localClientNum, currentIndex);
+    }
+
+    RotationDraw draw = {PLAYLIST_ROTATION_FIRST(slot), PLAYLIST_ROTATION_COUNT(slot),
+                         currentIndex, -1};
+    // The ring holds bytes and T5_PlaylistRotationNone means no map.
+    if (draw.count > T5_PlaylistRotationNone) {
+        draw.count = T5_PlaylistRotationNone;
+    }
+    // Draws during the countdown are the result of Random.
+    if (PARTY_STATE(T5_LobbyParty) & T5_PartyStateCountdown) {
+        draw.previous = previous_ring_entry();
+    }
+    int candidates = count_candidates(&draw, false);
+    if (!candidates) {
+        draw.previous = -1;
+        candidates = count_candidates(&draw, false);
+    }
+    if (!candidates) {
+        if (currentIndex >= 0 && currentIndex < draw.count &&
+            rotation_entry_allowed(&draw, currentIndex)) {
+            printf(T5INFO "Map vote: no other map can be played, kept entry %i.",
+                   currentIndex);
+            return currentIndex;
+        }
+        printf(T5WARNING "Map vote: not everyone has the maps of this playlist.");
+        return Playlist_PickRotationEntry_Trampoline(localClientNum, currentIndex);
+    }
+
+    int left = count_candidates(&draw, true);
+    // Two, so that the draw is open. With tickets for one of them the game doesn't
+    // refill.
+    bool refill = left < (candidates < 2 ? candidates : 2);
+    if (refill) {
+        refill_tickets(&draw);
+    }
+
+    // The game only leaves out the current entry, one without tickets is never drawn.
+    int excluded = draw.previous >= 0 && draw.previous < draw.count
+                       ? draw.first + draw.previous
+                       : -1;
+    int excludedTickets = 0;
+    if (excluded >= 0) {
+        excludedTickets = PLAYLIST_ROTATION_REMAINING(excluded);
+        PLAYLIST_ROTATION_REMAINING(excluded) = 0;
+    }
+    int index = Playlist_PickRotationEntry_Trampoline(localClientNum, currentIndex);
+    if (excluded >= 0) {
+        PLAYLIST_ROTATION_REMAINING(excluded) = excludedTickets;
+    }
+
+    const char* map =
+        index >= 0 && index < draw.count ? PLAYLIST_ROTATION_MAP(draw.first + index) : 0;
+    printf(T5INFO "Map vote: drew entry %i (%s), %i of %i maps were left%s.", index,
+           map ? map : "?", left, candidates, refill ? ", refilled" : "");
+    return index;
+}
+
 int map_vote_init() {
     t5nmhi(Party_BecomeHost);
-    return cs_hook_install(Party_BecomeHost, CS_HOOK_TYPE_CTR);
+    t5nmhi(Playlist_PickRotationEntry);
+    t5nmi(Party_HasMapPack);
+
+    int res;
+    if ((res = cs_hook_install(Party_BecomeHost, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    return cs_hook_install(Playlist_PickRotationEntry, CS_HOOK_TYPE_CTR);
 }
