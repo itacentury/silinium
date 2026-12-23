@@ -37,6 +37,11 @@ static void remember_match_map() {
     }
     if (PARTY_RUNNING(T5_LobbyParty)) {
         matchSeen = false;
+        // The new lobby's draw arrived. If the host then picks the match's map again, it
+        // is meant to stay.
+        if (!next_map_missing()) {
+            matchRingIndex = -1;
+        }
         return;
     }
     if (matchSeen) {
