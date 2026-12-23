@@ -124,7 +124,8 @@
 #define T5_PlaylistRotationEntries 0x1898250 // + i * 16: +0 map name, +4 gametype name (read at 0x440EDC)
 #define T5_PlaylistRotationEntrySize 16
 #define T5_PlaylistRotationWeightOffset 0x8 // int, how often the entry comes up per refill
-#define T5_PlaylistRotationRemainingOffset 0xC // int, draws left until the refill (0x441CCC), both traced statically
+#define T5_PlaylistRotationRemainingOffset 0xC // int, draws left until the refill (0x441CCC), both traced statically.
+                                               // Never below 0, the game checks before it takes one (0x4415E8, 0x441E28)
 // (localClientNum, currentIndex) draws a rotation entry of the current playlist other than currentIndex, weighted by the
 // remaining draws, and uses one up. Refills all entries once none is left. Name inferred.
 #define T5_Playlist_PickRotationEntry 0x441930
@@ -287,8 +288,11 @@
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
 #define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, cleared at the match start (0x1F2F28), set again by 0x1F13F8
-#define T5_PartyVoteOpenOffset 0x56E8 // byte, 1 until the map vote is counted (0x203CB4 / 0x203D00), sent in partystate
-#define T5_PartyStateOffset 0x57DC // byte, lobby state bits (static, unverified), sent in partystate
+#define T5_PartyVoteOpenOffset 0x56E8 // byte, 1 until the map vote is counted (0x203CB4 / 0x203D00), sent in partystate.
+                                      // The host doesn't count a closed vote (0x20EBD0). A member keeps the value
+                                      // after a match until the next partystate (static, unverified)
+#define T5_PartyStateOffset 0x57DC // byte, lobby state bits (static, unverified), sent in partystate. The lobby start
+                                   // sets 0x20 and clears the countdown, also on members (0x1F1848)
 #define T5_PartyStateCountdown 0x10 // the match countdown is running, set at 0x20F2B8
 #define T5_PartyJoiningOffset 0x5710 // int, joining this party (static, unverified)
 #define T5_PartyMigratingOffset 0x8 // byte, a host migration is running (static, unverified)
