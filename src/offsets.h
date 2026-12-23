@@ -82,6 +82,7 @@
 // (xuid), 1 if the XUID is one of the 4 local users' (table at 0x2000A10, stride 0x48, XUID at +0x28). Name inferred,
 // whether the table only holds signed-in users is unverified.
 #define T5_Live_IsLocalXuid 0x68BFC8
+#define T5_Sys_Milliseconds 0x569300 // (), the clock the party code uses for its timeouts. Name inferred.
 // (party), the xupdatepartystate command (0x1D02C0, with LobbyParty). Returns unless the party is active and the
 // local player hosts it (0x1E7068), then copies ui_mapname / ui_gametype into the party (0x1EAE70 / 0x1EAE38) and
 // sends partystate, which carries both to the members. Name inferred.
@@ -289,6 +290,9 @@
 #define T5_PartyVoteOpenOffset 0x56E8 // byte, 1 until the map vote is counted (0x203CB4 / 0x203D00), sent in partystate
 #define T5_PartyStateOffset 0x57DC // byte, lobby state bits (static, unverified), sent in partystate
 #define T5_PartyStateCountdown 0x10 // the match countdown is running, set at 0x20F2B8
+#define T5_PartyJoiningOffset 0x5710 // int, joining this party (static, unverified)
+#define T5_PartyMigratingOffset 0x8 // byte, a host migration is running (static, unverified)
+#define T5_PartyHostHeardTimeOffset 0x5658 // int, Sys_Milliseconds of the host's last message (static, unverified)
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0

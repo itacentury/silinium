@@ -1,6 +1,7 @@
 #include "map_vote.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "cshook.h"
 #include "host_menu/host_menu.h"
@@ -198,13 +199,53 @@ int Playlist_PickRotationEntry_Hook(int localClientNum, int currentIndex) {
     return index;
 }
 
-void map_vote_update() { remember_match_map(); }
+/** What the lobby menu shows depends on these, see log_party_changes. */
+typedef struct {
+    int active;
+    int running;
+    int isHost;
+    int joining;
+    int migrating;
+    int state;
+    int voteOpen;
+    int privatePartyActive;
+} PartySnapshot;
+
+/**
+ * After some host migrations the lobby stays without a map vote. The cause is not known
+ * yet, the log shows which state it is stuck in.
+ */
+static void log_party_changes() {
+    static PartySnapshot last;
+    PartySnapshot now = {
+        PARTY_ACTIVE(T5_LobbyParty),    PARTY_RUNNING(T5_LobbyParty),
+        PARTY_IS_HOST(T5_LobbyParty),   PARTY_JOINING(T5_LobbyParty),
+        PARTY_MIGRATING(T5_LobbyParty), PARTY_STATE(T5_LobbyParty),
+        PARTY_VOTE_OPEN(T5_LobbyParty), PARTY_ACTIVE(T5_GameParty),
+    };
+    if (!memcmp(&now, &last, sizeof(now))) {
+        return;
+    }
+    last = now;
+    printf(T5INFO
+           "Lobby: active %i, running %i, host %i, joining %i, migrating %i, state 0x%X, "
+           "vote open %i, private party %i, host heard %i ms ago.",
+           now.active, now.running, now.isHost, now.joining, now.migrating, now.state,
+           now.voteOpen, now.privatePartyActive,
+           Sys_Milliseconds() - PARTY_HOST_HEARD_TIME(T5_LobbyParty));
+}
+
+void map_vote_update() {
+    remember_match_map();
+    log_party_changes();
+}
 
 int map_vote_init() {
     t5nmhi(Party_BecomeHost);
     t5nmhi(Playlist_PickRotationEntry);
     t5nmi(Party_HasMapPack);
     t5nmi(Party_NextRotationMap);
+    t5nmi(Sys_Milliseconds);
 
     int res;
     if ((res = cs_hook_install(Party_BecomeHost, CS_HOOK_TYPE_CTR)) < 0) {
