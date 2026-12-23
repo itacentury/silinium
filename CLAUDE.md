@@ -50,8 +50,8 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
-anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
+anti_god_class, client_command), `party/` (party_map, friend_party, keep_host, np_cache),
+`gameplay/` (variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
 (performance, stats_file). Includes across folders use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
@@ -88,6 +88,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
   (MP only, driven from `Menu_PaintAll_Hook`).
 - `friend_party.c`: Friends As Party, shows PSN friends in the party color by hooking
   `CG_IsPartyMember` (MP only, friends list refreshed from `Menu_PaintAll_Hook`).
+- `keep_host.c`: part of Force Host, keeps the local player host of the lobby. Skips the
+  host's own search for a better host (`Party_StartHostMigration`) and votes for the local
+  player when a member starts a migration (`Party_SendNomination`; MP only).
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).
@@ -139,5 +142,6 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
+  3 pages and Keep Host the text segment to 3, so about 116 kB should be free now (not
+  measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
