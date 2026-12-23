@@ -11,6 +11,7 @@ Everything Silinium does, by area. Installing and writing a mod are described in
 > - The SETTINGS tab with Change Mod. Show Controls and Show Performance are in the MAIN tab in v1.0.0.
 > - Max Players applies right away in the lobby and in game.
 > - The menu shows the mod below its title. v1.0.0 shows the host, map and gametype there; the host is now in the performance bar.
+> - [Map vote fixes](#always-on-in-multiplayer) in public lobbies
 > - With several `.mod` files the alphabetically first one is used and a warning is logged.
 
 - [Mod loader](#mod-loader)
@@ -123,6 +124,10 @@ In a private or offline match with a wager gametype, every console with Silinium
 The loader always lifts the restrictions on class names and the clan tag: their keyboards skip the character, profanity and "3arc"/"COD" checks, and the clan tag keeps color codes (`^1`…). The only character dropped from the clan tag is `%`, because other consoles may print the tag as a format string.
 
 When you host a match, every player's variable zoom level (the adjustable zoom of scopes) is kept per weapon across respawns for the whole match. A weapon given on spawn or picked up gets the zoom level its new owner last used with it. A new map clears the levels.
+
+In public lobbies Silinium fixes the map vote. The fixes work on the console that hosts the lobby or becomes its host, and are not tested on a console yet:
+
+- When the host leaves during the countdown, the new host keeps the map that was voted. The game counts the old votes a second time and may change the map again.
 
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
 

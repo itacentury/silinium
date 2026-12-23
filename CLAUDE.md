@@ -50,8 +50,8 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
-anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
+anti_god_class, client_command), `party/` (party_map, map_vote, friend_party, np_cache),
+`gameplay/` (variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
 (performance, stats_file). Includes across folders use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
@@ -86,6 +86,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `party_map.c`: sends the map / gametype picked in the select menus the host menu
   opens to the party (playlist rotation and switch) and handles the wager gametypes
   (MP only, driven from `Menu_PaintAll_Hook`).
+- `map_vote.c`: fixes the game's map vote in public lobbies on the host and on a console
+  that becomes the host (MP only, hooks `Party_BecomeHost`).
 - `friend_party.c`: Friends As Party, shows PSN friends in the party color by hooking
   `CG_IsPartyMember` (MP only, friends list refreshed from `Menu_PaintAll_Hook`).
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across

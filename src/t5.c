@@ -12,6 +12,7 @@
 #include "notify.h"
 #include "offsets.h"
 #include "party/friend_party.h"
+#include "party/map_vote.h"
 #include "protection/anti_freeze.h"
 #include "protection/client_command.h"
 #include "string.h"
@@ -386,6 +387,11 @@ int init_game() {
 
         if ((err = friend_party_init()) < 0) {
             printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
+        }
+
+        if ((err = map_vote_init()) < 0) {
+            printf(T5ERROR "Map vote init failed (0x%08X), it may be partially active.",
+                   err);
         }
 
         if ((err = variable_zoom_init()) < 0) {

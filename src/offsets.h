@@ -92,6 +92,9 @@
 // party_maxplayers shows up only after it runs again. A party without members (T5_Party_GetMemberCount 0) sets both
 // dvars to "" (0x21B478), and the game calls it for either party, so the last call decides. Name inferred.
 #define T5_Party_UpdatePlayerCountStrings 0x21B278
+// (party, localClientNum), makes the local player the host after a host migration. Opens the map vote again (0x1E882C)
+// and sends partystate. Name inferred, traced statically.
+#define T5_Party_BecomeHost 0x1EC228
 // (party) 0 unless the party has +0x5718 and +0x5714 set, else the members with a status above 2 (+0x11B0, stride
 // 0x220). Name inferred.
 #define T5_Party_GetMemberCount 0x1E6748
@@ -272,6 +275,10 @@
 #define T5_PartyHostIndexOffset 0x5668
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
+#define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, cleared at the match start (0x1F2F28), set again by 0x1F13F8
+#define T5_PartyVoteOpenOffset 0x56E8 // byte, 1 until the map vote is counted (0x203CB4 / 0x203D00), sent in partystate
+#define T5_PartyStateOffset 0x57DC // byte, lobby state bits (static, unverified), sent in partystate
+#define T5_PartyStateCountdown 0x10 // the match countdown is running, set at 0x20F2B8
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0
