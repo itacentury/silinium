@@ -83,6 +83,8 @@ typedef struct HostMenu {
     bool modReloadPending;  ///< set by Change Mod, run by Menu_PaintAll between loads
     bool selectGametypePending;
     bool endGamePending;
+    bool forceMigrationPending;  ///< set by Force Migration, starts the migration in
+                                 ///< Menu_PaintAll
     bool scorelimitPending;
     /** set by the Anti Godmode Classes toggle, run by ClientEndFrame */
     bool antiGodClassCheckPending;
@@ -91,6 +93,8 @@ typedef struct HostMenu {
     char originalName[33];
 
     bool forceHost;
+    bool grabHost;  ///< armed by Force Migration; the nomination hook self-prefers the
+                    ///< local member while set
     bool depatchBounces;
     bool uavShowsGhost;  ///< enemies with Ghost on the own minimap during a UAV
     bool prestigeUnlocks;
