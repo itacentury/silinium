@@ -127,7 +127,7 @@ When you host a match, every player's variable zoom level (the adjustable zoom o
 
 In public lobbies Silinium fixes the map vote. The fixes work on the console that hosts the lobby or becomes its host, and are not tested on a console yet:
 
-- When the host leaves during the countdown, the new host keeps the map that was voted. The game counts the old votes a second time and may change the map again.
+- When the host leaves after the votes were counted, the new host keeps the map that was voted, also if the countdown was aborted or the host changes more than once. The game counts the old votes a second time and may change the map again.
 - Random never brings up the map shown as Previous or Next (the same map with another game mode still can come up), unless there is no other. The maps still come up as often as the playlist wants, but the last one of a round can no longer be known in advance. If someone in the lobby lacks the map packs for all other maps, the current map stays instead of the first one of the playlist.
 - When the host leaves right after a match, the new host offers a new map. The game offers the one just played again.
 

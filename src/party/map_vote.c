@@ -12,6 +12,8 @@
 static int matchRingIndex = -1;
 static int matchRingEntry;
 static bool matchSeen;
+/** The closed vote may still be the one of the last match, see track_vote. */
+static bool voteStale;
 
 /**
  * After a match the lobby's host draws the next map. A host that leaves before the draw
@@ -51,10 +53,25 @@ static void remember_match_map() {
 }
 
 /**
- * The game opens the vote again on a new host, also when the countdown was running and
- * the votes were already counted. The members send their old votes again, so the same
- * votes would be counted a second time, and with Random or Previous change the map once
- * more.
+ * After a match a member keeps the closed vote until the new lobby's first partystate. An
+ * open vote or a countdown can only come from the new lobby, its start clears the old
+ * countdown.
+ */
+static void track_vote() {
+    if (!PARTY_RUNNING(T5_LobbyParty)) {
+        voteStale = true;
+        return;
+    }
+    if (PARTY_VOTE_OPEN(T5_LobbyParty) ||
+        (PARTY_STATE(T5_LobbyParty) & T5_PartyStateCountdown)) {
+        voteStale = false;
+    }
+}
+
+/**
+ * The game opens the vote again on a new host, also when the votes were already counted.
+ * The members send their old votes again, so the same votes would be counted a second
+ * time, and with Random or Previous change the map once more.
  *
  * It doesn't draw the next map either, only a host that starts the lobby does.
  */
@@ -62,8 +79,9 @@ void Party_BecomeHost_Hook(int party, int localClientNum) {
     // During the match nothing is decided, and the lobby start afterwards draws a map.
     bool inPublicLobby =
         party == T5_LobbyParty && Com_IsPublicOnlineGame() && PARTY_RUNNING(party);
-    bool decided = inPublicLobby && (PARTY_STATE(party) & T5_PartyStateCountdown) &&
-                   !PARTY_VOTE_OPEN(party);
+    // Not tied to the countdown: the vote stays closed when it is aborted, and a new host
+    // starts without one.
+    bool decided = inPublicLobby && !PARTY_VOTE_OPEN(party) && !voteStale;
     Party_BecomeHost_Trampoline(party, localClientNum);
     if (decided) {
         PARTY_VOTE_OPEN(party) = 0;
@@ -237,6 +255,7 @@ static void log_party_changes() {
 
 void map_vote_update() {
     remember_match_map();
+    track_vote();
     log_party_changes();
 }
 
