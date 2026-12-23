@@ -23,7 +23,11 @@ void Party_StartHostMigration_Hook(int party) {
     printf(T5INFO "Keep Host: skipped the search for a better host.");
 }
 
-/** Unmodded consoles compare preferred first as well, so they vote for this host too. */
+/**
+ * Unmodded consoles compare preferred first as well, so they vote for this host too. The
+ * game would still end the lobby after the won vote if it rates this console as a bad
+ * host, T5_StayHost_Patch (applied with Force Host) prevents that.
+ */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
     if (should_keep_host(party)) {
