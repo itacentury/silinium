@@ -35,6 +35,17 @@ static int local_host_member(int party) {
     return member;
 }
 
+/** The party member slot of the local player, or -1 if this console holds none. */
+static int local_member_index(int party) {
+    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+        if (PARTY_MEMBER_USED(party, i) &&
+            Live_IsLocalXuid(PARTY_MEMBER_XUID(party, i))) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 void Party_StartHostMigration_Hook(int party) {
     if (!should_keep_host(party)) {
         Party_StartHostMigration_Trampoline(party);
@@ -60,12 +71,17 @@ static bool is_good_host(int party) {
 }
 
 /**
- * Unmodded consoles compare preferred first as well, so they vote for this host too. The
- * game ends the lobby after a won vote if it rates this console as a bad host. The
- * Force Host patches skip the NAT type, the bandwidth and the allow-host byte a server
- * lag clears (T5_GoodHost_*Patch); if it still fails (bad host ratio, no Demonware
- * connection), the original vote goes out, so another player can take the lobby over
- * instead of it ending.
+ * Overrides the local player's host vote with preferred = 1.
+ *
+ * Keep Host votes for the current host (the local player when it hosts). Force Migration
+ * votes for the local member when it armed a grab, so it wins the migration it started;
+ * only the own nomination is boosted, since the hook also fires when the console
+ * re-broadcasts a nominee adopted from others. Unmodded consoles compare preferred first
+ * as well, so they take the boosted nominee over too. The game ends the lobby after a
+ * won vote if it rates the host as a bad host. The Force Host patches skip the NAT type,
+ * the bandwidth and the allow-host byte a server lag clears (T5_GoodHost_*Patch); if it
+ * still fails (bad host ratio, no Demonware connection), Keep Host sends the original
+ * vote, so another player can take the lobby over instead of it ending.
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
@@ -84,6 +100,10 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
             preferred = 1;
             printf(T5INFO "Keep Host: voting for the local player as host.");
         }
+    } else if (hostMenu.grabHost && !host_menu_party_is_local_host(party) &&
+               nominee == local_member_index(party)) {
+        preferred = 1;
+        printf(T5INFO "Force Migration: voting for the local player as host.");
     }
     Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
                                     natType, flag);
