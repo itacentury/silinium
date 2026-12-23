@@ -23,7 +23,24 @@ void Party_StartHostMigration_Hook(int party) {
     printf(T5INFO "Keep Host: skipped the search for a better host.");
 }
 
+/** Unmodded consoles compare preferred first as well, so they vote for this host too. */
+void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
+                               int bandwidth, int natType, int flag) {
+    if (should_keep_host(party)) {
+        nominee = *(int*)(party + T5_PartyHostIndexOffset);
+        preferred = 1;
+        printf(T5INFO "Keep Host: voting for the local player as host.");
+    }
+    Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
+                                    natType, flag);
+}
+
 int keep_host_init() {
     t5nmhi(Party_StartHostMigration);
-    return cs_hook_install(Party_StartHostMigration, CS_HOOK_TYPE_CTR);
+    t5nmhi(Party_SendNomination);
+    int res;
+    if ((res = cs_hook_install(Party_StartHostMigration, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    return cs_hook_install(Party_SendNomination, CS_HOOK_TYPE_CTR);
 }
