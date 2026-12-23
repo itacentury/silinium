@@ -7,11 +7,55 @@
 #include "party_map.h"
 #include "t5.h"
 
+/** The map ring's position in the match that started last, -1 if there is none. */
+static int matchRingIndex = -1;
+static int matchRingEntry;
+static bool matchSeen;
+
+/**
+ * After a match the lobby's host draws the next map. A host that leaves before the draw
+ * reached this console leaves the ring as it was in the match.
+ */
+static bool next_map_missing() {
+    int index = PARTY_MAP_RING_INDEX(T5_LobbyParty);
+    return matchRingIndex >= 0 && index == matchRingIndex &&
+           PARTY_MAP_RING_ENTRY(T5_LobbyParty, index) == matchRingEntry;
+}
+
+/**
+ * Only the first frame of a match counts: the next host may already send a new ring while
+ * this console is still in the match.
+ */
+static void remember_match_map() {
+    if (!host_menu_party_active(T5_LobbyParty)) {
+        matchRingIndex = -1;
+        matchSeen = false;
+        return;
+    }
+    if (PARTY_RUNNING(T5_LobbyParty)) {
+        matchSeen = false;
+        return;
+    }
+    if (matchSeen) {
+        return;
+    }
+    matchSeen = true;
+    int index = PARTY_MAP_RING_INDEX(T5_LobbyParty);
+    if (index < 0 || index >= T5_PartyMapRingSize) {
+        matchRingIndex = -1;
+        return;
+    }
+    matchRingIndex = index;
+    matchRingEntry = PARTY_MAP_RING_ENTRY(T5_LobbyParty, index);
+}
+
 /**
  * The game opens the vote again on a new host, also when the countdown was running and
  * the votes were already counted. The members send their old votes again, so the same
  * votes would be counted a second time, and with Random or Previous change the map once
  * more.
+ *
+ * It doesn't draw the next map either, only a host that starts the lobby does.
  */
 void Party_BecomeHost_Hook(int party, int localClientNum) {
     // During the match nothing is decided, and the lobby start afterwards draws a map.
@@ -25,6 +69,11 @@ void Party_BecomeHost_Hook(int party, int localClientNum) {
         Party_UpdateState(party);
         printf(T5INFO "Map vote: became host, the decided vote is kept.");
         return;
+    }
+    if (inPublicLobby && next_map_missing()) {
+        matchRingIndex = -1;
+        Party_NextRotationMap(localClientNum);
+        printf(T5INFO "Map vote: became host after a match, drew the next map.");
     }
 }
 
@@ -149,10 +198,13 @@ int Playlist_PickRotationEntry_Hook(int localClientNum, int currentIndex) {
     return index;
 }
 
+void map_vote_update() { remember_match_map(); }
+
 int map_vote_init() {
     t5nmhi(Party_BecomeHost);
     t5nmhi(Playlist_PickRotationEntry);
     t5nmi(Party_HasMapPack);
+    t5nmi(Party_NextRotationMap);
 
     int res;
     if ((res = cs_hook_install(Party_BecomeHost, CS_HOOK_TYPE_CTR)) < 0) {

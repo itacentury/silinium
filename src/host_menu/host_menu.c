@@ -13,6 +13,7 @@
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
+#include "party/map_vote.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
@@ -919,6 +920,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     bool inGame = Dvar_GetBool("cl_ingame");
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
+    map_vote_update();
     // Keyboards stay pending until the game's previous one is unloaded.
     if (hostMenu.changeNamePending && game_keyboard_closed()) {
         hostMenu.changeNamePending = false;

@@ -95,6 +95,9 @@
 // (party, localClientNum), makes the local player the host after a host migration. Opens the map vote again (0x1E882C)
 // and sends partystate. Name inferred, traced statically.
 #define T5_Party_BecomeHost 0x1EC228
+// (localClientNum), draws the next map into the LobbyParty map ring and sends partystate, public online games only. The
+// game calls it when a host starts the lobby (0x1F18FC), not after a host migration.
+#define T5_Party_NextRotationMap 0x1F0268
 // (party) 0 unless the party has +0x5718 and +0x5714 set, else the members with a status above 2 (+0x11B0, stride
 // 0x220). Name inferred.
 #define T5_Party_GetMemberCount 0x1E6748

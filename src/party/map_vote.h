@@ -24,8 +24,11 @@
 t5nhd(void, Party_BecomeHost, (int party, int localClientNum));
 t5nhd(int, Playlist_PickRotationEntry, (int localClientNum, int currentIndex));
 t5nd(bool, Party_HasMapPack, (int party, const char* mapName));
+t5nd(void, Party_NextRotationMap, (int localClientNum));
 
 /** Installs the hooks. Returns the negative hook error. */
 int map_vote_init();
+/** Remembers the map of a started match. UI thread, every frame. */
+void map_vote_update();
 
 #endif /* MAP_VOTE_H */

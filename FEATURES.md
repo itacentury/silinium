@@ -129,6 +129,7 @@ In public lobbies Silinium fixes the map vote. The fixes work on the console tha
 
 - When the host leaves during the countdown, the new host keeps the map that was voted. The game counts the old votes a second time and may change the map again.
 - Random never brings up the map shown as Previous or Next (the same map with another game mode still can come up), unless there is no other. The maps still come up as often as the playlist wants, but the last one of a round can no longer be known in advance. If someone in the lobby lacks the map packs for all other maps, the current map stays instead of the first one of the playlist.
+- When the host leaves right after a match, the new host offers a new map. The game offers the one just played again.
 
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
 
