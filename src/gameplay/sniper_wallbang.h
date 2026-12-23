@@ -25,9 +25,8 @@ int sniper_wallbang_init();
 bool sniper_wallbang_available();
 
 /**
- * Undoes what a boosted shot left behind when a script error skipped its cleanup. Every
- * server shot does this itself; also call it while no server runs, for matches joined as
- * a client.
+ * Undoes what a boosted shot left behind when a terminal error ended the server while it
+ * was fired. Call it while no server runs, so matches joined as a client are unaffected.
  */
 void sniper_wallbang_reset();
 
