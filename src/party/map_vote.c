@@ -63,7 +63,8 @@ static void remember_match_map() {
  * countdown.
  *
  * Only a match makes the vote stale, a player who joins the lobby gets its real state.
- * LobbyParty stays active during a match (static, unverified).
+ * LobbyParty stays active during a match. A join doesn't look like one: it sets active
+ * only while the lobby is running (0x2023F4). Both static, unverified.
  */
 static void track_vote() {
     if (!host_menu_party_active(T5_LobbyParty)) {
