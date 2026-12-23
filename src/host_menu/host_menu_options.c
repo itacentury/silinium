@@ -102,6 +102,11 @@ void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregame
     if ((dvar = Dvar_FindVar("party_connectToOthers"))) {
         dvar->current.enabled = connectToOthers;
     }
+    // While a file share upload runs, the host would look for a better host instead of
+    // starting the countdown (0x20F480).
+    if ((dvar = Dvar_FindVar("party_requestMigrateDuringAutoStartIfStreaming"))) {
+        dvar->current.enabled = connectToOthers;
+    }
     if ((dvar = Dvar_FindVar("party_minplayers"))) {
         dvar->current.integer = minPlayers;
     }

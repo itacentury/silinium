@@ -272,6 +272,12 @@
 #define T5_PartyHostIndexOffset 0x5668
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
+#define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
+                                            // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348)
+// (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
+// (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
+// (0x1F1878). Traced statically, name inferred.
+#define T5_Party_StartHostMigration 0x2187F8
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0
