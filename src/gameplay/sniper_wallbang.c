@@ -45,38 +45,35 @@ static bool should_wallbang(void* attacker, void* weaponParms) {
     return host && GCLIENT_TEAM(host) == team;
 }
 
-void sniper_wallbang_reset() {
-    wallbangActive = false;
-    if (savedSurfaces < 0) {
+static void set_wallbang(bool active) {
+    if (active == wallbangActive) {
         return;
     }
+    wallbangActive = active;
     dvar_s* surfaces = Dvar_FindVar("penetrationCount");
-    if (surfaces) {
-        surfaces->current.integer = savedSurfaces;
-    }
-    savedSurfaces = -1;
-}
-
-void Bullet_FirePenetrate_Hook(void* attacker, float spread, void* weaponParms,
-                               void* weaponEnt, int gameTime) {
-    // A GSC runtime error in a damage callback may longjmp out of the trampoline and skip
-    // the reset below, so every shot first undoes what the last one left behind.
-    sniper_wallbang_reset();
-    if (!should_wallbang(attacker, weaponParms)) {
-        Bullet_FirePenetrate_Trampoline(attacker, spread, weaponParms, weaponEnt,
-                                        gameTime);
+    if (!surfaces) {
         return;
     }
-
-    dvar_s* surfaces = Dvar_FindVar("penetrationCount");
-    if (surfaces) {
+    if (active) {
         savedSurfaces = surfaces->current.integer;
         // Written directly, Dvar_SetInt would reject a value above the dvar's maximum.
         surfaces->current.integer = WALLBANG_MAX_SURFACES;
+    } else if (savedSurfaces >= 0) {
+        surfaces->current.integer = savedSurfaces;
+        savedSurfaces = -1;
     }
-    wallbangActive = true;
+}
+
+void sniper_wallbang_reset() { set_wallbang(false); }
+
+void Bullet_FirePenetrate_Hook(void* attacker, float spread, void* weaponParms,
+                               void* weaponEnt, int gameTime) {
+    // A damage callback may fire another shot (magicBullet) while this one is running. A
+    // script error in the callback doesn't skip the restore, the VM catches it per call.
+    bool outerActive = wallbangActive;
+    set_wallbang(should_wallbang(attacker, weaponParms));
     Bullet_FirePenetrate_Trampoline(attacker, spread, weaponParms, weaponEnt, gameTime);
-    sniper_wallbang_reset();
+    set_wallbang(outerActive);
 }
 
 float BG_GetPenetrationDepth_Hook(void* weaponDef, int surfaceType) {
