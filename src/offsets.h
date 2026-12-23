@@ -710,6 +710,7 @@
 #define T5_Bullet_FirePenetrate 0x2B83F8
 // (weapDef, surfaceType) -> float depth from the table 0xBD0908 (penetrateType * 31 floats), 0 for surface type 0,
 // which the trace also sets for surfaces with the flag 0x100 (likely nopenetrate). The client's drawn bullets call it too.
+// Hits on players are looked up as well, as type 7 (flesh) if the trace returns no surface flags (not tested on a console).
 #define T5_BG_GetPenetrationDepth 0xA8A28
 #define T5_WeaponParmsVariantDefOffset 0x3C // WeaponVariantDef*, its +0x0 is the internal name (unverified)
 
