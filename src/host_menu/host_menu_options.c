@@ -14,6 +14,7 @@
 #include <sys/timer.h>
 
 #include "gameplay/last_kill_damage.h"
+#include "gameplay/sniper_wallbang.h"
 #include "host_menu_internal.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
@@ -342,6 +343,10 @@ static bool last_kill_damage_visible(const HostMenuOption* option, bool inGame) 
     return last_kill_damage_available();
 }
 
+static bool sniper_wallbang_visible(const HostMenuOption* option, bool inGame) {
+    return sniper_wallbang_available();
+}
+
 static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
@@ -495,6 +500,9 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_PATCHES, "One-Shot Sniper Last Kill", HOST_MENU_TYPE_BOOL,
                &hostMenu.lastKillDamage, 0, 0, nothing)
         ->visible = last_kill_damage_visible;
+    add_option(HOST_MENU_PATCHES, "Snipers Wallbang Any Wall", HOST_MENU_TYPE_BOOL,
+               &hostMenu.sniperWallbang, 0, 0, nothing)
+        ->visible = sniper_wallbang_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
 

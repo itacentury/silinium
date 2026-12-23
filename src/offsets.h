@@ -703,6 +703,16 @@
 // 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
 
+// Snipers Wallbang Any Wall (MP only), names inferred, from static analysis of the EBOOT.
+// Server bullet fire with penetration (attacker, float spread, weaponParms*, weaponEnt, gameTime); the player's shots,
+// magicbullet and the helicopter go through it. Every wall takes thickness / depth off a multiplier that starts at 1,
+// the bullet stops at 0 or after penetrationCount (dvar, 0 - 5) surfaces, read on every shot.
+#define T5_Bullet_FirePenetrate 0x2B83F8
+// (weapDef, surfaceType) -> float depth from the table 0xBD0908 (penetrateType * 31 floats), 0 for surface type 0,
+// which the trace also sets for surfaces with the flag 0x100 (likely nopenetrate). The client's drawn bullets call it too.
+#define T5_BG_GetPenetrationDepth 0xA8A28
+#define T5_WeaponParmsVariantDefOffset 0x3C // WeaponVariantDef*, its +0x0 is the internal name (unverified)
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000
