@@ -90,7 +90,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, keep_host, n
   `CG_IsPartyMember` (MP only, friends list refreshed from `Menu_PaintAll_Hook`).
 - `keep_host.c`: part of Force Host, keeps the local player host of the lobby. Skips the
   host's own search for a better host (`Party_StartHostMigration`) and votes for the local
-  player when a member starts a migration (`Party_SendNomination`; MP only).
+  player when a member starts a migration (`Party_SendNomination`; MP only). `force_host()`
+  in `host_menu_options.c` patches `Party_StayHost`, which would otherwise end the lobby after
+  the won vote if the game rates the console as a bad host.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).

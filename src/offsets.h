@@ -188,6 +188,11 @@
 #define T5_ClientEndFrame 0x2BE130
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
+// Party_StayHost (0x216260) runs on the host when it wins a host vote. It ends the lobby with @MENU_NOGOODHOST if
+// 0x697B20 rates the console as no good host (among others NAT type 3 or too little bandwidth for the slots). The
+// patch always takes the branch that keeps the lobby. Traced statically, names and meanings inferred.
+#define T5_StayHost_Patch 0x2162CC // original: bne T5_StayHost_Success (0x40820064)
+#define T5_StayHost_Success 0x216330
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 

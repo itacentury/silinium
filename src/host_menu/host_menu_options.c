@@ -149,13 +149,18 @@ int host_menu_get_scorelimit() {
 static void nothing() {}
 
 static void force_host() {
-    static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
+    static const InstructionPatch patches[] = {
+        {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP},
+        {T5_StayHost_Patch, 0x40820064, PPC_B(T5_StayHost_Patch, T5_StayHost_Success)},
+    };
     if (hostMenu.forceHost) {
         host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
     } else {
         host_menu_set_party_dvars(true, 4, 10, 8000, 1);
     }
-    apply_instruction_patch(&patch, hostMenu.forceHost);
+    for (int i = 0; i < (int)(sizeof(patches) / sizeof(*patches)); i++) {
+        apply_instruction_patch(&patches[i], hostMenu.forceHost);
+    }
 }
 
 /**
