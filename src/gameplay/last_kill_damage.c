@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "cshook.h"
+#include "gameplay/players.h"
 #include "host_menu/host_menu.h"
 #include "host_menu/host_menu_ui.h"
 #include "offsets.h"
@@ -24,13 +25,9 @@
 #define TEAM_KILL_SCORE 100
 #define FFA_KILL_SCORE 50
 
-#define LEVEL_CLIENTS (*(int*)T5_LevelClients)
-#define GCLIENT(clientNum) (LEVEL_CLIENTS + (clientNum) * T5_GClientSize)
 #define GCLIENT_SCORE(gclient) (*(int*)((gclient) + T5_GClientScoreOffset))
 #define GCLIENT_SESSION_STATE(gclient) (*(int*)((gclient) + T5_GClientSessionStateOffset))
-#define GCLIENT_TEAM(gclient) (*(int*)((gclient) + T5_GClientTeamOffset))
 #define GCLIENT_LAST_STAND(gclient) (*(int*)((gclient) + T5_GClientLastStandOffset))
-#define ENT_CLIENT(ent) (*(int*)((char*)(ent) + T5_GEntityClientOffset))
 #define ENT_HEALTH(ent) (*(int*)((char*)(ent) + T5_GEntityHealthOffset))
 #define TEAM_SCORE(team) (((int*)T5_LevelTeamScores)[team])
 
@@ -42,28 +39,9 @@
 #define ENTREF_ENTNUM(entref) ((uint16_t)((entref) >> 32))
 #define ENTREF_CLASSNUM(entref) ((uint16_t)((entref) >> 16))
 
-static bool starts_with(const char* text, const char* prefix) {
-    return strncmp(text, prefix, strlen(prefix)) == 0;
-}
-
-static bool is_sniper(const char* weapon) {
-    static const char* const snipers[] = {"l96a1_", "wa2000_", "psg1_", "dragunov_"};
-    for (unsigned int i = 0; i < sizeof(snipers) / sizeof(*snipers); i++) {
-        if (starts_with(weapon, snipers[i])) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static bool is_bullet(const char* meansOfDeath) {
     return !strcmp(meansOfDeath, "MOD_RIFLE_BULLET") ||
            !strcmp(meansOfDeath, "MOD_HEAD_SHOT");
-}
-
-static const char* gametype() {
-    dvar_s* dvar = Dvar_FindVar("g_gametype");
-    return dvar && dvar->current.string ? dvar->current.string : "";
 }
 
 /**
@@ -89,14 +67,6 @@ static bool is_one_kill_from_limit(int score, int killScore) {
     return limit > 0 && score + killScore >= limit;
 }
 
-/** The host's server gclient, 0 if the local client isn't known. */
-static int host_gclient() {
-    if (!CG_CLIENTINFO_BASE || !LEVEL_CLIENTS) {
-        return 0;
-    }
-    return GCLIENT(CG_CLIENTNUM);
-}
-
 static int alive_players(int team) {
     if (!SV_CLIENTS) {
         return 0;
@@ -120,7 +90,7 @@ static int alive_players(int team) {
 }
 
 static bool is_last_kill(int attacker, int victim) {
-    const char* type = gametype();
+    const char* type = current_gametype();
     if (!strcmp(type, "dm")) {
         return is_one_kill_from_limit(GCLIENT_SCORE(attacker), FFA_KILL_SCORE);
     }
@@ -162,7 +132,7 @@ static bool should_boost(int victim) {
         return false;
     }
     if (!is_bullet(Scr_GetString(PARAM_MEANS_OF_DEATH, SCRIPTINSTANCE_SERVER)) ||
-        !is_sniper(Scr_GetString(PARAM_WEAPON, SCRIPTINSTANCE_SERVER))) {
+        !is_sniper_weapon(Scr_GetString(PARAM_WEAPON, SCRIPTINSTANCE_SERVER))) {
         return false;
     }
     int attacker = attacker_gclient();
