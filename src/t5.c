@@ -380,18 +380,20 @@ int init_game() {
         }
 
         if ((err = host_menu_init()) < 0) {
-            printf(T5ERROR "Host menu init failed (0x%08X).", err);
+            printf(T5ERROR "Host menu init failed (0x%08X), the map vote fixes are off.",
+                   err);
         } else {
             printf(T5INFO "Host menu ready.");
+            // Its hooks depend on the host menu's init.
+            if ((err = map_vote_init()) < 0) {
+                printf(T5ERROR
+                       "Map vote init failed (0x%08X), it may be partially active.",
+                       err);
+            }
         }
 
         if ((err = friend_party_init()) < 0) {
             printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
-        }
-
-        if ((err = map_vote_init()) < 0) {
-            printf(T5ERROR "Map vote init failed (0x%08X), it may be partially active.",
-                   err);
         }
 
         if ((err = variable_zoom_init()) < 0) {

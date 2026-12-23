@@ -277,7 +277,6 @@ int map_vote_init() {
     t5nmhi(Playlist_PickRotationEntry);
     t5nmi(Party_HasMapPack);
     t5nmi(Party_NextRotationMap);
-    t5nmi(Sys_Milliseconds);
 
     int res;
     if ((res = cs_hook_install(Party_BecomeHost, CS_HOOK_TYPE_CTR)) < 0) {

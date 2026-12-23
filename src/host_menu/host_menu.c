@@ -1207,6 +1207,9 @@ static void init_host_menu_offsets() {
     t5nmi(Sys_IsMainThread);
     t5nmi(Scr_Notify);
     t5nmi(FindEntityId);
+    // For map_vote_update, which Menu_PaintAll_Hook also calls if a later init step
+    // fails.
+    t5nmi(Sys_Milliseconds);
 }
 
 static int init_host_menu_hooks() {

@@ -32,7 +32,12 @@ t5nd(bool, Party_HasMapPack, (int party, const char* mapName));
 t5nd(void, Party_NextRotationMap, (int localClientNum));
 t5nd(int, Sys_Milliseconds, ());
 
-/** Installs the hooks. Returns the negative hook error. */
+/**
+ * Installs the hooks. Only after a successful host_menu_init(): it resolves natives the
+ * hooks use, and its Menu_PaintAll hook runs map_vote_update().
+ *
+ * @return the negative hook error
+ */
 int map_vote_init();
 /** Remembers a started match's map, logs party changes. UI thread, every frame. */
 void map_vote_update();
