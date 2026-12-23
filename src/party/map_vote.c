@@ -56,8 +56,15 @@ static void remember_match_map() {
  * After a match a member keeps the closed vote until the new lobby's first partystate. An
  * open vote or a countdown can only come from the new lobby, its start clears the old
  * countdown.
+ *
+ * Only a match makes the vote stale, a player who joins the lobby gets its real state.
+ * LobbyParty stays active during a match (static, unverified).
  */
 static void track_vote() {
+    if (!host_menu_party_active(T5_LobbyParty)) {
+        voteStale = false;
+        return;
+    }
     if (!PARTY_RUNNING(T5_LobbyParty)) {
         voteStale = true;
         return;
