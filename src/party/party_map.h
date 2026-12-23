@@ -53,6 +53,17 @@ t5nd(const char*, StringTable_Lookup,
 /** Resolves the natives of this module (MP only). */
 void party_map_init();
 /**
+ * Members only read the map from the party's rotation ring here, see
+ * T5_Com_IsPublicOnlineGame. Wager matches look up the playlist differently, so they are
+ * left alone.
+ */
+bool party_map_uses_rotation_ring();
+/**
+ * Slot of the playlist (the playlist dvar's value), counted over the slots with a
+ * rotation like 0x43F020 does. -1 if there is none.
+ */
+int party_map_playlist_slot(int playlist);
+/**
  * Binds the sync to the menu Menus_OpenByName just pushed. UI thread, in the lobby.
  *
  * If the stack did not grow (menu not found, or the stack layout is wrong), the sync is

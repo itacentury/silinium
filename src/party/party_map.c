@@ -96,12 +96,7 @@ void party_map_arm_sync(void* uiContext, int openMenuCountBefore) {
     mapSyncMenus[mapSyncMenuCount++] = menu;
 }
 
-/**
- * Members only read the map from the party's rotation ring here, see
- * T5_Com_IsPublicOnlineGame. Wager matches look up the playlist differently, so they are
- * left alone.
- */
-static bool party_map_uses_rotation_ring() {
+bool party_map_uses_rotation_ring() {
     return Com_IsPublicOnlineGame() && !Dvar_GetBool("xblive_wagermatch");
 }
 
@@ -150,11 +145,7 @@ static int playlist_slot_rotation_index(int slot, const char* map, const char* g
     return requireGametype ? -1 : mapOnly;
 }
 
-/**
- * Slot of the playlist (the playlist dvar's value), counted over the slots with a
- * rotation like 0x43F020 does. -1 if there is none.
- */
-static int playlist_slot(int playlist) {
+int party_map_playlist_slot(int playlist) {
     int rank = 0;
     for (int slot = 0; slot < T5_PlaylistMax; slot++) {
         if (!PLAYLIST_ROTATION_COUNT(slot)) {
@@ -323,7 +314,7 @@ static RotationResult push_party_rotation_map(int party, const char* map,
         return ROTATION_MISSING;
     }
     int playlist = playlistDvar->current.integer;
-    int slot = playlist_slot(playlist);
+    int slot = party_map_playlist_slot(playlist);
     int index = slot < 0 ? -1 : playlist_slot_rotation_index(slot, map, gametype, true);
     // A new map may keep the playlist with another gametype. A new gametype alone must
     // not fall back to an entry with another one, that would undo the host's choice; a
