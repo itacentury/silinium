@@ -32,16 +32,16 @@ static bool should_wallbang(void* attacker, void* weaponParms) {
     }
     int gclient = ENT_CLIENT(attacker);
     const char* weapon = WEAPON_PARMS_NAME(weaponParms);
-    if (!gclient || !weapon || !is_sniper_weapon(weapon)) {
+    if (!gclient || !weapon || !players_is_sniper_weapon(weapon)) {
         return false;
     }
     int team = GCLIENT_TEAM(gclient);
     // Modes without teams, the team value they use is unverified.
-    if (!strcmp(current_gametype(), "dm") ||
+    if (!strcmp(players_current_gametype(), "dm") ||
         (team != T5_TeamAxis && team != T5_TeamAllies)) {
         return true;
     }
-    int host = host_gclient();
+    int host = players_host_gclient();
     return host && GCLIENT_TEAM(host) == team;
 }
 

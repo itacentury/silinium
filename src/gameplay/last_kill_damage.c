@@ -90,12 +90,12 @@ static int alive_players(int team) {
 }
 
 static bool is_last_kill(int attacker, int victim) {
-    const char* type = current_gametype();
+    const char* type = players_current_gametype();
     if (!strcmp(type, "dm")) {
         return is_one_kill_from_limit(GCLIENT_SCORE(attacker), FFA_KILL_SCORE);
     }
 
-    int host = host_gclient();
+    int host = players_host_gclient();
     if (!host) {
         return false;
     }
@@ -132,7 +132,7 @@ static bool should_boost(int victim) {
         return false;
     }
     if (!is_bullet(Scr_GetString(PARAM_MEANS_OF_DEATH, SCRIPTINSTANCE_SERVER)) ||
-        !is_sniper_weapon(Scr_GetString(PARAM_WEAPON, SCRIPTINSTANCE_SERVER))) {
+        !players_is_sniper_weapon(Scr_GetString(PARAM_WEAPON, SCRIPTINSTANCE_SERVER))) {
         return false;
     }
     int attacker = attacker_gclient();

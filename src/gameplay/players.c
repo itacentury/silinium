@@ -5,7 +5,7 @@
 #include "host_menu/host_menu.h"
 #include "t5.h"
 
-bool is_sniper_weapon(const char* weapon) {
+bool players_is_sniper_weapon(const char* weapon) {
     static const char* const snipers[] = {"l96a1_", "wa2000_", "psg1_", "dragunov_"};
     for (unsigned int i = 0; i < sizeof(snipers) / sizeof(*snipers); i++) {
         if (strncmp(weapon, snipers[i], strlen(snipers[i])) == 0) {
@@ -15,12 +15,12 @@ bool is_sniper_weapon(const char* weapon) {
     return false;
 }
 
-const char* current_gametype() {
+const char* players_current_gametype() {
     dvar_s* dvar = Dvar_FindVar("g_gametype");
     return dvar && dvar->current.string ? dvar->current.string : "";
 }
 
-int host_gclient() {
+int players_host_gclient() {
     if (!CG_CLIENTINFO_BASE || !LEVEL_CLIENTS) {
         return 0;
     }
