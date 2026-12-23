@@ -306,6 +306,23 @@ static void end_game() {
     hostMenu.endGamePending = true;
 }
 
+/**
+ * Starts a host migration as a member and arms the vote grab, so the local player becomes
+ * host. Only in a public online LobbyParty when the local player is not already host: a
+ * migration ends any other party, and xblive_privatematch marks the private match
+ * (unverified on 1.13, see send_private_lobby_party_state).
+ */
+static void force_migration() {
+    close_menu();
+    if (!host_menu_party_active(T5_LobbyParty) ||
+        host_menu_party_is_local_host(T5_LobbyParty) ||
+        Dvar_GetBool("xblive_privatematch")) {
+        return;
+    }
+    hostMenu.grabHost = true;
+    hostMenu.forceMigrationPending = true;
+}
+
 static const char* dlcDvars[] = {"ui_showDLCMaps", "dlc2", "dlc3", "dlc4", "dlc5"};
 #define DLC_DVAR_COUNT (sizeof(dlcDvars) / sizeof(*dlcDvars))
 static bool dlcOriginal[DLC_DVAR_COUNT];
@@ -476,6 +493,8 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
+    add_option(HOST_MENU_MAIN, "Force Migration", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               force_migration);
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
     add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,

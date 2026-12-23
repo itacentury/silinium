@@ -13,6 +13,7 @@
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
+#include "party/keep_host.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
@@ -869,6 +870,7 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
 void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     static bool unbanAllWarned;
     static bool maxPlayersWarned;
+    static bool forceMigrationWarned;
     Menu_PaintAll_Trampoline(a1, uiContext);
     if (!uiContext) {
         return;
@@ -890,6 +892,25 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
             printf(T5WARNING
                    "Menu_PaintAll is not on the main thread, Unban All is waiting.");
         }
+    }
+
+    // Party functions crash off the main thread, so start the migration here. grabHost
+    // keeps the nomination hook self-preferring until the local player is host or the
+    // lobby is gone.
+    if (hostMenu.forceMigrationPending) {
+        if (Sys_IsMainThread()) {
+            hostMenu.forceMigrationPending = false;
+            Party_StartHostMigration_Trampoline(T5_LobbyParty);
+        } else if (!forceMigrationWarned) {
+            forceMigrationWarned = true;
+            printf(
+                T5WARNING
+                "Menu_PaintAll is not on the main thread, Force Migration is waiting.");
+        }
+    }
+    if (hostMenu.grabHost && (host_menu_party_is_local_host(T5_LobbyParty) ||
+                              !host_menu_party_active(T5_LobbyParty))) {
+        hostMenu.grabHost = false;
     }
 
     // Messages left over from a match the host never spawned in name its players. Kept
