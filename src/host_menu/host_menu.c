@@ -901,6 +901,10 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         gameMessageTail = gameMessageHead;
         hostSpawned = false;
     }
+    // Not SV_CLIENTS, which is also set for a non-host in a match.
+    if (!Dvar_GetBool("sv_running")) {
+        sniper_wallbang_reset();
+    }
 
     // The stats buffer and dvars are written on the main thread, where the game's stats
     // code runs, so it never sees half loaded stats. The menu thread only loads the file.

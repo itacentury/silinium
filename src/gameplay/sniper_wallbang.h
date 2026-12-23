@@ -24,4 +24,11 @@ int sniper_wallbang_init();
 /** Whether the hooks are installed, the host menu hides the option otherwise. */
 bool sniper_wallbang_available();
 
+/**
+ * Undoes what a boosted shot left behind when a script error skipped its cleanup. Every
+ * server shot does this itself; also call it while no server runs, for matches joined as
+ * a client.
+ */
+void sniper_wallbang_reset();
+
 #endif /* SNIPER_WALLBANG_H */
