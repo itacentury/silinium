@@ -1,0 +1,27 @@
+#ifndef SNIPER_WALLBANG_H
+#define SNIPER_WALLBANG_H
+
+/**
+ * @file sniper_wallbang.h
+ * @brief Snipers Wallbang Any Wall (MP only, host only): sniper bullets pass every wall
+ *        with nearly full damage.
+ *
+ * Applies to the host's team, in modes without teams to every player. The shooter's
+ * console still draws the bullet with the normal walls, only the damage changes.
+ */
+
+#include <stdbool.h>
+
+#include "defines.h"
+
+t5nhd(void, Bullet_FirePenetrate,
+      (void* attacker, float spread, void* weaponParms, void* weaponEnt, int gameTime));
+t5nhd(float, BG_GetPenetrationDepth, (void* weaponDef, int surfaceType));
+
+/** Installs the hooks. Returns the negative hook error. */
+int sniper_wallbang_init();
+
+/** Whether the hooks are installed, the host menu hides the option otherwise. */
+bool sniper_wallbang_available();
+
+#endif /* SNIPER_WALLBANG_H */

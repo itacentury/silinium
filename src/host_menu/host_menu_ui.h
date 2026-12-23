@@ -130,7 +130,8 @@ typedef struct HostMenu {
     bool antiGodClasses;  ///< fix an invalid body in the clients' classes
     /** one-hit sniper bullets for the last kill (SnD: of each round) */
     bool lastKillDamage;
-    bool disableBomb;  ///< SnD: nobody can plant the bomb
+    bool disableBomb;     ///< SnD: nobody can plant the bomb
+    bool sniperWallbang;  ///< sniper bullets of the host's team pass every wall
     signed char playersToStart;
     signed char maxPlayers;
     signed char prestige;

@@ -14,6 +14,7 @@
 #include "gameplay/killcam_playercard.h"
 #include "gameplay/last_kill_damage.h"
 #include "gameplay/no_forfeit.h"
+#include "gameplay/sniper_wallbang.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
 #include "party/keep_host.h"
@@ -1221,6 +1222,12 @@ int host_menu_init() {
             T5ERROR
             "Hiding the forfeit countdown failed (0x%08X), forfeits are still stopped.",
             res);
+    }
+    // Optional, the menu works without it.
+    if ((res = sniper_wallbang_init()) < 0) {
+        hostMenu.sniperWallbang = false;
+        printf(T5ERROR "Snipers Wallbang Any Wall init failed (0x%08X), hid the option.",
+               res);
     }
 
     sys_ppu_thread_t id;
