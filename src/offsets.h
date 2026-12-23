@@ -288,6 +288,10 @@
 // comparing preferred first, then natType (lower wins), flag and bandwidth. The game always starts with preferred 0
 // (0x2184F8). Traced statically, all names inferred.
 #define T5_Party_SendNomination 0x2164C8
+// (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
+// connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
+// fallback trigger for Force Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
+#define T5_Party_HostUnreachable 0x1FA210
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0
