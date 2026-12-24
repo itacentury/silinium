@@ -1,6 +1,7 @@
 #include "keep_host.h"
 
 #include <stdio.h>
+#include <sys/sys_time.h>
 
 #include "cshook.h"
 #include "host_menu/host_menu.h"
@@ -23,6 +24,14 @@
 #define KEEP_HOST_FLAG 1
 #define KEEP_HOST_BANDWIDTH 0x7FFFFFFF
 
+// party_maxMigrationTime (10 s): the game ends the vote by then.
+#define FORCE_MIGRATION_TIMEOUT_US (10 * 1000 * 1000)
+
+// The vote Force Migration started. Main thread only.
+static bool grabHost;
+static system_time_t grabStartTime;
+static int grabOldHost;  ///< host member index when the vote started
+
 static bool should_keep_host(int party) {
     return hostMenu.forceHost && host_menu_party_is_local_host(party);
 }
@@ -43,6 +52,24 @@ static bool is_local_member(int party, int index) {
 static int local_host_member(int party) {
     int member = PARTY_HOST_INDEX(party);
     return is_local_member(party, member) ? member : -1;
+}
+
+void keep_host_update() {
+    if (!grabHost) {
+        return;
+    }
+    const char* reason = NULL;
+    if (!host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty)) {
+        reason = "the lobby ended or the match started";
+    } else if (PARTY_HOST_INDEX(T5_LobbyParty) != grabOldHost) {
+        reason = "the lobby has a new host";
+    } else if (sys_time_get_system_time() - grabStartTime >= FORCE_MIGRATION_TIMEOUT_US) {
+        reason = "timed out";
+    }
+    if (reason) {
+        grabHost = false;
+        printf(T5INFO "Force Migration: vote disarmed, %s.", reason);
+    }
 }
 
 void Party_StartHostMigration_Hook(int party) {
@@ -85,6 +112,8 @@ static bool is_good_host(int party) {
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
+    // A frame may not have been painted since the vote expired.
+    keep_host_update();
     if (should_keep_host(party)) {
         int member = local_host_member(party);
         if (member < 0) {
@@ -103,8 +132,7 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
             bandwidth = KEEP_HOST_BANDWIDTH;
             printf(T5INFO "Keep Host: voting for the local player as host.");
         }
-    } else if (hostMenu.grabHost && !host_menu_party_is_local_host(party) &&
-               is_local_member(party, nominee)) {
+    } else if (grabHost && party == T5_LobbyParty && is_local_member(party, nominee)) {
         preferred = 1;
         printf(T5INFO "Force Migration: voting for the local player as host.");
     }
@@ -124,7 +152,9 @@ void keep_host_force_migration() {
                "Force Migration: only as a member of a public online lobby, skipped.");
         return;
     }
-    hostMenu.grabHost = true;
+    grabHost = true;
+    grabStartTime = sys_time_get_system_time();
+    grabOldHost = PARTY_HOST_INDEX(T5_LobbyParty);
     Party_StartHostMigration_Trampoline(T5_LobbyParty);
 }
 
