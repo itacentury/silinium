@@ -23,15 +23,25 @@ static bool can_manage_players(bool inGame) {
     return inGame ? host_menu_server_running() : host_menu_lobby_party() != 0;
 }
 
+/**
+ * Address of client i in the server's client table, 0 without a server. Reads the table
+ * pointer only once: the game clears it on shutdown while the menu thread runs this.
+ */
+static int server_client(int i) {
+    int clients = SV_CLIENTS;
+    return clients ? clients + i * t5o(ClientSize) : 0;
+}
+
 /** Name of client i in the match, "" for an empty slot. */
 static const char* game_client_name(int i) {
     if (isMultiplayer) {
         return CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
     }
-    if (!host_menu_server_running() || !SV_CLIENTS || !SV_CLIENT_IN_USE(i)) {
+    int client = host_menu_server_running() ? server_client(i) : 0;
+    if (!client || !CLIENT_IN_USE(client)) {
         return "";
     }
-    return SV_CLIENT_NAME(i);
+    return CLIENT_NAME(client);
 }
 
 /** The local player's own client in the match, which can't be kicked. */
@@ -39,7 +49,8 @@ static bool is_own_client(int i) {
     if (isMultiplayer) {
         return CG_CLIENTINFO_BASE && CG_CLIENTNUM == i;
     }
-    return SV_CLIENTS && SV_CLIENT_LOOPBACK(i);
+    int client = server_client(i);
+    return client && CLIENT_LOOPBACK(client);
 }
 
 /**

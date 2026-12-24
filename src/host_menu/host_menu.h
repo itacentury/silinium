@@ -63,8 +63,11 @@
 #define SV_CLIENTS (*(int*)t5o(SvClients))
 #define SV_CLIENT(i) (SV_CLIENTS + (i) * t5o(ClientSize))
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / t5o(ClientSize))
-#define SV_CLIENT_IN_USE(i) \
-    (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+/** client is the address of an entry in the client table, as in the CLIENT_ macros below.
+ */
+#define CLIENT_IN_USE(client) \
+    (*(int*)((client) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+#define SV_CLIENT_IN_USE(i) CLIENT_IN_USE(SV_CLIENT(i))
 /**
  * An active client connected over the network, the ones the game's own ping checks count.
  */
@@ -72,11 +75,11 @@
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) == T5_ClientStateActive && \
      *(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset) == T5_NetAddressTypeIp)
 /** The host's own client, zombies only. */
-#define SV_CLIENT_LOOPBACK(i)                                 \
-    (*(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset_ZM) == \
-     T5_NetAddressTypeLoopback_ZM)
+#define CLIENT_LOOPBACK(client) \
+    (*(int*)((client) + T5_ClientAddressTypeOffset_ZM) == T5_NetAddressTypeLoopback_ZM)
+#define SV_CLIENT_LOOPBACK(i) CLIENT_LOOPBACK(SV_CLIENT(i))
 /** Zombies only. */
-#define SV_CLIENT_NAME(i) ((const char*)(SV_CLIENT(i) + T5_ClientNameOffset_ZM))
+#define CLIENT_NAME(client) ((const char*)((client) + T5_ClientNameOffset_ZM))
 #define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
 /**
  * The session's client table, indexed by client number. Field meanings are unverified,
