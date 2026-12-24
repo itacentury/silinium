@@ -64,8 +64,8 @@ static void draw_spaced_text(const char* text, void* textFont, float x, float y,
 
 /** The tab labels with the gaps between them, as draw_header lays them out. */
 static float tab_bar_width() {
-    float width = (TAB_COUNT - 1) * TAB_GAP;
-    for (int i = 0; i < TAB_COUNT; i++) {
+    float width = (tabCount - 1) * TAB_GAP;
+    for (int i = 0; i < tabCount; i++) {
         width += text_width(hostMenu.title[tabs[i]], TAB_SCALE);
     }
     return width;
@@ -83,9 +83,9 @@ static void draw_header(const PanelLayout* layout, const char* info, int activeT
 
     // Tab positions relative to the panel's left edge, so a resizing panel doesn't make
     // the underline lag behind.
-    float tabX[TAB_COUNT];
-    float tabWidth[TAB_COUNT];
-    for (int i = 0; i < TAB_COUNT; i++) {
+    float tabX[TAB_MAX];
+    float tabWidth[TAB_MAX];
+    for (int i = 0; i < tabCount; i++) {
         tabX[i] = x - layout->left;
         tabWidth[i] = text_width(hostMenu.title[tabs[i]], TAB_SCALE);
         x += tabWidth[i] + TAB_GAP;
@@ -99,7 +99,7 @@ static void draw_header(const PanelLayout* layout, const char* info, int activeT
     // label turns white as far as the gliding underline covers it.
     float tabY = text_baseline(layout->tabsTop, TAB_HEIGHT, TAB_SCALE);
     float dividerY = layout->tabsTop + TAB_HEIGHT;
-    for (int i = 0; i < TAB_COUNT; i++) {
+    for (int i = 0; i < tabCount; i++) {
         float labelX = layout->left + tabX[i];
         float coveredLeft = labelX > lineX ? labelX : lineX;
         float labelRight = labelX + tabWidth[i];
@@ -212,7 +212,7 @@ static void draw_list(const PanelLayout* layout, const ListPage* page, float shi
 static int page_direction(int from, int to) {
     // Between tabs, also from a submenu, the page follows the tab order.
     if (tab_index(from) != tab_index(to)) {
-        int step = (tab_index(to) - tab_index(from) + TAB_COUNT) % TAB_COUNT;
+        int step = (tab_index(to) - tab_index(from) + tabCount) % tabCount;
         return step == 1 ? 1 : -1;
     }
     return hostMenu.parent[from] == to ? -1 : 1;

@@ -94,10 +94,8 @@ typedef struct Tween {
     bool linear;     ///< no easing at all
 } Tween;
 
-/** The tabs in the order of the tab bar, menus without a parent. */
-static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
-                                  HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
-#define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
+/** The most tabs a mode has. */
+#define TAB_MAX 5
 
 /** Panel sections from top to bottom: title, info line, tabs, list, footer. */
 typedef struct PanelLayout {
@@ -177,6 +175,8 @@ static float tween_follow(Tween* tween, float target, int duration);
 static void mix_color(float* out, const float* a, const float* b, float t);
 
 // host_menu_options.c
+static const HostMenuId* tabs;
+static int tabCount;
 static void nothing();
 static void prestige_unlocks();
 static void close_menu();

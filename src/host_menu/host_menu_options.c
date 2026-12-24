@@ -21,6 +21,16 @@
 
 HostMenu hostMenu;
 
+static const HostMenuId mpTabs[TAB_MAX] = {HOST_MENU_MAIN, HOST_MENU_PATCHES,
+                                           HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
+                                           HOST_MENU_PLAYERS};
+/**
+ * The tabs of the running mode in the order of the tab bar, menus without a parent. Set
+ * by host_menu_ui_init.
+ */
+static const HostMenuId* tabs;
+static int tabCount;
+
 static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
 static char playlistRuleBuffer[64][0x100];
@@ -444,25 +454,7 @@ static void init_tab(HostMenuId m, const char* label) {
     hostMenu.parent[m] = -1;
 }
 
-int host_menu_ui_init() {
-    sys_lwmutex_attribute_t attr;
-    sys_lwmutex_attribute_initialize(attr);
-    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
-    int res;
-    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
-        return res;
-    }
-
-    memset(&hostMenu, 0, sizeof(hostMenu));
-    hostMenu.current = HOST_MENU_MAIN;
-    hostMenu.kickClient = -1;
-    hostMenu.lobbyKickMember = -1;
-    hostMenu.showControls = true;
-    hostMenu.antiGodClasses = true;
-    hostMenu.friendsAsParty = true;
-    hostMenu.playersToStart = 4;
-    hostMenu.maxPlayers = 12;
-
+static void init_main_tab() {
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
@@ -481,7 +473,9 @@ int host_menu_ui_init() {
     option->valueText = gametype_value_text;
     add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
         ->inGameOnly = true;
+}
 
+static void init_patches_tab() {
     init_tab(HOST_MENU_PATCHES, "PATCHES");
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
                &hostMenu.depatchBounces, 0, 0, depatch_bounces);
@@ -497,7 +491,9 @@ int host_menu_ui_init() {
         ->visible = last_kill_damage_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
+}
 
+static void init_account_tab() {
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                host_menu_write_recovery)
@@ -518,6 +514,18 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_ACCOUNT, "Reset Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                reset_name);
 
+    hostMenu.title[HOST_MENU_STATS_LIST] = "LOAD STATS";
+    hostMenu.parent[HOST_MENU_STATS_LIST] =
+        HOST_MENU_ACCOUNT;  // filled by open_stats_menu
+
+    hostMenu.parent[HOST_MENU_STATS_FILE] = HOST_MENU_STATS_LIST;
+    add_option(HOST_MENU_STATS_FILE, "Load", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               load_selected_stats);
+    add_option(HOST_MENU_STATS_FILE, "Delete", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               delete_selected_stats);
+}
+
+static void init_settings_tab() {
     init_tab(HOST_MENU_SETTINGS, "SETTINGS");
     add_option(HOST_MENU_SETTINGS, "Show Controls", HOST_MENU_TYPE_BOOL,
                &hostMenu.showControls, 0, 0, nothing);
@@ -530,7 +538,9 @@ int host_menu_ui_init() {
         ->lobbyOnly = true;
 
     hostMenu.parent[HOST_MENU_MOD_LIST] = HOST_MENU_SETTINGS;  // filled by open_mod_modal
+}
 
+static void init_players_tab() {
     init_tab(HOST_MENU_PLAYERS, "PLAYERS");
     for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
         add_option(HOST_MENU_PLAYERS, "", HOST_MENU_TYPE_ACTION, 0, 0, 0,
@@ -541,15 +551,33 @@ int host_menu_ui_init() {
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
     add_option(HOST_MENU_PLAYER, "Kick", HOST_MENU_TYPE_ACTION, 0, 0, 0, kick_selected);
     add_option(HOST_MENU_PLAYER, "Ban", HOST_MENU_TYPE_ACTION, 0, 0, 0, ban_selected);
+}
 
-    hostMenu.title[HOST_MENU_STATS_LIST] = "LOAD STATS";
-    hostMenu.parent[HOST_MENU_STATS_LIST] =
-        HOST_MENU_ACCOUNT;  // filled by open_stats_menu
+int host_menu_ui_init() {
+    sys_lwmutex_attribute_t attr;
+    sys_lwmutex_attribute_initialize(attr);
+    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
+    int res;
+    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
+        return res;
+    }
 
-    hostMenu.parent[HOST_MENU_STATS_FILE] = HOST_MENU_STATS_LIST;
-    add_option(HOST_MENU_STATS_FILE, "Load", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               load_selected_stats);
-    add_option(HOST_MENU_STATS_FILE, "Delete", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               delete_selected_stats);
+    memset(&hostMenu, 0, sizeof(hostMenu));
+    hostMenu.current = HOST_MENU_MAIN;
+    hostMenu.kickClient = -1;
+    hostMenu.lobbyKickMember = -1;
+    hostMenu.showControls = true;
+    hostMenu.antiGodClasses = true;
+    hostMenu.friendsAsParty = true;
+    hostMenu.playersToStart = 4;
+    hostMenu.maxPlayers = 12;
+
+    tabs = mpTabs;
+    tabCount = sizeof(mpTabs) / sizeof(*mpTabs);
+    init_main_tab();
+    init_patches_tab();
+    init_account_tab();
+    init_settings_tab();
+    init_players_tab();
     return 0;
 }

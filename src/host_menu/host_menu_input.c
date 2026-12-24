@@ -98,7 +98,7 @@ static int tab_index(int m) {
     while (!is_tab(m)) {
         m = hostMenu.parent[m];
     }
-    for (int i = 0; i < TAB_COUNT; i++) {
+    for (int i = 0; i < tabCount; i++) {
         if (tabs[i] == m) {
             return i;
         }
@@ -128,7 +128,7 @@ static bool waitRelease;
 
 /** Next (+1) or previous (-1) tab, wrapping around. */
 static void switch_tab(int m, int step) {
-    int i = (tab_index(m) + step + TAB_COUNT) % TAB_COUNT;
+    int i = (tab_index(m) + step + tabCount) % tabCount;
     hostMenu.current = tabs[i];
 }
 
