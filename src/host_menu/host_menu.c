@@ -894,9 +894,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         }
     }
 
-    // Party functions crash off the main thread, so start the migration here. grabHost
-    // keeps the nomination hook self-preferring until the local player is host or the
-    // lobby is gone.
+    // Party functions crash off the main thread, so start the migration here.
     if (hostMenu.forceMigrationPending) {
         if (Sys_IsMainThread()) {
             hostMenu.forceMigrationPending = false;
@@ -908,10 +906,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
                 "Menu_PaintAll is not on the main thread, Force Migration is waiting.");
         }
     }
-    if (hostMenu.grabHost && (host_menu_party_is_local_host(T5_LobbyParty) ||
-                              !host_menu_party_active(T5_LobbyParty))) {
-        hostMenu.grabHost = false;
-    }
+    keep_host_update();
 
     // Messages left over from a match the host never spawned in name its players. Kept
     // while a server runs, so the ones queued during the host's loading screen survive.

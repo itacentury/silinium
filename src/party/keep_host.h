@@ -30,5 +30,10 @@ bool keep_host_available();
  * Does nothing outside a public online lobby: a migration ends any other party.
  */
 void keep_host_force_migration();
+/**
+ * Disarms the vote of Force Migration once its migration is over, so it can't take the
+ * host in a later one. Main thread, every frame.
+ */
+void keep_host_update();
 
 #endif /* KEEP_HOST_H */

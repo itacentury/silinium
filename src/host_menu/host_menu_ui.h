@@ -93,8 +93,6 @@ typedef struct HostMenu {
     char originalName[33];
 
     bool forceHost;
-    bool grabHost;  ///< armed by Force Migration; the nomination hook self-prefers the
-                    ///< local member while set
     bool depatchBounces;
     bool uavShowsGhost;  ///< enemies with Ghost on the own minimap during a UAV
     bool prestigeUnlocks;
