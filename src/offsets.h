@@ -276,6 +276,9 @@
                               // (verified in game)
 #define T5_PartyHostIndexOffset 0x5668 // int, member index of the host. The start of a vote (0x2187F8, 0x2184F8) doesn't
                                        // write it (static)
+#define T5_PartyMigratingOffset 0x8 // byte, a vote for a new host is running, no matter who started it. Set at 0x21856C, cleared
+                                    // by the new host's partystate (0x20031C), the timeout (0x2196D0) and leaving
+                                    // (0x1F9A70). The host checks it before it starts a vote (0x20F4C8). Traced statically
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, 0 during a match (static, unverified). A migration never
                                      // finishes while it is 0 (0x218CC4)

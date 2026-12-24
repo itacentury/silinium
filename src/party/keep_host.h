@@ -39,8 +39,8 @@ bool keep_host_available();
  * Starts a host migration as a member and votes for the local player. Main thread.
  *
  * Does nothing outside a public online lobby: a migration ends any other party. Also does
- * nothing while the vote it started is still running, or if the host announced Silinium's
- * Force Host, which would win the vote.
+ * nothing while a vote is running, no matter who started it, or if the host announced
+ * Silinium's Force Host, which would win the vote.
  */
 void keep_host_force_migration();
 /**

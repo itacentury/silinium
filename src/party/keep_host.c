@@ -11,6 +11,7 @@
 #include "party/party_map.h"
 
 #define PARTY_WANTS_MIGRATION(party) (*(uint8_t*)((party) + T5_PartyWantsMigrationOffset))
+#define PARTY_MIGRATING(party) (*(uint8_t*)((party) + T5_PartyMigratingOffset))
 #define PARTY_HOST_INDEX(party) (*(int*)((party) + T5_PartyHostIndexOffset))
 #define PARTY_RUNNING(party) (*(int*)((party) + T5_PartyRunningOffset))
 
@@ -201,8 +202,9 @@ void keep_host_force_migration() {
                "Force Migration: only as a member of a public online lobby, skipped.");
         return;
     }
-    // Another start clears all nominations and restarts the game's migration timer.
-    if (grabHost) {
+    // Another start clears all nominations and restarts the game's migration timer. The
+    // vote may be another console's; the own one can stay armed after the game's ended.
+    if (grabHost || PARTY_MIGRATING(T5_LobbyParty)) {
         printf(T5WARNING "Force Migration: a vote is already running, skipped.");
         return;
     }
