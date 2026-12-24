@@ -261,6 +261,10 @@ static void draw_footer(float left, float width, float footerTop, const char* co
 static void draw_spaced_text(const char* text, void* textFont, float x, float y,
                              float scale, float spacing, const float* color);
 
+// host_menu_osk.c
+static void osk_open(const char16* title, const char16* preset, int maxLength,
+                     KeyboardCallback_t callback);
+
 // host_menu_overlay.c
 static sys_lwmutex_t statusMutex;
 static void show_status(const char* text);

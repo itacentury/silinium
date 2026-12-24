@@ -813,12 +813,22 @@ static void run_mp_frame(bool inGame) {
     friend_party_refresh(inGame);
 }
 
-static void run_name_changes(bool inGame) {
-    // Keyboards stay pending until the game's previous one is unloaded.
-    if (hostMenu.changeNamePending && game_keyboard_closed()) {
+/** Keyboards stay pending until the previous one is unloaded. */
+static void run_change_name(bool inGame) {
+    if (!hostMenu.changeNamePending) {
+        return;
+    }
+    if (isMultiplayer && game_keyboard_closed()) {
         hostMenu.changeNamePending = false;
         open_name_keyboard(inGame);
+    } else if (!isMultiplayer && host_menu_ui_osk_idle()) {
+        hostMenu.changeNamePending = false;
+        host_menu_ui_open_name_keyboard();
     }
+}
+
+static void run_name_changes(bool inGame) {
+    run_change_name(inGame);
     if (hostMenu.resetNamePending) {
         hostMenu.resetNamePending = false;
         local_name_reset();
@@ -987,6 +997,8 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     run_unban_all();
     if (isMultiplayer) {
         run_mp_frame(inGame);
+    } else {
+        host_menu_ui_osk_update();
     }
     run_name_changes(inGame);
     run_max_players(inGame);

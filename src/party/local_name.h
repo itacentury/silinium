@@ -3,7 +3,7 @@
 
 /**
  * @file local_name.h
- * @brief Change Name and Reset Name of the host menu (MP only).
+ * @brief Change Name and Reset Name of the host menu.
  *
  * Renames the local players in the hosted parties' member lists (sent to the members
  * right away in a private match lobby) and, in game, through the userinfo. Call it on the
