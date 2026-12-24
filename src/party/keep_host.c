@@ -23,6 +23,21 @@
 // party_maxMigrationTime (10 s): the game ends the vote by then.
 #define FORCE_MIGRATION_TIMEOUT_US (10 * 1000 * 1000)
 
+// Own party message, "0" is the id of the LobbyParty. The game's message tables skip
+// names they don't know (0x1EBC70, 0x203AD8, 0x216368); the end of that path is not
+// traced.
+#define FORCE_HOST_MESSAGE "0siliniumhost"
+#define FORCE_HOST_ANNOUNCE_INTERVAL_US (2 * 1000 * 1000)
+
+#define PARTY_SESSION(party) (*(uint32_t*)((party) + T5_PartySessionOffset))
+#define SESSION_LOCAL_CLIENT(session) \
+    (*(int*)((session) + T5_PartySessionLocalClientOffset))
+#define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
+    (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
+#define PARTY_MEMBER_ADDRESS(party, i) \
+    (*(uint32_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressOffset))
+#define PARTY_ADDRESS_TYPE_LOCAL 2
+
 // The vote Force Migration started. Main thread only.
 static bool grabHost;
 static system_time_t grabStartTime;
@@ -38,7 +53,42 @@ static bool is_local_member(int party, int index) {
            Live_IsLocalXuid(PARTY_MEMBER_XUID(party, index));
 }
 
-void keep_host_update() {
+/** Tells the members that a Force Migration can't win. Repeated, packets may get lost. */
+static void announce_force_host() {
+    static bool announcing;
+    static system_time_t lastAnnounceTime;
+    if (!Sys_IsMainThread()) {
+        return;
+    }
+    if (!should_keep_host(T5_LobbyParty) || !host_menu_party_active(T5_LobbyParty) ||
+        !PARTY_RUNNING(T5_LobbyParty) || !Com_IsPublicOnlineGame()) {
+        announcing = false;
+        return;
+    }
+    system_time_t now = sys_time_get_system_time();
+    if (announcing && now - lastAnnounceTime < FORCE_HOST_ANNOUNCE_INTERVAL_US) {
+        return;
+    }
+    uint32_t session = PARTY_SESSION(T5_LobbyParty);
+    if (!session) {
+        return;
+    }
+    if (!announcing) {
+        announcing = true;
+        printf(T5INFO "Keep Host: announcing Force Host to the lobby.");
+    }
+    lastAnnounceTime = now;
+    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+        if (!PARTY_MEMBER_USED(T5_LobbyParty, i) ||
+            PARTY_MEMBER_ADDRESS_TYPE(T5_LobbyParty, i) == PARTY_ADDRESS_TYPE_LOCAL) {
+            continue;
+        }
+        Party_SendMessage(session, SESSION_LOCAL_CLIENT(session), i,
+                          PARTY_MEMBER_ADDRESS(T5_LobbyParty, i), FORCE_HOST_MESSAGE);
+    }
+}
+
+static void expire_force_migration() {
     if (!grabHost) {
         return;
     }
@@ -56,6 +106,11 @@ void keep_host_update() {
         grabHost = false;
         printf(T5INFO "Force Migration: vote disarmed, %s.", reason);
     }
+}
+
+void keep_host_update() {
+    announce_force_host();
+    expire_force_migration();
 }
 
 void Party_StartHostMigration_Hook(int party) {
@@ -82,7 +137,7 @@ void Party_StartHostMigration_Hook(int party) {
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
     // A frame may not have been painted since the vote expired.
-    keep_host_update();
+    expire_force_migration();
     if (should_keep_host(party)) {
         nominee = PARTY_HOST_INDEX(party);
         preferred = 1;
@@ -104,7 +159,7 @@ bool keep_host_available() { return installed; }
 
 void keep_host_force_migration() {
     // Runs before the update of the frame, an expired vote must not block a new one.
-    keep_host_update();
+    expire_force_migration();
     if (!installed || !host_menu_party_active(T5_LobbyParty) ||
         !PARTY_RUNNING(T5_LobbyParty) || host_menu_party_is_local_host(T5_LobbyParty) ||
         !Com_IsPublicOnlineGame()) {
@@ -124,6 +179,7 @@ void keep_host_force_migration() {
 }
 
 int keep_host_init() {
+    t5nmi(Party_SendMessage);
     t5nmhi(Party_StartHostMigration);
     t5nmhi(Party_SendNomination);
     int res;

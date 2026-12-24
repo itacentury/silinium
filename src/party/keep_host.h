@@ -21,6 +21,10 @@ t5nhd(void, Party_SendNomination,
       (int party, int localClientNum, int nominee, int preferred, int bandwidth,
        int natType, int flag));
 
+t5nd(bool, Party_SendMessage,
+     (uint32_t session, int localClientNum, int memberIndex, uint32_t memberAddress,
+      const char* text));
+
 /** Installs the hooks. Returns the negative hook error. */
 int keep_host_init();
 /** Both hooks are installed. Force Migration needs them, it calls one's trampoline. */
@@ -33,8 +37,8 @@ bool keep_host_available();
  */
 void keep_host_force_migration();
 /**
- * Disarms the vote of Force Migration once its migration is over, so it can't take the
- * host in a later one. Main thread, every frame.
+ * Announces Force Host to the lobby, and disarms the vote of Force Migration once its
+ * migration is over, so it can't take the host in a later one. Main thread, every frame.
  */
 void keep_host_update();
 

@@ -293,6 +293,12 @@
 // starts with preferred 0 (0x2184F8) and nominates -1 if it rates the console as a bad host (0x2185B4). natType is 1
 // (open) to 3, or 0 without connection info (0x68FDA0). Traced statically, all names inferred.
 #define T5_Party_SendNomination 0x2164C8
+// (session, localClientNum, memberIndex, memberAddress, text) sends a party message ("<party id><name> <args>") to one
+// member, memberAddress is its +0x74. findbest (0x218838) goes to every member with a status above 2 and an address type
+// other than 2 this way. Traced statically, all names inferred, MP-only.
+#define T5_Party_SendMessage 0x1E13C8
+#define T5_PartySessionOffset 0x0 // pointer to the session, + 0x7B0: its local client (int)
+#define T5_PartySessionLocalClientOffset 0x7B0
 // (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
 // connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
 // fallback trigger for Force Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
@@ -307,6 +313,8 @@
                                       // bytes, the COD points follow at +0x64. I_strncpyz'd with 5 by NetMsg_clan
                                       // (0x212918), 4 bytes are sent
 #define T5_PartyMemberClanSize 8
+#define T5_PartyMemberAddressTypeOffset 0x68 // int, 2 is skipped when sending (0x218864), probably the local console
+#define T5_PartyMemberAddressOffset 0x74 // uint32, passed to T5_Party_SendMessage
 #define T5_PartyMemberClanFeatureOffset 0xF8 // int, clan tag feature index (mp/clantagfeatures.csv), read at 0x222AA4
 // Set from the party message "rank <rankId> <prestige> <codpoints>" (sent at 0x1FB768, handled at 0x2122F0)
 #define T5_PartyMemberRankOffset 0xC8 // int, rankId (level - 1)
