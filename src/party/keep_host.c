@@ -17,6 +17,7 @@
 #define PARTY_SETTINGS_SLOTS(settings) (*(int*)((settings) + T5_PartySettingsSlotsOffset))
 #define PARTY_SETTINGS_EXTRA_SLOTS(settings) \
     (*(int*)((settings) + T5_PartySettingsExtraSlotsOffset))
+#define PARTY_MIGRATING(party) (*(uint8_t*)((party) + T5_PartyMigratingOffset))
 #define PARTY_RUNNING(party) (*(int*)((party) + T5_PartyRunningOffset))
 
 // No nominee can beat them in a tie-break, so Force Host also wins against one another
@@ -249,8 +250,9 @@ void keep_host_force_migration() {
                "Force Migration: only as a member of a public online lobby, skipped.");
         return;
     }
-    // Another start clears all nominations and restarts the game's migration timer.
-    if (grabHost) {
+    // Another start clears all nominations and restarts the game's migration timer. The
+    // vote may be another console's; the own one can stay armed after the game's ended.
+    if (grabHost || PARTY_MIGRATING(T5_LobbyParty)) {
         printf(T5WARNING "Force Migration: a vote is already running, skipped.");
         return;
     }
