@@ -13,9 +13,10 @@
 #define PARTY_HOST_INDEX(party) (*(int*)((party) + T5_PartyHostIndexOffset))
 #define PARTY_RUNNING(party) (*(int*)((party) + T5_PartyRunningOffset))
 
-// Better than any real value in every tie-break, so Force Host also beats a nominee
-// another console sends with preferred = 1.
-#define KEEP_HOST_NAT_TYPE (-1)
+// No nominee can beat them in a tie-break, so Force Host also wins against one another
+// console sends with preferred = 1. NAT type 0 is what the game's getter (0x68FDA0)
+// returns without connection info; real ones are 1 to 3, lower wins.
+#define KEEP_HOST_NAT_TYPE 0
 #define KEEP_HOST_FLAG 1
 #define KEEP_HOST_BANDWIDTH 0x7FFFFFFF
 
