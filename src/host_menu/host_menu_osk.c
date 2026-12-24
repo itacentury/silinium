@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/memory.h>
+#include <sys/sys_time.h>
 #include <sysutil/sysutil_common.h>
 #include <sysutil/sysutil_oskdialog.h>
 
@@ -19,18 +20,26 @@
 /** The game only registers a callback in slot 0 (0x37A2F8). */
 #define OSK_CALLBACK_SLOT 1
 #define OSK_TEXT_MAX 32
+/** How long a finished dialog may take to unload, as for MP's keyboard. */
+#define OSK_UNLOAD_TIMEOUT_US (2 * 1000 * 1000)
 
 typedef enum OskState { OSK_IDLE, OSK_OPEN, OSK_FINISHED, OSK_UNLOADING } OskState;
 
 static OskState oskState;
+static system_time_t oskFinishedAt;
+/** The last error of the unload call, so a retry every frame doesn't fill the log. */
+static int oskUnloadError;
 static KeyboardCallback_t oskCallback;
 /** Filled by the unload call, as in the game. */
 static char16 oskText[OSK_TEXT_MAX + 1];
 
 static void osk_sysutil_callback(uint64_t status, uint64_t param, void* userdata) {
     if (status == CELL_SYSUTIL_OSKDIALOG_FINISHED && oskState == OSK_OPEN) {
+        oskFinishedAt = sys_time_get_system_time();
+        oskUnloadError = CELL_OK;
         oskState = OSK_FINISHED;
-    } else if (status == CELL_SYSUTIL_OSKDIALOG_UNLOADED) {
+    } else if (status == CELL_SYSUTIL_OSKDIALOG_UNLOADED && oskState == OSK_UNLOADING) {
+        // Only then: after the time limit a late one could hit a newly opened dialog.
         oskState = OSK_IDLE;
     }
 }
@@ -72,7 +81,10 @@ static void osk_open(const char16* title, const char16* preset, int maxLength,
     oskState = OSK_OPEN;
 }
 
-/** The dialog stays loaded until its text was fetched, this also unloads it. */
+/**
+ * The dialog stays loaded until its text was fetched, this also unloads it. If that fails
+ * the state stays finished, so the next frame tries again.
+ */
 static void osk_finish() {
     memset(oskText, 0, sizeof(oskText));
     CellOskDialogCallbackReturnParam output = {
@@ -80,16 +92,32 @@ static void osk_finish() {
         .numCharsResultString = OSK_TEXT_MAX,
         .pResultString = oskText,
     };
-    oskState = OSK_UNLOADING;
     int res = cellOskDialogUnloadAsync(&output);
     if (res != CELL_OK) {
-        printf(T5ERROR "On-screen keyboard not unloaded (0x%08X).", res);
-        oskState = OSK_IDLE;
+        if (res != oskUnloadError) {
+            printf(T5ERROR "On-screen keyboard not unloaded (0x%08X).", res);
+            oskUnloadError = res;
+        }
         return;
     }
+    oskState = OSK_UNLOADING;
     if (output.result == CELL_OSKDIALOG_INPUT_FIELD_RESULT_OK) {
         oskCallback(0, oskText, OSK_TEXT_MAX);
     }
+}
+
+/** Without a limit a dialog that never unloads would keep every later one pending. */
+static void osk_check_timeout() {
+    if ((oskState != OSK_FINISHED && oskState != OSK_UNLOADING) ||
+        sys_time_get_system_time() - oskFinishedAt < OSK_UNLOAD_TIMEOUT_US) {
+        return;
+    }
+    printf(T5WARNING "On-screen keyboard stuck in state %i, treated as closed.",
+           oskState);
+    if (oskState == OSK_FINISHED) {
+        show_status("Keyboard could not be closed");
+    }
+    oskState = OSK_IDLE;
 }
 
 void host_menu_ui_osk_update() {
@@ -100,4 +128,5 @@ void host_menu_ui_osk_update() {
     if (oskState == OSK_FINISHED) {
         osk_finish();
     }
+    osk_check_timeout();
 }
