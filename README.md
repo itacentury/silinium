@@ -1,6 +1,6 @@
 # Silinium
 
-Silinium by Century is a PS3 module for Call of Duty: Black Ops 1 (multiplayer and zombies). It loads custom game scripts, lets modded hosts play with others by patching the script checksums, and adds a host menu and protections in multiplayer.
+Silinium by Century is a PS3 module for Call of Duty: Black Ops 1 (multiplayer and zombies). It loads custom game scripts, lets modded hosts play with others by patching the script checksums, and adds a host menu and, in multiplayer, protections.
 
 It is a fork of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader) by iMCSx.
 
@@ -13,7 +13,7 @@ It is a fork of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader) by iMCSx.
 ## Features
 * [Mod loader](FEATURES.md#mod-loader): replaces game scripts with the files of a mod and patches their checksums (MP and ZM).
 * [GSC functions](FEATURES.md#gsc-functions): `setmemory` and `callkeyboard` for the scripts of a mod.
-* [Host menu](FEATURES.md#host-menu): host options, patches, account tools and player management (MP only).
+* [Host menu](FEATURES.md#host-menu): host options, patches, account tools and player management (MP; ZM with [fewer options](FEATURES.md#host-menu-in-zombies)).
 * [Always on in multiplayer](FEATURES.md#always-on-in-multiplayer): host protections, the wager HUD fix (`xblive_wagermatch`), no restrictions on class names and the clan tag, variable zoom, friends menu fix and notifications.
 * [Anti-Freeze](FEATURES.md#anti-freeze): blocks the "Freeze PS3" options of RTM tools (MP only).
 
@@ -50,7 +50,7 @@ A mod is a folder with game scripts in `/dev_hdd0/tmp/Silinium/mp` (multiplayer)
 
 * **Replacing scripts:** each file replaces the game script (GSC/CSC) with the same path, here `maps/mp/gametypes/_clientids.gsc`. The game starts the replaced scripts itself, there is no `main.gsc` entry point. New files are loaded when a replaced script includes them. Other rawfiles such as `.cfg` files, string tables or menus are not replaced.
 * **Lowercase names:** folder and file names inside the mod must be lowercase, because the game requests them that way and the PS3 HDD is case-sensitive.
-* **One mod at a time:** keep only one `.mod` file per mode. With several, the alphabetically first one is used and a warning is logged. In multiplayer you can switch the mod in the lobby with the host menu (SETTINGS → Change Mod, see [FEATURES.md](FEATURES.md#host-menu)), which renames the `.mod` files for you.
+* **One mod at a time:** keep only one `.mod` file per mode. With several, the alphabetically first one is used and a warning is logged. You can switch the mod in the lobby with the host menu (SETTINGS → Change Mod, see [FEATURES.md](FEATURES.md#host-menu)), which renames the `.mod` files for you.
 * **Hosting and joining:** server scripts (GSC) are only replaced in games you host. In someone else's game the stock ones are kept, so a broken server script or a missing checksum entry can't stop you from joining. Client scripts (CSC) run on every console and are always replaced.
 
 [`tmp/Silinium`](tmp/Silinium) has an example for each mode: MP replaces `maps/mp/gametypes/_clientids.gsc`, ZM replaces `maps/_zombiemode_user.gsc` (an empty stub in the stock game that every zombies map calls; this example is not yet tested on console).
