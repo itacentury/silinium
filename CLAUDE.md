@@ -95,7 +95,9 @@ folders use the path relative to `src/`.
   the good-host check (0x697B20) passes, because `Party_StayHost` ends the lobby after a won
   vote if it fails. `force_host()` in `host_menu_options.c` skips its NAT type, bandwidth
   and allow-host checks, and the migration `SV_ServerThread` starts when most players lag
-  out. The host ratio and a running Demonware connection are still checked.
+  out. The host ratio and a running Demonware connection are still checked. Also runs Force
+  Migration: as a member it starts a migration and votes for the local player, for 10
+  seconds at most.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).

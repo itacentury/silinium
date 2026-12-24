@@ -108,7 +108,8 @@ static bool is_good_host(int party) {
  * won vote if it rates the host as a bad host. The Force Host patches skip the NAT type,
  * the bandwidth and the allow-host byte a server lag clears (T5_GoodHost_*Patch); if it
  * still fails (bad host ratio, no Demonware connection), Keep Host sends the original
- * vote, so another player can take the lobby over instead of it ending.
+ * vote, so another player can take the lobby over instead of it ending. A member that
+ * wins isn't rated: Party_StayHost only rates a console that already hosts (0x21627C).
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {

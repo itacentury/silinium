@@ -3,7 +3,8 @@
 
 /**
  * @file keep_host.h
- * @brief Keeps the local player host of the lobby while Force Host is on (MP only).
+ * @brief Keeps the local player host of the lobby while Force Host is on, and takes the
+ *        host as a member with Force Migration (MP only).
  *
  * The game marks every new lobby for a host migration: once enough players are there, the
  * host asks all members for a better host before the countdown starts. A member that
