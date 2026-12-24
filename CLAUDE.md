@@ -97,7 +97,9 @@ folders use the path relative to `src/`.
   and allow-host checks, and the migration `SV_ServerThread` starts when most players lag
   out. The host ratio and a running Demonware connection are still checked. Also runs Force
   Migration: as a member it starts a migration and votes for the local player, for 10
-  seconds at most.
+  seconds at most. A host with Force Host announces it to a public lobby with its own
+  party message (`0siliniumhost`) while the good-host check passes; a member that got it
+  doesn't start the migration.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).
