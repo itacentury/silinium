@@ -73,9 +73,8 @@ void Party_StartHostMigration_Hook(int party) {
  * Migration votes for the local member when it armed a grab, so it wins the migration it
  * started; only the own nomination is boosted, since the hook also fires when the console
  * re-broadcasts a nominee adopted from others. Unmodded consoles compare preferred first
- * as well, so they take the boosted nominee over too. A console the game rates as a bad
- * host would still end the lobby after the won vote; T5_StayHost_Patch (applied with
- * Force Host) prevents that.
+ * as well, so they take the boosted nominee over too. A member that wins doesn't need
+ * T5_StayHost_Patch: Party_StayHost only rates a console that already hosts (0x21627C).
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
