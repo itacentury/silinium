@@ -1241,9 +1241,10 @@ void host_menu_report_client(int clientNum, const char* name, HostMenuReport rep
 }
 
 /**
- * Zombies' scripts don't know "endround", they end a game on level's "end_game" notify
- * (GAME OVER, then back to the lobby). Like the game's own Scr_NotifyNum (0x5BD5E8) a
- * notify without parameters passes a stack entry of the type VM_Notify stops at. Runs in
+ * Zombies' scripts don't know "endround", they end a game on a notify on level (GAME
+ * OVER, then back to the lobby): "end_game", in Dead Ops Arcade "end_the_game" (names
+ * from the PC version's scripts). Like the game's own Scr_NotifyNum (0x5BD5E8) a notify
+ * without parameters passes a stack entry of the type VM_Notify stops at. Runs in
  * ClientCommand, so on the thread the server's scripts run on.
  */
 static void notify_end_game() {
@@ -1252,13 +1253,16 @@ static void notify_end_game() {
         printf(T5WARNING "End Game: no level object.");
         return;
     }
+    const char* map = Dvar_GetString("mapname");
+    bool isDeadOps = map && strcmp(map, "zombietron") == 0;
+    const char* notify = isDeadOps ? "end_the_game" : "end_game";
     struct {
         int value;
         int type;
     } top = {0, T5_VarTypePrecodePos};
     VM_Notify(SCRIPTINSTANCE_SERVER, levelId,
-              SL_GetString("end_game", 1, SCRIPTINSTANCE_SERVER), &top);
-    printf(T5INFO "End Game: notified level %u.", levelId);
+              SL_GetString(notify, 1, SCRIPTINSTANCE_SERVER), &top);
+    printf(T5INFO "End Game: sent %s to level %u.", notify, levelId);
 }
 
 /** End Game sends the same command as in MP, the stock scripts never see it. */
