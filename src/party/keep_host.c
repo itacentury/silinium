@@ -47,6 +47,8 @@
     (*(uint32_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressOffset))
 #define PARTY_ADDRESS_TYPE_LOCAL 2
 
+static bool installed;  ///< both hooks a vote needs
+
 // The vote Force Migration started. Main thread only.
 static bool grabHost;
 static system_time_t grabStartTime;
@@ -99,10 +101,11 @@ static void announce_force_host() {
     if (!Sys_IsMainThread()) {
         return;
     }
-    // Keep Host sends the original vote if the game rates this console as a bad host.
-    if (!should_keep_host(T5_LobbyParty) || !host_menu_party_active(T5_LobbyParty) ||
-        !PARTY_RUNNING(T5_LobbyParty) || !Com_IsPublicOnlineGame() ||
-        !is_good_host(T5_LobbyParty)) {
+    // Without the hooks, or if the game rates this console as a bad host (Keep Host then
+    // sends the original vote), Force Host may lose the vote, so it must not block one.
+    if (!installed || !should_keep_host(T5_LobbyParty) ||
+        !host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty) ||
+        !Com_IsPublicOnlineGame() || !is_good_host(T5_LobbyParty)) {
         announcing = false;
         return;
     }
@@ -235,8 +238,6 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
     Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
                                     natType, flag);
 }
-
-static bool installed;
 
 bool keep_host_available() { return installed; }
 
