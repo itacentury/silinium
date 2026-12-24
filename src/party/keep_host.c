@@ -19,15 +19,10 @@ static bool should_keep_host(int party) {
     return hostMenu.forceHost && host_menu_party_is_local_host(party);
 }
 
-/** The party member slot of the local player, or -1 if this console holds none. */
-static int local_member_index(int party) {
-    for (int i = 0; i < T5_PartyMaxMembers; i++) {
-        if (PARTY_MEMBER_USED(party, i) &&
-            Live_IsLocalXuid(PARTY_MEMBER_XUID(party, i))) {
-            return i;
-        }
-    }
-    return -1;
+/** The index may be -1, the game's nominee if it rates the console as a bad host. */
+static bool is_local_member(int party, int index) {
+    return index >= 0 && index < T5_PartyMaxMembers && PARTY_MEMBER_USED(party, index) &&
+           Live_IsLocalXuid(PARTY_MEMBER_XUID(party, index));
 }
 
 void Party_StartHostMigration_Hook(int party) {
@@ -62,7 +57,7 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
         bandwidth = KEEP_HOST_BANDWIDTH;
         printf(T5INFO "Keep Host: voting for the local player as host.");
     } else if (hostMenu.grabHost && !host_menu_party_is_local_host(party) &&
-               nominee == local_member_index(party)) {
+               is_local_member(party, nominee)) {
         preferred = 1;
         printf(T5INFO "Force Migration: voting for the local player as host.");
     }
