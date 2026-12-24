@@ -28,6 +28,21 @@
 // party_maxMigrationTime (10 s): the game ends the vote by then.
 #define FORCE_MIGRATION_TIMEOUT_US (10 * 1000 * 1000)
 
+// Own party message, "0" is the id of the LobbyParty. The game's message tables skip
+// names they don't know (0x1EBC70, 0x203AD8, 0x216368); the end of that path is not
+// traced.
+#define FORCE_HOST_MESSAGE "0siliniumhost"
+#define FORCE_HOST_ANNOUNCE_INTERVAL_US (2 * 1000 * 1000)
+
+#define PARTY_SESSION(party) (*(uint32_t*)((party) + T5_PartySessionOffset))
+#define SESSION_LOCAL_CLIENT(session) \
+    (*(int*)((session) + T5_PartySessionLocalClientOffset))
+#define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
+    (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
+#define PARTY_MEMBER_ADDRESS(party, i) \
+    (*(uint32_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressOffset))
+#define PARTY_ADDRESS_TYPE_LOCAL 2
+
 // The vote Force Migration started. Main thread only.
 static bool grabHost;
 static system_time_t grabStartTime;
@@ -55,7 +70,57 @@ static int local_host_member(int party) {
     return is_local_member(party, member) ? member : -1;
 }
 
-void keep_host_update() {
+/**
+ * Whether Party_StayHost would keep the lobby after a won vote: the same check with the
+ * same arguments, after the Force Host patches.
+ */
+static bool is_good_host(int party) {
+    int settings = PARTY_SETTINGS(party);
+    if (!settings) {
+        return false;
+    }
+    int slots = PARTY_SETTINGS_SLOTS(settings) + PARTY_SETTINGS_EXTRA_SLOTS(settings);
+    return Live_IsGoodHost(PARTY_SETTINGS_CONTROLLER(settings), slots);
+}
+
+/** Tells the members that a Force Migration can't win. Repeated, packets may get lost. */
+static void announce_force_host() {
+    static bool announcing;
+    static system_time_t lastAnnounceTime;
+    if (!Sys_IsMainThread()) {
+        return;
+    }
+    // Keep Host sends the original vote if the game rates this console as a bad host.
+    if (!should_keep_host(T5_LobbyParty) || !host_menu_party_active(T5_LobbyParty) ||
+        !PARTY_RUNNING(T5_LobbyParty) || !Com_IsPublicOnlineGame() ||
+        !is_good_host(T5_LobbyParty)) {
+        announcing = false;
+        return;
+    }
+    system_time_t now = sys_time_get_system_time();
+    if (announcing && now - lastAnnounceTime < FORCE_HOST_ANNOUNCE_INTERVAL_US) {
+        return;
+    }
+    uint32_t session = PARTY_SESSION(T5_LobbyParty);
+    if (!session) {
+        return;
+    }
+    if (!announcing) {
+        announcing = true;
+        printf(T5INFO "Keep Host: announcing Force Host to the lobby.");
+    }
+    lastAnnounceTime = now;
+    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+        if (!PARTY_MEMBER_USED(T5_LobbyParty, i) ||
+            PARTY_MEMBER_ADDRESS_TYPE(T5_LobbyParty, i) == PARTY_ADDRESS_TYPE_LOCAL) {
+            continue;
+        }
+        Party_SendMessage(session, SESSION_LOCAL_CLIENT(session), i,
+                          PARTY_MEMBER_ADDRESS(T5_LobbyParty, i), FORCE_HOST_MESSAGE);
+    }
+}
+
+static void expire_force_migration() {
     if (!grabHost) {
         return;
     }
@@ -75,6 +140,11 @@ void keep_host_update() {
     }
 }
 
+void keep_host_update() {
+    announce_force_host();
+    expire_force_migration();
+}
+
 void Party_StartHostMigration_Hook(int party) {
     if (!should_keep_host(party)) {
         Party_StartHostMigration_Trampoline(party);
@@ -84,19 +154,6 @@ void Party_StartHostMigration_Hook(int party) {
     // too (see T5_PartyWantsMigrationOffset).
     PARTY_WANTS_MIGRATION(party) = 0;
     printf(T5INFO "Keep Host: skipped the search for a better host.");
-}
-
-/**
- * Whether Party_StayHost would keep the lobby after a won vote: the same check with the
- * same arguments, after the Force Host patches.
- */
-static bool is_good_host(int party) {
-    int settings = PARTY_SETTINGS(party);
-    if (!settings) {
-        return false;
-    }
-    int slots = PARTY_SETTINGS_SLOTS(settings) + PARTY_SETTINGS_EXTRA_SLOTS(settings);
-    return Live_IsGoodHost(PARTY_SETTINGS_CONTROLLER(settings), slots);
 }
 
 /**
@@ -117,7 +174,7 @@ static bool is_good_host(int party) {
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
     // A frame may not have been painted since the vote expired.
-    keep_host_update();
+    expire_force_migration();
     if (should_keep_host(party)) {
         int member = local_host_member(party);
         if (member < 0) {
@@ -150,7 +207,7 @@ bool keep_host_available() { return installed; }
 
 void keep_host_force_migration() {
     // Runs before the update of the frame, an expired vote must not block a new one.
-    keep_host_update();
+    expire_force_migration();
     if (!installed || !host_menu_party_active(T5_LobbyParty) ||
         !PARTY_RUNNING(T5_LobbyParty) || host_menu_party_is_local_host(T5_LobbyParty) ||
         !Com_IsPublicOnlineGame()) {
@@ -170,6 +227,7 @@ void keep_host_force_migration() {
 }
 
 int keep_host_init() {
+    t5nmi(Party_SendMessage);
     t5nmhi(Party_StartHostMigration);
     t5nmhi(Party_SendNomination);
     t5nmi(Live_IsGoodHost);
