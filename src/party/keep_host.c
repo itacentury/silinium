@@ -100,11 +100,18 @@ static bool installed;
 bool keep_host_available() { return installed; }
 
 void keep_host_force_migration() {
+    // Runs before the update of the frame, an expired vote must not block a new one.
+    keep_host_update();
     if (!installed || !host_menu_party_active(T5_LobbyParty) ||
         !PARTY_RUNNING(T5_LobbyParty) || host_menu_party_is_local_host(T5_LobbyParty) ||
         !Com_IsPublicOnlineGame()) {
         printf(T5WARNING
                "Force Migration: only as a member of a public online lobby, skipped.");
+        return;
+    }
+    // Another start clears all nominations and restarts the game's migration timer.
+    if (grabHost) {
+        printf(T5WARNING "Force Migration: a vote is already running, skipped.");
         return;
     }
     grabHost = true;
