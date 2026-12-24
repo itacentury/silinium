@@ -14,11 +14,12 @@
 
 #include "defines.h"
 #include "offsets.h"
+#include "t5.h"
 
 // Game memory is accessed by raw offset.
-#define CG_CLIENTINFO_BASE (*(int*)T5_CgClientInfoBase)
-#define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + T5_CgClientNumOffset))
-#define CG_SNAP (*(int*)(CG_CLIENTINFO_BASE + T5_CgSnapOffset))
+#define CG_CLIENTINFO_BASE (*(int*)t5o(CgClientInfoBase))
+#define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + t5o(CgClientNumOffset)))
+#define CG_SNAP (*(int*)(CG_CLIENTINFO_BASE + t5o(CgSnapOffset)))
 #define CG_CLIENT_NAME(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB04))
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
@@ -27,7 +28,7 @@
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientPrestigeOffset))
 #define PLAYLIST_ENTRY(i) (T5_PlaylistEntries + (i) * 0x98)
 #define PARTY_MEMBER(party, i) \
-    ((party) + T5_PartyMembersOffset + (i) * T5_PartyMemberSize)
+    ((party) + t5o(PartyMembersOffset) + (i) * t5o(PartyMemberSize))
 #define PARTY_MEMBER_USED(party, i) (*(unsigned char*)PARTY_MEMBER(party, i) > 2)
 #define PARTY_MEMBER_XUID(party, i) \
     (*(uint64_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberXuidOffset))
@@ -43,8 +44,9 @@
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberRankOffset))
 #define PARTY_MEMBER_PRESTIGE(party, i) \
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberPrestigeOffset))
-#define PARTY_BAN_NAME(i) \
-    ((const char*)(T5_LobbyParty + T5_PartyBanListOffset + (i) * T5_PartyBanEntrySize))
+#define PARTY_BAN_NAME(i)                                      \
+    ((const char*)(t5o(LobbyParty) + t5o(PartyBanListOffset) + \
+                   (i) * T5_PartyBanEntrySize))
 #define UI_OPEN_MENU_COUNT(uiContext) \
     (*(int*)((char*)(uiContext) + T5_UiOpenMenuCountOffset))
 #define UI_MENU_STACK_ENTRY(uiContext, i) \
@@ -56,9 +58,9 @@
  * 0 while no server runs, but not only then: a non-host in a match has it set too (seen
  * on the console). Whether the local machine hosts is sv_running.
  */
-#define SV_CLIENTS (*(int*)T5_SvClients)
-#define SV_CLIENT(i) (SV_CLIENTS + (i) * T5_ClientSize)
-#define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
+#define SV_CLIENTS (*(int*)t5o(SvClients))
+#define SV_CLIENT(i) (SV_CLIENTS + (i) * t5o(ClientSize))
+#define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / t5o(ClientSize))
 #define SV_CLIENT_IN_USE(i) \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
 /**
@@ -78,6 +80,8 @@
     (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 
 #define HOST_MENU_MAX_CLIENTS 18
+/** Player slots of a match and a party: 18 in MP, 4 in zombies. */
+#define HOST_MENU_CLIENTS t5o(PartyMaxMembers)
 
 typedef unsigned short char16;  // the game's keyboard uses UTF-16 strings
 typedef void (*KeyboardCallback_t)(int localClientNum, const char16* text, int length);

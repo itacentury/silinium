@@ -33,11 +33,11 @@ void init_offsets() {
     t5ni(Hunk_AllocateTempMemoryHigh);
 }
 
-/** MP natives used by both the anti-freeze and the host menu, set before either inits. */
-static void init_mp_offsets() {
-    t5nmi(SV_Cmd_ArgvBuffer);
-    t5nmi(Material_RegisterHandle);
-    t5nmi(I_stricmp);
+/** Natives used by both the anti-freeze and the host menu, set before either inits. */
+static void init_shared_offsets() {
+    t5ni(SV_Cmd_ArgvBuffer);
+    t5ni(Material_RegisterHandle);
+    t5ni(I_stricmp);
 }
 
 int init_hooks() {
@@ -368,7 +368,7 @@ int init_game() {
     // The Host menu and the anti-freeze only exist for MP, the loader keeps running if
     // they fail.
     if (isMultiplayer) {
-        init_mp_offsets();
+        init_shared_offsets();
         notify_init();
         if ((err = anti_freeze_init()) < 0) {
             printf(T5ERROR
