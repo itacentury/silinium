@@ -107,6 +107,13 @@ static bool host_has_force_host() {
                FORCE_HOST_ANNOUNCE_TIMEOUT_US;
 }
 
+/** The host of the next lobby may have the same member index. */
+static void forget_force_host_announcement() {
+    if (!host_menu_party_active(T5_LobbyParty)) {
+        forceHostAnnounced = false;
+    }
+}
+
 /** Takes the announcement of Force Host, but only from the host of the lobby. */
 int Party_DispatchMigrationMessage_Hook(int party, const char* name, int localClientNum,
                                         uint64_t address0, uint64_t address1,
@@ -149,6 +156,7 @@ static void expire_force_migration() {
 
 void keep_host_update() {
     announce_force_host();
+    forget_force_host_announcement();
     expire_force_migration();
 }
 
