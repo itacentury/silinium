@@ -75,6 +75,8 @@
 #define SV_CLIENT_LOOPBACK(i)                                 \
     (*(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset_ZM) == \
      T5_NetAddressTypeLoopback_ZM)
+/** Zombies only. */
+#define SV_CLIENT_NAME(i) ((const char*)(SV_CLIENT(i) + T5_ClientNameOffset_ZM))
 #define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
 /**
  * The session's client table, indexed by client number. Field meanings are unverified,

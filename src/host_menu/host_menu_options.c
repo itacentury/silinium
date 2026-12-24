@@ -24,7 +24,8 @@ HostMenu hostMenu;
 static const HostMenuId mpTabs[TAB_MAX] = {HOST_MENU_MAIN, HOST_MENU_PATCHES,
                                            HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
                                            HOST_MENU_PLAYERS};
-static const HostMenuId zmTabs[] = {HOST_MENU_MAIN, HOST_MENU_SETTINGS};
+static const HostMenuId zmTabs[] = {HOST_MENU_MAIN, HOST_MENU_SETTINGS,
+                                    HOST_MENU_PLAYERS};
 /**
  * The tabs of the running mode in the order of the tab bar, menus without a parent. Set
  * by host_menu_ui_init.
@@ -566,7 +567,7 @@ static void init_settings_tab() {
 
 static void init_players_tab() {
     init_tab(HOST_MENU_PLAYERS, "PLAYERS");
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    for (int i = 0; i < HOST_MENU_CLIENTS; i++) {
         add_option(HOST_MENU_PLAYERS, "", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                    open_player_modal)  // names are drawn live
             ->visible = player_slot_visible;
@@ -601,6 +602,7 @@ static void init_zm_menu() {
     tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
     init_main_tab();
     init_settings_tab();
+    init_players_tab();
 }
 
 int host_menu_ui_init() {

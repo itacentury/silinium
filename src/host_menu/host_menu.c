@@ -386,6 +386,11 @@ static void restore_bans() {
     }
 }
 
+/** That zombies has a text for bans isn't known. */
+static const char* ban_reason() {
+    return isMultiplayer ? "@EXE_PLAYERKICKED_BAN" : "@EXE_PLAYERKICKED";
+}
+
 /**
  * Server commands don't reach the pregame lobby, so the member is removed through the
  * party code. The party and name were taken when the kick was chosen; if either changed
@@ -417,8 +422,7 @@ static void lobby_kick(int party, int member, const char* name, bool ban) {
         }
         remember_ban(memberName);
     }
-    remove_party_member(party, member,
-                        ban ? "@EXE_PLAYERKICKED_BAN" : "@EXE_PLAYERKICKED");
+    remove_party_member(party, member, ban ? ban_reason() : "@EXE_PLAYERKICKED");
 }
 
 /**
@@ -436,7 +440,7 @@ static void enforce_game_party_bans() {
             continue;
         }
         if (Party_IsBanned(PARTY_MEMBER_NAME(party, i))) {
-            remove_party_member(party, i, "@EXE_PLAYERKICKED_BAN");
+            remove_party_member(party, i, ban_reason());
         }
     }
 }
@@ -1079,6 +1083,18 @@ static void run_lobby_frame(void* uiContext) {
     }
 }
 
+static void run_queued_kick() {
+    int kick = hostMenu.kickClient;
+    if (kick == -1) {
+        return;
+    }
+    char buffer[32];
+    sprintf(buffer, (kick & HOST_MENU_KICK_BAN) ? "banClient %i\n" : "clientkick %i\n",
+            kick & ~HOST_MENU_KICK_BAN);
+    Cbuf_AddText(0, buffer);
+    hostMenu.kickClient = -1;
+}
+
 static void run_match_frame() {
     if (isMultiplayer) {
         // The sync belongs to the lobby the menu was opened in.
@@ -1097,6 +1113,9 @@ static void run_match_frame() {
         update_game_keyboard();
         release_closed_keyboard();
         open_requested_keyboard();
+    } else {
+        // MP runs it in the server frame (ClientEndFrame_Hook), which isn't located here.
+        run_queued_kick();
     }
 }
 
@@ -1261,18 +1280,10 @@ bool host_menu_client_command_ok(int clientNum, const char* cmd) {
 
 /** Server frame: runs the queued kick, scorelimit, class check and keyboard requests. */
 void ClientEndFrame_Hook(void* ent, void* a2) {
-    char buffer[64];
-
-    int kick = hostMenu.kickClient;
-    if (kick != -1) {
-        sprintf(buffer,
-                (kick & HOST_MENU_KICK_BAN) ? "banClient %i\n" : "clientkick %i\n",
-                kick & ~HOST_MENU_KICK_BAN);
-        Cbuf_AddText(0, buffer);
-        hostMenu.kickClient = -1;
-    }
+    run_queued_kick();
     if (hostMenu.scorelimitPending) {
         hostMenu.scorelimitPending = false;
+        char buffer[64];
         sprintf(buffer, "set scr_tdm_scorelimit %i\n", host_menu_get_scorelimit());
         Cbuf_AddText(0, buffer);
     }

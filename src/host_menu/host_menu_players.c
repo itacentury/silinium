@@ -4,7 +4,8 @@
  *
  * Which slots are shown (client nums in game, party members in the lobby), the player
  * modal with Kick / Ban, which only queue the kick for host_menu.c, and the drawing of
- * the player rows with clan tag, rank icon and level.
+ * the player rows with clan tag, rank icon and level. In zombies the rows only hold
+ * names, and in game only the host sees them: they come from the server's client table.
  */
 
 #include <ppu_intrinsics.h>
@@ -12,6 +13,7 @@
 #include <string.h>
 
 #include "host_menu_internal.h"
+#include "t5.h"
 
 /**
  * Only the host can act on players: in game the host runs the listen server, in the lobby
@@ -21,13 +23,32 @@ static bool can_manage_players(bool inGame) {
     return inGame ? host_menu_server_running() : host_menu_lobby_party() != 0;
 }
 
+/** Name of client i in the match, "" for an empty slot. */
+static const char* game_client_name(int i) {
+    if (isMultiplayer) {
+        return CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
+    }
+    if (!host_menu_server_running() || !SV_CLIENTS || !SV_CLIENT_IN_USE(i)) {
+        return "";
+    }
+    return SV_CLIENT_NAME(i);
+}
+
+/** The local player's own client in the match, which can't be kicked. */
+static bool is_own_client(int i) {
+    if (isMultiplayer) {
+        return CG_CLIENTINFO_BASE && CG_CLIENTNUM == i;
+    }
+    return SV_CLIENTS && SV_CLIENT_LOOPBACK(i);
+}
+
 /**
  * Whether slot i holds someone: a client num in game, a member index of party in the
  * lobby.
  */
 static bool player_slot_used(int party, bool inGame, int i) {
     if (inGame) {
-        return CG_CLIENTINFO_BASE && *CG_CLIENT_NAME(i);
+        return *game_client_name(i) != 0;
     }
     return party && PARTY_MEMBER_USED(party, i);
 }
@@ -46,10 +67,7 @@ static void open_player_modal() {
         return;
     }
     if (inGame) {
-        if (!player_slot_used(0, true, member)) {
-            return;
-        }
-        if (member == CG_CLIENTNUM) {
+        if (!player_slot_used(0, true, member) || is_own_client(member)) {
             return;
         }
         hostMenu.playerModalParty = 0;
@@ -90,7 +108,7 @@ static void queue_kick(bool ban) {
         return;
     }
     if (inGame) {
-        if (!CG_CLIENTINFO_BASE || member == CG_CLIENTNUM) {
+        if (!player_slot_used(0, true, member) || is_own_client(member)) {
             return;
         }
         // Slot and ban flag share one value, so the game thread never sees one without
@@ -130,7 +148,7 @@ static void ban_selected() {
 /** Only for slots player_slot_used accepts, the list doesn't show the others. */
 static const char* player_name(int party, bool inGame, int i) {
     if (inGame) {
-        return CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
+        return game_client_name(i);
     }
     return PARTY_MEMBER_NAME(party, i);
 }
@@ -214,6 +232,9 @@ static void strip_color_codes(const char* text, int size, char* out, int outSize
  */
 static void player_clan_tag(int party, bool inGame, int i, char* out) {
     out[0] = 0;
+    if (!isMultiplayer) {
+        return;
+    }
     if (inGame) {
         // An empty slot may still hold the tag of whoever left.
         if (!CG_CLIENTINFO_BASE || !*CG_CLIENT_NAME(i)) {
@@ -248,10 +269,14 @@ static void player_clan_tag(int party, bool inGame, int i, char* out) {
 
 /**
  * The rankId (level - 1) and prestige like the lobby list and the scoreboard show them,
- * false for an empty slot. Both are clamped, a modded peer can send any value. The clamp
- * keeps the level in 3 digits; the rank icon lookup clamps further to the table's range.
+ * false for an empty slot and in zombies. Both are clamped, a modded peer can send any
+ * value. The clamp keeps the level in 3 digits; the rank icon lookup clamps further to
+ * the table's range.
  */
 static bool player_rank(int party, bool inGame, int i, int* rank, int* prestige) {
+    if (!isMultiplayer) {
+        return false;
+    }
     if (inGame) {
         if (!CG_CLIENTINFO_BASE || !*CG_CLIENT_NAME(i)) {
             return false;
@@ -319,7 +344,7 @@ static int build_player_rows(int party, bool inGame) {
     // The level column fits at least "50" (the highest level), so it doesn't shrink when
     // the last player with a two digit level leaves.
     float levelWidth = text_width("50", ROW_SCALE);
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    for (int i = 0; i < HOST_MENU_CLIENTS; i++) {
         char* tag = playerTags[i];
         player_clan_tag(party, inGame, i, tag);
         strip_color_codes(tag, CLAN_TAG_MAX, playerPlainTags[i], CLAN_TAG_MAX);
@@ -335,7 +360,7 @@ static int build_player_rows(int party, bool inGame) {
     playerRankColumn = RANK_ICON_SIZE + RANK_GAP + levelWidth + RANK_GAP;
 
     float widest = 0;
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    for (int i = 0; i < HOST_MENU_CLIENTS; i++) {
         if (!player_slot_used(party, inGame, i)) {
             continue;
         }
@@ -349,16 +374,21 @@ static int build_player_rows(int party, bool inGame) {
 }
 
 /**
- * The player rows, "Not in a lobby" outside a lobby or "No players" for an empty list.
+ * The player rows, or a line that says why there are none.
  * The selection bar, the row limit, shift and fades work like in draw_options.
  */
 static void draw_player_list(const PanelLayout* layout, float shift, int party,
                              bool inGame, bool notHost, float barRow, RowFade* fades) {
     float bottom = layout->footerTop - LIST_PADDING;
     float left = layout->left + shift;
-    const char* empty = notHost ? "Not in a lobby"
-                        : !visible_option_count(HOST_MENU_PLAYERS, inGame) ? "No players"
-                                                                           : 0;
+    const char* empty = 0;
+    if (notHost) {
+        empty = "Not in a lobby";
+    } else if (!isMultiplayer && inGame && !can_manage_players(inGame)) {
+        empty = "Only the host sees the players";
+    } else if (!visible_option_count(HOST_MENU_PLAYERS, inGame)) {
+        empty = "No players";
+    }
     if (empty) {
         draw_text(empty, left + PANEL_PADDING,
                   text_baseline(layout->listTop, ROW_HEIGHT, ROW_SCALE), ROW_SCALE,
@@ -374,7 +404,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
     // the row: its color codes override the row color, so it wouldn't go dark otherwise.
     // Only occupied slots get a row.
     int row = 0;
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    for (int i = 0; i < HOST_MENU_CLIENTS; i++) {
         if (!player_slot_used(party, inGame, i)) {
             continue;
         }
