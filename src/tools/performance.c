@@ -45,7 +45,7 @@ static int read_own_ping() {
         return -1;
     }
     int snap = CG_SNAP;
-    return snap ? *(int*)(snap + T5_SnapPingOffset) : -1;
+    return snap ? *(int*)(snap + t5o(SnapPingOffset)) : -1;
 }
 
 /**
@@ -292,8 +292,8 @@ bool performance_values(PerformanceValues* out) {
 }
 
 int performance_init() {
-    t5nmhi(SV_WakeServer);
-    t5nmhi(SV_WaitServer);
+    t5nhi(SV_WakeServer);
+    t5nhi(SV_WaitServer);
 
     int res;
     if ((res = cs_hook_install(SV_WakeServer, CS_HOOK_TYPE_CTR)) < 0) {

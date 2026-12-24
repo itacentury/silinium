@@ -3,8 +3,7 @@
 
 /**
  * @file notify.h
- * @brief PS3 notifications through webMAN MOD, sent over the game's sys_net imports
- *        (MP only).
+ * @brief PS3 notifications through webMAN MOD, sent over the game's sys_net imports.
  */
 
 #include <stdbool.h>
@@ -56,7 +55,6 @@ typedef enum {
     NOTIFY_SOUND_ERROR = 9,
 } NotifySound;
 
-/** MP only, the stubs have no ZM offsets. */
 void notify_init();
 /**
  * Whether notify_init resolved the sys_net imports; without them no notification can be
