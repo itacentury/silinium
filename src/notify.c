@@ -9,6 +9,7 @@
 
 #include "defines.h"
 #include "offsets.h"
+#include "t5.h"
 #include "utils.h"
 
 #define WEBMAN_PORT 80
@@ -168,12 +169,12 @@ bool notify_popup_quiet(const char* text, NotifyIcon icon, NotifySound sound) {
 }
 
 void notify_init() {
-    Net_socket = (Net_socket_t)resolve_import_stub(T5_Net_socket);
-    Net_connect = (Net_connect_t)resolve_import_stub(T5_Net_connect);
-    Net_send = (Net_send_t)resolve_import_stub(T5_Net_send);
-    Net_recv = (Net_recv_t)resolve_import_stub(T5_Net_recv);
-    Net_setsockopt = (Net_setsockopt_t)resolve_import_stub(T5_Net_setsockopt);
-    Net_socketclose = (Net_socketclose_t)resolve_import_stub(T5_Net_socketclose);
+    Net_socket = (Net_socket_t)resolve_import_stub(t5o(Net_socket));
+    Net_connect = (Net_connect_t)resolve_import_stub(t5o(Net_connect));
+    Net_send = (Net_send_t)resolve_import_stub(t5o(Net_send));
+    Net_recv = (Net_recv_t)resolve_import_stub(t5o(Net_recv));
+    Net_setsockopt = (Net_setsockopt_t)resolve_import_stub(t5o(Net_setsockopt));
+    Net_socketclose = (Net_socketclose_t)resolve_import_stub(t5o(Net_socketclose));
     netResolved = Net_socket && Net_connect && Net_send && Net_recv && Net_setsockopt &&
                   Net_socketclose;
     if (!netResolved) {
