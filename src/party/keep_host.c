@@ -65,6 +65,10 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
                                     natType, flag);
 }
 
+static bool installed;
+
+bool keep_host_available() { return installed; }
+
 int keep_host_init() {
     t5nmhi(Party_StartHostMigration);
     t5nmhi(Party_SendNomination);
@@ -72,5 +76,7 @@ int keep_host_init() {
     if ((res = cs_hook_install(Party_StartHostMigration, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    return cs_hook_install(Party_SendNomination, CS_HOOK_TYPE_CTR);
+    res = cs_hook_install(Party_SendNomination, CS_HOOK_TYPE_CTR);
+    installed = res >= 0;
+    return res;
 }

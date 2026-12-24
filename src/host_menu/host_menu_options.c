@@ -15,6 +15,7 @@
 
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_internal.h"
+#include "party/keep_host.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
 #include "utils.h"
@@ -365,6 +366,10 @@ static bool anti_god_classes_visible(const HostMenuOption* option, bool inGame) 
     return anti_god_class_available();
 }
 
+static bool force_migration_visible(const HostMenuOption* option, bool inGame) {
+    return keep_host_available();
+}
+
 static bool last_kill_damage_visible(const HostMenuOption* option, bool inGame) {
     return last_kill_damage_available();
 }
@@ -494,7 +499,8 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
     add_option(HOST_MENU_MAIN, "Force Migration", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               force_migration);
+               force_migration)
+        ->visible = force_migration_visible;
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
     add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,

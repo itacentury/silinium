@@ -11,6 +11,8 @@
  * offsets.h.
  */
 
+#include <stdbool.h>
+
 #include "defines.h"
 
 t5nhd(void, Party_StartHostMigration, (int party));
@@ -20,5 +22,7 @@ t5nhd(void, Party_SendNomination,
 
 /** Installs the hooks. Returns the negative hook error. */
 int keep_host_init();
+/** Both hooks are installed. Force Migration needs them, it calls one's trampoline. */
+bool keep_host_available();
 
 #endif /* KEEP_HOST_H */
