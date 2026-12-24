@@ -70,7 +70,7 @@ bool host_menu_party_is_local_host(int party) {
 }
 
 int host_menu_max_clients() {
-    dvar_s* maxClients = Dvar_FindVar("sv_maxclients");
+    dvar_s* maxClients = Dvar_FindVar(isMultiplayer ? "sv_maxclients" : "com_maxclients");
     if (!maxClients) {
         return 0;
     }
@@ -967,6 +967,33 @@ static void run_name_changes(bool inGame) {
     }
 }
 
+/** At most once per interval, so it never fights a game value every frame. */
+#define MAX_PLAYERS_REAPPLY_US (1000 * 1000)
+
+/**
+ * Zombies' lobby can set party_maxplayers again (no playlist rules hold the value there,
+ * see set_max_players). Only in a lobby we host: a member takes the host's value.
+ */
+static bool zm_max_players_reset(bool inGame) {
+    static system_time_t lastApply;
+    if (isMultiplayer || inGame || !hostMenu.maxPlayersSet) {
+        return false;
+    }
+    int party =
+        host_menu_party_active(t5o(LobbyParty)) ? t5o(LobbyParty) : t5o(GameParty);
+    dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
+    if (!maxPlayers || maxPlayers->current.integer == hostMenu.maxPlayers ||
+        !host_menu_party_is_local_host(party)) {
+        return false;
+    }
+    system_time_t now = sys_time_get_system_time();
+    if (now - lastApply < MAX_PLAYERS_REAPPLY_US) {
+        return false;
+    }
+    lastApply = now;
+    return true;
+}
+
 /**
  * Also back in the lobby after a match that capped it: a private match may never run the
  * playlist rules that hold the full value.
@@ -974,7 +1001,8 @@ static void run_name_changes(bool inGame) {
  */
 static void run_max_players(bool inGame) {
     static bool warned;
-    if (!hostMenu.maxPlayersPending && (inGame || !hostMenu.maxPlayersCapped)) {
+    if (!hostMenu.maxPlayersPending && (inGame || !hostMenu.maxPlayersCapped) &&
+        !zm_max_players_reset(inGame)) {
         return;
     }
     if (Sys_IsMainThread()) {
@@ -1254,7 +1282,7 @@ static void host_menu_thread(uint64_t arg) {
 
         // The game resets the party dvars in the pregame lobby, keep them applied.
         if (hostMenu.forceHost && !inGame) {
-            host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
+            host_menu_apply_force_host_dvars();
         }
         // The game can set the DLC dvars again (lobby reload), keep them cleared while in
         // the lobby.

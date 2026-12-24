@@ -151,7 +151,7 @@ bool host_menu_server_running();
 bool host_menu_available();
 /** The party struct is active. */
 bool host_menu_party_active(int party);
-/** The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS. */
+/** The server's client slots (zombies: com_maxclients), at most HOST_MENU_MAX_CLIENTS. */
 int host_menu_max_clients();
 /** Both party structs are active, so the player list can switch between them. */
 bool host_menu_lobby_parties_both_active();

@@ -103,8 +103,8 @@ typedef struct HostMenu {
     signed char maxPlayers;
     signed char prestige;
     /**
-     * cl_ingame when the player modal was opened, the slot means something else once it
-     * changes
+     * host_menu_in_game when the player modal was opened, the slot means something else
+     * once it changes
      */
     bool playerModalInGame;
     int playerModalParty;  ///< party the modal was opened in the lobby for, 0 in game
@@ -154,8 +154,8 @@ void host_menu_ui_open_stats_keyboard();
 void host_menu_ui_show_status(const char* text);
 /** Runs queued Save/Load/Delete Stats requests, in the menu thread (file access). */
 void host_menu_ui_run_stats_actions(bool inGame);
-void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
-                               int connectTimeout, int maxTeamDiff);
+/** The party dvars of Force Host with the chosen Players to Start. */
+void host_menu_apply_force_host_dvars();
 void host_menu_set_bounce_dvars(bool depatched);
 /**
  * Clears the DLC map dvars. One that is set again was (re)set by the game, so that's what

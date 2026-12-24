@@ -24,7 +24,7 @@ HostMenu hostMenu;
 static const HostMenuId mpTabs[TAB_MAX] = {HOST_MENU_MAIN, HOST_MENU_PATCHES,
                                            HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
                                            HOST_MENU_PLAYERS};
-static const HostMenuId zmTabs[] = {HOST_MENU_SETTINGS};
+static const HostMenuId zmTabs[] = {HOST_MENU_MAIN, HOST_MENU_SETTINGS};
 /**
  * The tabs of the running mode in the order of the tab bar, menus without a parent. Set
  * by host_menu_ui_init.
@@ -107,8 +107,8 @@ static const char* lobby_gametype() {
     return *gametype ? gametype : dvar_string("g_gametype");
 }
 
-void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
-                               int connectTimeout, int maxTeamDiff) {
+static void set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
+                            int connectTimeout, int maxTeamDiff) {
     dvar_s* dvar;
     if ((dvar = Dvar_FindVar("party_connectToOthers"))) {
         dvar->current.enabled = connectToOthers;
@@ -125,6 +125,11 @@ void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregame
     if ((dvar = Dvar_FindVar("party_maxTeamDiff"))) {
         dvar->current.integer = maxTeamDiff;
     }
+}
+
+void host_menu_apply_force_host_dvars() {
+    // party_maxTeamDiff only goes up to 2 in zombies.
+    set_party_dvars(false, hostMenu.playersToStart, 1, 1, isMultiplayer ? 9 : 2);
 }
 
 void host_menu_set_bounce_dvars(bool depatched) {
@@ -155,11 +160,14 @@ int host_menu_get_scorelimit() {
 static void nothing() {}
 
 static void force_host() {
-    static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
+    const InstructionPatch patch = {t5o(ForceHost_Patch),
+                                    isMultiplayer ? 0x4182FD0C : 0x4186FBF0, PPC_NOP};
     if (hostMenu.forceHost) {
-        host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
+        host_menu_apply_force_host_dvars();
+    } else if (isMultiplayer) {
+        set_party_dvars(true, 4, 10, 8000, 1);
     } else {
-        host_menu_set_party_dvars(true, 4, 10, 8000, 1);
+        set_party_dvars(true, 2, 5, 8000, 1);
     }
     apply_instruction_patch(&patch, hostMenu.forceHost);
 }
@@ -170,12 +178,12 @@ static void force_host() {
  */
 static void set_players_to_start() {
     if (hostMenu.forceHost) {
-        host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
+        host_menu_apply_force_host_dvars();
     }
 }
 
-/** Appends "party_maxplayers N" to every playlist rule string. */
-static void set_max_players() {
+/** Appends "party_maxplayers N" to every playlist rule string (MP only). */
+static bool set_playlist_max_players() {
     bool applied = false;
     for (int i = 0; i < 64; i++) {
         const char* rules = *(const char**)PLAYLIST_ENTRY(i);
@@ -206,6 +214,15 @@ static void set_max_players() {
         *(char**)PLAYLIST_ENTRY(i) = playlistRuleBuffer[i];
         applied = true;
     }
+    return applied;
+}
+
+/**
+ * Zombies' playlist rules aren't located, so Menu_PaintAll sets the dvar again there when
+ * the lobby changes it.
+ */
+static void set_max_players() {
+    bool applied = !isMultiplayer || set_playlist_max_players();
     // Only let the TDM scorelimit follow Max Players when some playlist actually got it.
     hostMenu.maxPlayersSet = applied;
     // Dvar and partystate on the UI thread, where the party code runs.
@@ -455,15 +472,7 @@ static void init_tab(HostMenuId m, const char* label) {
     hostMenu.parent[m] = -1;
 }
 
-static void init_main_tab() {
-    init_tab(HOST_MENU_MAIN, "MAIN");
-    add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
-               0, force_host);
-    add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
-               &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
-    add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
-               HOST_MENU_MAX_CLIENTS, set_max_players)
-        ->applyOnChange = true;
+static void add_map_options() {
     HostMenuOption* option = add_option(HOST_MENU_MAIN, "Select Map",
                                         HOST_MENU_TYPE_ACTION, 0, 0, 0, select_map);
     option->lobbyOnly = true;
@@ -472,8 +481,22 @@ static void init_main_tab() {
                         select_gametype);
     option->lobbyOnly = true;
     option->valueText = gametype_value_text;
-    add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
-        ->inGameOnly = true;
+}
+
+static void init_main_tab() {
+    init_tab(HOST_MENU_MAIN, "MAIN");
+    add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
+               0, force_host);
+    add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
+               &hostMenu.playersToStart, 1, HOST_MENU_CLIENTS, set_players_to_start);
+    add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
+               HOST_MENU_CLIENTS, set_max_players)
+        ->applyOnChange = true;
+    if (isMultiplayer) {
+        add_map_options();
+        add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
+            ->inGameOnly = true;
+    }
 }
 
 static void init_patches_tab() {
@@ -570,8 +593,13 @@ static void init_mp_menu() {
 }
 
 static void init_zm_menu() {
+    // The game's own defaults.
+    hostMenu.playersToStart = 2;
+    hostMenu.maxPlayers = 4;
+
     tabs = zmTabs;
     tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
+    init_main_tab();
     init_settings_tab();
 }
 
