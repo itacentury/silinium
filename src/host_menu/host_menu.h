@@ -63,8 +63,7 @@
 #define SV_CLIENTS (*(int*)t5o(SvClients))
 #define SV_CLIENT(i) (SV_CLIENTS + (i) * t5o(ClientSize))
 #define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / t5o(ClientSize))
-/** client is the address of an entry in the client table, as in the CLIENT_ macros below.
- */
+/** Takes a client's address in the table, like the CLIENT_ macros below. */
 #define CLIENT_IN_USE(client) \
     (*(int*)((client) + T5_ClientStateOffset) >= T5_ClientStateConnected)
 #define SV_CLIENT_IN_USE(i) CLIENT_IN_USE(SV_CLIENT(i))
