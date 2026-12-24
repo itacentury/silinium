@@ -223,7 +223,7 @@ static int page_direction(int from, int to) {
  * sideways by lineGrow, then the panel opens up and down from it by expand (both 0..1).
  */
 static void draw_panel(float lineGrow, float expand) {
-    bool inGame = Dvar_GetBool("cl_ingame");
+    bool inGame = host_menu_in_game();
     int m = fresh_menu(hostMenu.current, inGame);
     // The player modal is drawn over the player list, so the panel keeps showing the
     // list.

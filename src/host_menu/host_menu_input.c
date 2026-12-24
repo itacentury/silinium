@@ -12,7 +12,7 @@
 
 #include "host_menu_internal.h"
 
-/** cl_ingame on the previous input poll while the menu was open. */
+/** host_menu_in_game on the previous input poll while the menu was open. */
 static bool wasInGame;
 
 /**
@@ -149,18 +149,24 @@ void host_menu_ui_handle_input() {
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
 
     if (!hostMenu.open) {
-        if (host_menu_open_combo(digital1, digital2)) {
+        if (host_menu_open_combo(digital1, digital2) && host_menu_available()) {
             // Back on the tab that was open last.
             hostMenu.current = tabs[tab_index(hostMenu.current)];
             cellAtomicStore32(&hostMenu.shoulderTaps, 0);
             hostMenu.open = true;
             waitRelease = true;
-            wasInGame = Dvar_GetBool("cl_ingame");
+            wasInGame = host_menu_in_game();
             if (!wasInGame) {
                 rescan_lobby_mod();
             }
             sys_timer_usleep(200000);
         }
+        return;
+    }
+
+    // A campaign level started with the menu open.
+    if (!host_menu_available()) {
+        close_menu();
         return;
     }
 
@@ -177,7 +183,7 @@ void host_menu_ui_handle_input() {
         return;
     }
 
-    bool inGame = Dvar_GetBool("cl_ingame");
+    bool inGame = host_menu_in_game();
     // The menu stays open when a match ends, so the lobby line needs a fresh scan.
     if (wasInGame && !inGame) {
         rescan_lobby_mod();

@@ -18,7 +18,7 @@
  * it hosts the lobby's party.
  */
 static bool can_manage_players(bool inGame) {
-    return inGame ? Dvar_GetBool("sv_running") : host_menu_lobby_party() != 0;
+    return inGame ? host_menu_server_running() : host_menu_lobby_party() != 0;
 }
 
 /**
@@ -41,7 +41,7 @@ static bool player_slot_visible(const HostMenuOption* option, bool inGame) {
 /** Only on a slot that holds someone, the modal acts on whoever is in it. */
 static void open_player_modal() {
     int member = hostMenu.cursor[HOST_MENU_PLAYERS];
-    bool inGame = Dvar_GetBool("cl_ingame");
+    bool inGame = host_menu_in_game();
     if (!can_manage_players(inGame)) {
         return;
     }
@@ -85,7 +85,7 @@ static bool player_modal_stale(bool inGame) {
 
 static void queue_kick(bool ban) {
     int member = hostMenu.cursor[HOST_MENU_PLAYERS];
-    bool inGame = Dvar_GetBool("cl_ingame");
+    bool inGame = host_menu_in_game();
     if (!can_manage_players(inGame)) {
         return;
     }

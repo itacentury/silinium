@@ -21,6 +21,32 @@
 #include "tools/performance.h"
 #include "utils.h"
 
+/**
+ * Zombies and the campaign run their main menu as a level of its own, with a server:
+ * "frontend" or a menu_* map, the names the game itself treats as menu maps (0x39CB78).
+ */
+static bool on_menu_map() {
+    if (isMultiplayer) {
+        return false;
+    }
+    const char* map = Dvar_GetString("mapname");
+    return map && (strcmp(map, "frontend") == 0 || strncmp(map, "menu_", 5) == 0);
+}
+
+/** zombie_theater, zombie_cod5_*, zombietron (Dead Ops Arcade), ... */
+static bool on_zombies_map() {
+    const char* map = Dvar_GetString("mapname");
+    return map && strncmp(map, "zombie", 6) == 0;
+}
+
+bool host_menu_in_game() { return Dvar_GetBool("cl_ingame") && !on_menu_map(); }
+
+bool host_menu_server_running() { return Dvar_GetBool("sv_running") && !on_menu_map(); }
+
+bool host_menu_available() {
+    return isMultiplayer || !host_menu_in_game() || on_zombies_map();
+}
+
 bool host_menu_party_active(int party) { return *(int*)(party + t5o(PartyActiveOffset)); }
 
 static bool party_is_host(int party, int clientNum) {
@@ -108,7 +134,7 @@ static bool rename_local_party_member(int party, const char* oldName, const char
  * private match on 1.13 is unverified; without the dvar nothing is sent.
  */
 static void send_private_lobby_party_state(int party) {
-    if (Dvar_GetBool("cl_ingame") || !Dvar_GetBool("xblive_privatematch")) {
+    if (host_menu_in_game() || !Dvar_GetBool("xblive_privatematch")) {
         return;
     }
     Party_UpdateState(party);
@@ -120,7 +146,7 @@ static void send_private_lobby_party_state(int party) {
  * public lobby keeps it, its own stock rules don't set it back.
  */
 static void send_lobby_party_state(int party) {
-    if (Dvar_GetBool("cl_ingame")) {
+    if (host_menu_in_game()) {
         return;
     }
     Party_UpdateState(party);
@@ -167,7 +193,7 @@ static void refresh_lobby_player_count() {
  * thread-local slot (Sys_GetValue); on our own threads it faults on address 4.
  */
 static void apply_max_players(bool inGame) {
-    if (inGame && !Dvar_GetBool("sv_running")) {
+    if (inGame && !host_menu_server_running()) {
         return;
     }
     dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
@@ -214,7 +240,7 @@ void host_menu_set_local_name(const char* name) {
     // again, the server then updates the name for everyone. The |= is not atomic: it is
     // only safe because the keyboard callback and Menu_PaintAll presumably run on the
     // same thread as the client frame (0x1CDE70) that clears the flag (unverified).
-    if (Dvar_GetBool("cl_ingame")) {
+    if (host_menu_in_game()) {
         *(int*)t5o(DvarModifiedFlags) |= DVAR_USERINFO;
     }
 }
@@ -465,7 +491,8 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
         uint16_t digital2 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2];
         if (!(digital2 & CELL_PAD_CTRL_TRIANGLE)) {
             hideTriangle = false;
-        } else if (!hostMenu.open && host_menu_open_combo(digital1, digital2)) {
+        } else if (!hostMenu.open && host_menu_open_combo(digital1, digital2) &&
+                   host_menu_available()) {
             hideTriangle = true;
         }
         if (hideTriangle) {
@@ -1000,7 +1027,7 @@ static void run_map_selects(void* uiContext) {
  * runs off the main thread.
  */
 static void run_mod_reload() {
-    if (hostMenu.modReloadPending && Sys_IsMainThread() && !Dvar_GetBool("sv_running")) {
+    if (hostMenu.modReloadPending && Sys_IsMainThread() && !host_menu_server_running()) {
         hostMenu.modReloadPending = false;
         hooks_reload_mod_path();
     }
@@ -1051,7 +1078,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         return;
     }
 
-    bool inGame = Dvar_GetBool("cl_ingame");
+    bool inGame = host_menu_in_game();
     // Before restore_bans, so nothing comes back in the same frame.
     run_unban_all();
     if (isMultiplayer) {
@@ -1067,7 +1094,9 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     if (isMultiplayer) {
         party_map_keep_matchmaking_playlist(inGame);
     }
-    host_menu_ui_draw();
+    if (host_menu_available()) {
+        host_menu_ui_draw();
+    }
 }
 
 /**
@@ -1153,7 +1182,7 @@ void host_menu_report_client(int clientNum, const char* name, HostMenuReport rep
 }
 
 bool host_menu_client_command_ok(int clientNum, const char* cmd) {
-    if (I_stricmp(cmd, "mr") != 0) {
+    if (!isMultiplayer || I_stricmp(cmd, "mr") != 0) {
         return true;
     }
 
@@ -1198,7 +1227,7 @@ static void host_menu_thread(uint64_t arg) {
     for (;;) {
         host_menu_ui_handle_input();
 
-        bool inGame = Dvar_GetBool("cl_ingame");
+        bool inGame = host_menu_in_game();
 
         // Queued requests only belong to the match they were made in.
         if (!inGame) {

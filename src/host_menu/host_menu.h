@@ -3,8 +3,10 @@
 
 /**
  * @file host_menu.h
- * @brief "The Shake Package" mod menu, ported from the reconstruction of TheShakeBO1.sprx
- *        (MP only).
+ * @brief "The Shake Package" mod menu, ported from the reconstruction of
+ *        TheShakeBO1.sprx.
+ *
+ * Zombies only has a part of the options; what they don't need isn't initialized there.
  */
 
 #include <cell/pad.h>
@@ -141,6 +143,12 @@ int host_menu_init();
 bool host_menu_ready();
 /** The buttons are exactly L1 + D-pad left + Triangle, the combo that opens the menu. */
 bool host_menu_open_combo(uint16_t digital1, uint16_t digital2);
+/** In a match, cl_ingame without the menu level of zombies and the campaign. */
+bool host_menu_in_game();
+/** Hosting a match, sv_running without that menu level's server. */
+bool host_menu_server_running();
+/** False in a campaign level: the campaign shares the EBOOT with zombies. */
+bool host_menu_available();
 /** The party struct is active. */
 bool host_menu_party_active(int party);
 /** The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS. */

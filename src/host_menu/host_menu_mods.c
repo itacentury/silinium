@@ -98,7 +98,7 @@ static void open_mod_modal() {
 static void select_mod() {
     int i = hostMenu.cursor[HOST_MENU_MOD_LIST];
     hostMenu.current = HOST_MENU_SETTINGS;
-    if (i > modCount || Dvar_GetBool("cl_ingame")) {
+    if (i > modCount || host_menu_in_game()) {
         return;
     }
     char folder[MOD_NAME_MAX + 1] = "";
