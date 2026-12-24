@@ -9,6 +9,12 @@
 
 #define PARTY_WANTS_MIGRATION(party) (*(uint8_t*)((party) + T5_PartyWantsMigrationOffset))
 
+// Better than any real value in every tie-break, so Force Host also beats a nominee
+// another console sends with preferred = 1.
+#define KEEP_HOST_NAT_TYPE (-1)
+#define KEEP_HOST_FLAG 1
+#define KEEP_HOST_BANDWIDTH 0x7FFFFFFF
+
 static bool should_keep_host(int party) {
     return hostMenu.forceHost && host_menu_party_is_local_host(party);
 }
@@ -37,9 +43,10 @@ void Party_StartHostMigration_Hook(int party) {
 /**
  * Overrides the local player's host vote with preferred = 1.
  *
- * Keep Host votes for the current host (the local player when it hosts). Force Migration
- * votes for the local member when it armed a grab, so it wins the migration it started;
- * only the own nomination is boosted, since the hook also fires when the console
+ * Keep Host votes for the current host (the local player when it hosts). All values are
+ * replaced: the game may pass those of another player's nominee it took over. Force
+ * Migration votes for the local member when it armed a grab, so it wins the migration it
+ * started; only the own nomination is boosted, since the hook also fires when the console
  * re-broadcasts a nominee adopted from others. Unmodded consoles compare preferred first
  * as well, so they take the boosted nominee over too. A console the game rates as a bad
  * host would still end the lobby after the won vote; T5_StayHost_Patch (applied with
@@ -50,6 +57,9 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
     if (should_keep_host(party)) {
         nominee = *(int*)(party + T5_PartyHostIndexOffset);
         preferred = 1;
+        natType = KEEP_HOST_NAT_TYPE;
+        flag = KEEP_HOST_FLAG;
+        bandwidth = KEEP_HOST_BANDWIDTH;
         printf(T5INFO "Keep Host: voting for the local player as host.");
     } else if (hostMenu.grabHost && !host_menu_party_is_local_host(party) &&
                nominee == local_member_index(party)) {

@@ -285,8 +285,9 @@
 #define T5_Party_StartHostMigration 0x2187F8
 // (party, localClientNum, nominee, preferred, bandwidth, natType, flag) stores the local player's vote for a new host and
 // sends it to all members ("nominee"). The receivers (0x21A3E8) take over a nominee that is better than their own,
-// comparing preferred first, then natType (lower wins), flag and bandwidth. The game always starts with preferred 0
-// (0x2184F8). Traced statically, all names inferred.
+// comparing preferred first, then natType (signed, lower wins), flag and bandwidth (signed, higher wins). The game always
+// starts with preferred 0 (0x2184F8) and nominates -1 if it rates the console as a bad host (0x2185B4). Traced
+// statically, all names inferred.
 #define T5_Party_SendNomination 0x2164C8
 // (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
 // connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
