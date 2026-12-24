@@ -150,6 +150,10 @@ void host_menu_ui_handle_input();
 void host_menu_ui_draw();
 void host_menu_ui_open_name_keyboard();
 void host_menu_ui_open_stats_keyboard();
+/** No on-screen keyboard is open or still unloading (zombies, see host_menu_osk.c). */
+bool host_menu_ui_osk_idle();
+/** Runs the on-screen keyboard, every frame on the UI thread. */
+void host_menu_ui_osk_update();
 /** Shows a short status line below the session info / open hint for a few seconds. */
 void host_menu_ui_show_status(const char* text);
 /** Runs queued Save/Load/Delete Stats requests, in the menu thread (file access). */

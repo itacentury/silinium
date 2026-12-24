@@ -16,6 +16,7 @@
 #include "host_menu_modal.c"    // modals and the line of the open animation
 #include "host_menu_mods.c"     // Change Mod and the mod on the info line
 #include "host_menu_options.c"  // menu structure (host_menu_ui_init), option callbacks
+#include "host_menu_osk.c"      // the on-screen keyboard for zombies
 #include "host_menu_overlay.c"  // status line and overlay bar
 #include "host_menu_panel.c"    // panel layout and host_menu_ui_draw (Menu_PaintAll hook)
 #include "host_menu_players.c"  // player list, player modal and kicks

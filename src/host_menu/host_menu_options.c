@@ -376,7 +376,7 @@ static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
     if (!hostMenu.originalName[0]) {
-        strcpy(hostMenu.originalName, (char*)T5_PlayerName2);
+        strcpy(hostMenu.originalName, (char*)t5o(PlayerName2));
     }
     close_menu();
     hostMenu.changeNamePending = true;
@@ -420,7 +420,11 @@ static void keyboard_callback(int localClientNum, const char16* text, int length
 }
 
 void host_menu_ui_open_name_keyboard() {
-    UI_OpenKeyboard(0, keyboardTitle, keyboardPreset, 16, keyboard_callback);
+    if (isMultiplayer) {
+        UI_OpenKeyboard(0, keyboardTitle, keyboardPreset, 16, keyboard_callback);
+    } else {
+        osk_open(keyboardTitle, keyboardPreset, 16, keyboard_callback);
+    }
 }
 
 /**
@@ -518,6 +522,13 @@ static void init_patches_tab() {
                &hostMenu.friendsAsParty, 0, 0, nothing);
 }
 
+static void add_name_options() {
+    add_option(HOST_MENU_ACCOUNT, "Change Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               change_name);
+    add_option(HOST_MENU_ACCOUNT, "Reset Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               reset_name);
+}
+
 static void init_account_tab() {
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
@@ -534,10 +545,7 @@ static void init_account_tab() {
     add_option(HOST_MENU_ACCOUNT, "Load Stats", HOST_MENU_TYPE_SUBMENU, 0, 0, 0,
                open_stats_menu)
         ->lobbyOnly = true;
-    add_option(HOST_MENU_ACCOUNT, "Change Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               change_name);
-    add_option(HOST_MENU_ACCOUNT, "Reset Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               reset_name);
+    add_name_options();
 
     hostMenu.title[HOST_MENU_STATS_LIST] = "LOAD STATS";
     hostMenu.parent[HOST_MENU_STATS_LIST] =
@@ -601,6 +609,8 @@ static void init_zm_menu() {
     tabs = zmTabs;
     tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
     init_main_tab();
+    init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
+    add_name_options();
     init_settings_tab();
     init_players_tab();
 }
