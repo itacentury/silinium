@@ -35,6 +35,7 @@ static const HostMenuId mpTabs[TAB_MAX] = {HOST_MENU_MAIN,    HOST_MENU_PATCHES,
                                            HOST_MENU_DEBUG,
 #endif
                                            HOST_MENU_PLAYERS};
+static const HostMenuId zmTabs[] = {HOST_MENU_SETTINGS};
 /**
  * The tabs of the running mode in the order of the tab bar, menus without a parent. Set
  * by host_menu_ui_init.
@@ -655,20 +656,7 @@ static void init_debug_tab() {
 }
 #endif
 
-int host_menu_ui_init() {
-    sys_lwmutex_attribute_t attr;
-    sys_lwmutex_attribute_initialize(attr);
-    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
-    int res;
-    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
-        return res;
-    }
-
-    memset(&hostMenu, 0, sizeof(hostMenu));
-    hostMenu.current = HOST_MENU_MAIN;
-    hostMenu.kickClient = -1;
-    hostMenu.lobbyKickMember = -1;
-    hostMenu.showControls = true;
+static void init_mp_menu() {
     hostMenu.antiGodClasses = true;
     hostMenu.friendsAsParty = true;
     hostMenu.playersToStart = 4;
@@ -684,5 +672,32 @@ int host_menu_ui_init() {
 #ifdef SILINIUM_DEBUG
     init_debug_tab();
 #endif
+}
+
+static void init_zm_menu() {
+    tabs = zmTabs;
+    tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
+    init_settings_tab();
+}
+
+int host_menu_ui_init() {
+    sys_lwmutex_attribute_t attr;
+    sys_lwmutex_attribute_initialize(attr);
+    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
+    int res;
+    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
+        return res;
+    }
+
+    memset(&hostMenu, 0, sizeof(hostMenu));
+    hostMenu.kickClient = -1;
+    hostMenu.lobbyKickMember = -1;
+    hostMenu.showControls = true;
+    if (isMultiplayer) {
+        init_mp_menu();
+    } else {
+        init_zm_menu();
+    }
+    hostMenu.current = tabs[0];
     return 0;
 }

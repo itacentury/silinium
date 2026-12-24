@@ -110,7 +110,7 @@ static void rename_local_users(const char* newName) {
     // it again, the server then updates the name for everyone. The |= is not atomic: it
     // is only safe because the keyboard callback and Menu_PaintAll presumably run on the
     // same thread as the client frame (0x1CDE70) and the clearing after it (unverified).
-    if (Dvar_GetBool("cl_ingame")) {
+    if (host_menu_in_game()) {
         *(int*)t5o(DvarModifiedFlags) |= DVAR_USERINFO;
     }
 }
