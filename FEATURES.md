@@ -10,6 +10,7 @@ Everything Silinium does, by area. Installing and writing a mod are described in
 - [No video recording module](#no-video-recording-module)
 - [GSC functions](#gsc-functions)
 - [Host menu](#host-menu)
+- [Host menu in zombies](#host-menu-in-zombies)
 - [Always on in multiplayer](#always-on-in-multiplayer)
 - [Anti-Freeze](#anti-freeze)
 
@@ -50,7 +51,7 @@ if (callkeyboard("Say something", self getEntityNumber()))
 ```
 
 ## Host menu
-In multiplayer the loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu/](src/host_menu/)). It is not available in zombies.
+The loader also contains a host menu, a port of "The Shake Package" mod menu from a reconstruction of `TheShakeBO1.sprx` ([src/host_menu/](src/host_menu/)). This section describes it in multiplayer; zombies has [fewer options](#host-menu-in-zombies).
 
 Open it with **L1 + D-pad left + Triangle** (all three, no other button). Opened while alive in a match, the game may still switch to the attachment under the barrel. The options are grouped in the tabs MAIN, PATCHES, ACCOUNT, SETTINGS and PLAYERS; **L1 / R1** switch to the previous / next tab, and the menu opens on the tab that was open last. Up/Down scroll, Left/Right change values, ✕ selects and ○ goes back, or closes the menu on a tab. While the menu is open, the game only gets the sticks, Select and, in a match, the sprint button of your button layout (L3, or R3 in Lefty), so you can still walk, look around and sprint. The panel shows the mod (in the lobby the `.mod` file that is in the folder when the menu is opened or the mod is changed with Change Mod, in game the mod loaded for the match; `None` if no mod was found, e.g. no `.mod` file or the scripts folder couldn't be opened) below the title, and the controls and the position in the list in its footer. Lists longer than 9 rows (13 in PLAYERS) scroll, keeping the cursor on the middle row; the menus that open over a list show the position in their footer too. If you are not the host, the mod reads `Local mod`, because it shows your console's mod, not the server's. In split screen the menu and the bar appear once, over the whole screen, and both controllers can use the menu; the options apply to both players.
 
@@ -98,7 +99,7 @@ Screenshots of the MAIN, PATCHES, ACCOUNT and PLAYERS tabs are at the top of the
 | Option | Effect |
 |---|---|
 | Show Controls | Shows the open hint in the bar at the top left while the menu is closed. The controls in the footer are always shown. |
-| Show Performance | Multiplayer only. While the menu is open, the bar at the top left shows performance values, updated twice per second; this option, off by default, keeps them on screen while the menu is closed, left of the open hint. It shows the host's name (`HOST`, while you are in a lobby or match), frames per second, the average and longest frame, and the CPU and RSX temperature in °C. While you host, it adds the average and longest time the game waited for the server frame: a long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. In a match you don't host, it adds your own ping to the host instead. |
+| Show Performance | While the menu is open, the bar at the top left shows performance values, updated twice per second; this option, off by default, keeps them on screen while the menu is closed, left of the open hint. It shows the host's name (`HOST`, while you are in a lobby or match), frames per second, the average and longest frame, and the CPU and RSX temperature in °C. While you host, it adds the average and longest time the game waited for the server frame: a long server wait means the server frame is the bottleneck, a long frame without it means drawing or the game itself is. In a match you don't host, it adds your own ping to the host instead. |
 | Change Mod | Lobby only. ✕ opens a list with **None** and the mod folders in `/dev_hdd0/tmp/Silinium/mp` (sorted by name, at most 29, names of up to 24 characters). The cursor starts on the enabled mod. Picking a mod makes its `<mod>.mod` the only enabled one: an existing `<mod>.mod.off` is renamed back to `<mod>.mod`, otherwise an empty `<mod>.mod` is created, and every other `.mod` file is renamed to `.mod.off` (nothing is deleted, except an older `.mod.off` of the same name). None renames every `.mod` file to `.mod.off`. If a file can't be renamed, the popup reports the failure and the info line shows the mod that stays enabled. The info line shows the new mod right away, the next match loads it. |
 
 **PLAYERS**
@@ -110,6 +111,21 @@ Screenshots of the MAIN, PATCHES, ACCOUNT and PLAYERS tabs are at the top of the
 Quick Recovery and Prestige write to your online stats, only in the lobby. In split screen Quick Recovery, Prestige, Prestige Unlocks and Load Stats apply to both players; Save Stats saves the first player's stats, and Load Stats sets the clan tag and the class names only for the first player. The game gives the second player a copy of the first player's stats when they join. Quick Recovery also sets the `rank` stat, which the menus show the level from.
 
 Save, Load and Delete Stats and Change Mod show their result as a PS3 notification when [webMAN MOD](https://github.com/aldostools/webMAN-MOD) is installed (sent to webMAN's `/popup.ps3` on `127.0.0.1`; a plugin in the game can't show XMB notifications itself). Without webMAN the result is shown for a few seconds in the top left corner instead.
+
+## Host menu in zombies
+> [!WARNING]
+> Not yet tested on a console: the addresses were only found by comparing the zombies EBOOT with the multiplayer one.
+
+Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is controlled as in multiplayer, in the main menu, the lobby and in a match (Dead Ops Arcade included). In campaign levels, which run on the same EBOOT, it stays closed. The options work as described [above](#host-menu), except for these differences:
+
+| Tab | Options | Different in zombies |
+|---|---|---|
+| MAIN | Force Host, Players to Start, Max Players, End Game | Players to Start and Max Players go from 1 to 4. Max Players sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. End Game ends the match for everyone with the normal GAME OVER screen and only works for the host. Force Host only sets the party dvars and patches the host check; it doesn't keep you host in a vote for a better host. There is no Force Host Migration, Select Map or Select Gametype. |
+| ACCOUNT | Change Name, Reset Name | Change Name opens the console's own on-screen keyboard. If it can't be opened, the menu says so and the name stays. In split screen only the first player is renamed, and `HOST` in the bar doesn't change right away. |
+| SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
+| PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. In a match only the host sees the players. |
+
+The PATCHES tab is not available in zombies. While the menu is open in a match, the sprint button is blocked too, and in split screen the menu isn't drawn over the whole screen.
 
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.
@@ -126,7 +142,7 @@ The killcam shows you your own playercard when you are the killer, for example i
 
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
 
-In multiplayer Silinium also shows a "Silinium loaded" notification through webMAN once it is ready. While the network isn't up yet it retries for up to 15 seconds; without webMAN only a warning is logged. Zombies has no notifications.
+In multiplayer Silinium also shows a "Silinium loaded" notification through webMAN once it is ready. While the network isn't up yet it retries for up to 15 seconds; without webMAN only a warning is logged. Zombies does not show this one.
 
 ## Anti-Freeze
 In multiplayer the loader blocks what the "Freeze PS3" options of RTM tools send to other consoles ([src/protection/anti_freeze.c](src/protection/anti_freeze.c)). It is always on and not available in zombies.
