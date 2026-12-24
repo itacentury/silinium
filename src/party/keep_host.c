@@ -1,6 +1,7 @@
 #include "keep_host.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <sys/sys_time.h>
 
 #include "cshook.h"
@@ -28,6 +29,8 @@
 // traced.
 #define FORCE_HOST_MESSAGE "0siliniumhost"
 #define FORCE_HOST_ANNOUNCE_INTERVAL_US (2 * 1000 * 1000)
+// Two announcements may get lost.
+#define FORCE_HOST_ANNOUNCE_TIMEOUT_US (3 * FORCE_HOST_ANNOUNCE_INTERVAL_US)
 
 #define PARTY_SESSION(party) (*(uint32_t*)((party) + T5_PartySessionOffset))
 #define SESSION_LOCAL_CLIENT(session) \
@@ -42,6 +45,11 @@
 static bool grabHost;
 static system_time_t grabStartTime;
 static int grabOldHost;  ///< host member index when the vote started
+
+// The last announcement of Force Host by the lobby's host. Main thread only.
+static bool forceHostAnnounced;
+static system_time_t forceHostAnnounceTime;
+static int forceHostIndex;  ///< member index of the host that sent it
 
 static bool should_keep_host(int party) {
     return hostMenu.forceHost && host_menu_party_is_local_host(party);
@@ -86,6 +94,32 @@ static void announce_force_host() {
         Party_SendMessage(session, SESSION_LOCAL_CLIENT(session), i,
                           PARTY_MEMBER_ADDRESS(T5_LobbyParty, i), FORCE_HOST_MESSAGE);
     }
+}
+
+static bool host_has_force_host() {
+    return forceHostAnnounced && PARTY_HOST_INDEX(T5_LobbyParty) == forceHostIndex &&
+           sys_time_get_system_time() - forceHostAnnounceTime <
+               FORCE_HOST_ANNOUNCE_TIMEOUT_US;
+}
+
+/** Takes the announcement of Force Host, but only from the host of the lobby. */
+int Party_DispatchMigrationMessage_Hook(int party, const char* name, int localClientNum,
+                                        uint64_t address0, uint64_t address1,
+                                        uint64_t address2, void* msg) {
+    if (party != T5_LobbyParty || strcmp(name, FORCE_HOST_MESSAGE) != 0) {
+        return Party_DispatchMigrationMessage_Trampoline(
+            party, name, localClientNum, address0, address1, address2, msg);
+    }
+    int sender = Party_FindMemberByAddress(party, address0, address1, address2);
+    if (sender >= 0 && sender == PARTY_HOST_INDEX(party)) {
+        if (!host_has_force_host()) {
+            printf(T5INFO "Force Migration: the host uses Force Host.");
+        }
+        forceHostAnnounced = true;
+        forceHostAnnounceTime = sys_time_get_system_time();
+        forceHostIndex = sender;
+    }
+    return 1;
 }
 
 static void expire_force_migration() {
@@ -172,6 +206,11 @@ void keep_host_force_migration() {
         printf(T5WARNING "Force Migration: a vote is already running, skipped.");
         return;
     }
+    if (host_has_force_host()) {
+        printf(T5WARNING "Force Migration: the host uses Force Host, skipped.");
+        host_menu_ui_show_status("Host uses Force Host");
+        return;
+    }
     grabHost = true;
     grabStartTime = sys_time_get_system_time();
     grabOldHost = PARTY_HOST_INDEX(T5_LobbyParty);
@@ -180,6 +219,8 @@ void keep_host_force_migration() {
 
 int keep_host_init() {
     t5nmi(Party_SendMessage);
+    t5nmi(Party_FindMemberByAddress);
+    t5nmhi(Party_DispatchMigrationMessage);
     t5nmhi(Party_StartHostMigration);
     t5nmhi(Party_SendNomination);
     int res;
@@ -187,6 +228,10 @@ int keep_host_init() {
         return res;
     }
     res = cs_hook_install(Party_SendNomination, CS_HOOK_TYPE_CTR);
-    installed = res >= 0;
-    return res;
+    if (res < 0) {
+        return res;
+    }
+    installed = true;
+    // Without it only the check for the host's Force Host is missing.
+    return cs_hook_install(Party_DispatchMigrationMessage, CS_HOOK_TYPE_CTR);
 }

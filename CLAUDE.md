@@ -93,7 +93,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, keep_host, n
   player when a member starts a migration (`Party_SendNomination`; MP only). `force_host()`
   in `host_menu_options.c` patches `Party_StayHost`, which would otherwise end the lobby after
   the won vote if the game rates the console as a bad host. Also runs Force Migration: as a
-  member it starts a migration and votes for the local player, for 10 seconds at most.
+  member it starts a migration and votes for the local player, for 10 seconds at most. A
+  host with Force Host announces it to a public lobby with its own party message
+  (`0siliniumhost`); a member that got it doesn't start the migration.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).

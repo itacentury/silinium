@@ -299,6 +299,13 @@
 #define T5_Party_SendMessage 0x1E13C8
 #define T5_PartySessionOffset 0x0 // pointer to the session, + 0x7B0: its local client (int)
 #define T5_PartySessionLocalClientOffset 0x7B0
+// (party, name, localClientNum, netadr in 3 registers, msg) runs the handler of a migration message (findbest, nominee,
+// ...), name includes the party id. The last of the party tables (0x1EBF08), so it gets every name the other two don't
+// know, and returns 0 for one it doesn't know either. Traced statically, name inferred, MP-only.
+#define T5_Party_DispatchMigrationMessage 0x216368
+// (party, netadr in 3 registers) the index of the member with that address, negative if there is none. NetMsg_nominee
+// finds the sender with it (0x21A5C8). Traced statically, name inferred, MP-only.
+#define T5_Party_FindMemberByAddress 0x1EF198
 // (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
 // connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
 // fallback trigger for Force Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
