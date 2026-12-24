@@ -663,8 +663,8 @@
 #define T5_SL_TransferToCanonicalString 0x5A9178
 #define T5_SL_ConvertToString 0x5B6D10 // (sv, inst) -> string
 
-// Host performance (MP only)
-// Import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
+// Host performance
+// MP only: import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
 // calls it per friend for every feeder query: count 0x674608, item 0x674278, item xuid 0x674050 (roles unverified),
 // lookup by xuid 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798).
 // Those only read the first 16 bytes of data (buffer offset 0x100); 0x684600 (friends news), 0x690D98 (game invite)
