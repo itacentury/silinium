@@ -20,13 +20,17 @@
 /** The game only registers a callback in slot 0 (0x37A2F8). */
 #define OSK_CALLBACK_SLOT 1
 #define OSK_TEXT_MAX 32
-/** How long a finished dialog may take to unload, as for MP's keyboard. */
+/**
+ * How long a finished dialog may take to unload, as for MP's keyboard. Counts from the
+ * first attempt: Menu_PaintAll doesn't run during a map load, which can take longer.
+ */
 #define OSK_UNLOAD_TIMEOUT_US (2 * 1000 * 1000)
 
 typedef enum OskState { OSK_IDLE, OSK_OPEN, OSK_FINISHED, OSK_UNLOADING } OskState;
 
 static OskState oskState;
-static system_time_t oskFinishedAt;
+/** Time of the first unload attempt, 0 before it. */
+static system_time_t oskUnloadSince;
 /** The last error of the unload call, so a retry every frame doesn't fill the log. */
 static int oskUnloadError;
 static KeyboardCallback_t oskCallback;
@@ -35,7 +39,7 @@ static char16 oskText[OSK_TEXT_MAX + 1];
 
 static void osk_sysutil_callback(uint64_t status, uint64_t param, void* userdata) {
     if (status == CELL_SYSUTIL_OSKDIALOG_FINISHED && oskState == OSK_OPEN) {
-        oskFinishedAt = sys_time_get_system_time();
+        oskUnloadSince = 0;
         oskUnloadError = CELL_OK;
         oskState = OSK_FINISHED;
     } else if (status == CELL_SYSUTIL_OSKDIALOG_UNLOADED && oskState == OSK_UNLOADING) {
@@ -92,6 +96,9 @@ static void osk_finish() {
         .numCharsResultString = OSK_TEXT_MAX,
         .pResultString = oskText,
     };
+    if (!oskUnloadSince) {
+        oskUnloadSince = sys_time_get_system_time();
+    }
     int res = cellOskDialogUnloadAsync(&output);
     if (res != CELL_OK) {
         if (res != oskUnloadError) {
@@ -109,7 +116,7 @@ static void osk_finish() {
 /** Without a limit a dialog that never unloads would keep every later one pending. */
 static void osk_check_timeout() {
     if ((oskState != OSK_FINISHED && oskState != OSK_UNLOADING) ||
-        sys_time_get_system_time() - oskFinishedAt < OSK_UNLOAD_TIMEOUT_US) {
+        sys_time_get_system_time() - oskUnloadSince < OSK_UNLOAD_TIMEOUT_US) {
         return;
     }
     printf(T5WARNING "On-screen keyboard stuck in state %i, treated as closed.",
