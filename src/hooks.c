@@ -162,8 +162,8 @@ popd32 Scr_GetFunction_Hook(const char** pName, int* type) {
             printf(T5INFO "Function 'setmemory' found.");
             return (popd32)&scrfct_setmemory;
         }
-        // Needs the host menu hooks, which only exist in MP.
-        if (strcmp(*pName, "callkeyboard") == 0 && host_menu_ready()) {
+        // Needs the host menu hooks and the game's keyboard, which only exists in MP.
+        if (isMultiplayer && strcmp(*pName, "callkeyboard") == 0 && host_menu_ready()) {
             printf(T5INFO "Function 'callkeyboard' found.");
             return (popd32)&scrfct_callkeyboard;
         }
