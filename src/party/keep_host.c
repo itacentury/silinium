@@ -6,8 +6,10 @@
 #include "host_menu/host_menu.h"
 #include "host_menu/host_menu_ui.h"
 #include "offsets.h"
+#include "party/party_map.h"
 
 #define PARTY_WANTS_MIGRATION(party) (*(uint8_t*)((party) + T5_PartyWantsMigrationOffset))
+#define PARTY_RUNNING(party) (*(int*)((party) + T5_PartyRunningOffset))
 
 // Better than any real value in every tie-break, so Force Host also beats a nominee
 // another console sends with preferred = 1.
@@ -68,6 +70,18 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
 static bool installed;
 
 bool keep_host_available() { return installed; }
+
+void keep_host_force_migration() {
+    if (!installed || !host_menu_party_active(T5_LobbyParty) ||
+        !PARTY_RUNNING(T5_LobbyParty) || host_menu_party_is_local_host(T5_LobbyParty) ||
+        !Com_IsPublicOnlineGame()) {
+        printf(T5WARNING
+               "Force Migration: only as a member of a public online lobby, skipped.");
+        return;
+    }
+    hostMenu.grabHost = true;
+    Party_StartHostMigration_Trampoline(T5_LobbyParty);
+}
 
 int keep_host_init() {
     t5nmhi(Party_StartHostMigration);

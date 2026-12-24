@@ -900,7 +900,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     if (hostMenu.forceMigrationPending) {
         if (Sys_IsMainThread()) {
             hostMenu.forceMigrationPending = false;
-            Party_StartHostMigration_Trampoline(T5_LobbyParty);
+            keep_host_force_migration();
         } else if (!forceMigrationWarned) {
             forceMigrationWarned = true;
             printf(

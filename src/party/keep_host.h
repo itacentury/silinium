@@ -24,5 +24,11 @@ t5nhd(void, Party_SendNomination,
 int keep_host_init();
 /** Both hooks are installed. Force Migration needs them, it calls one's trampoline. */
 bool keep_host_available();
+/**
+ * Starts a host migration as a member and votes for the local player. Main thread.
+ *
+ * Does nothing outside a public online lobby: a migration ends any other party.
+ */
+void keep_host_force_migration();
 
 #endif /* KEEP_HOST_H */

@@ -276,6 +276,8 @@
                               // (verified in game)
 #define T5_PartyHostIndexOffset 0x5668
 #define T5_PartyActiveOffset 0x5714
+#define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, 0 during a match (static, unverified). A migration never
+                                     // finishes while it is 0 (0x218CC4)
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
 #define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
                                             // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348)
