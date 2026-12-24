@@ -274,7 +274,8 @@
                                // the pregame lobby (verified in game)
 #define T5_GameParty 0xD5A090 // second party struct Party_IsHost checks (id 1), set up at 0x1E8B38, the private party
                               // (verified in game)
-#define T5_PartyHostIndexOffset 0x5668
+#define T5_PartyHostIndexOffset 0x5668 // int, member index of the host. The start of a vote (0x2187F8, 0x2184F8) doesn't
+                                       // write it (static)
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, 0 during a match (static, unverified). A migration never
                                      // finishes while it is 0 (0x218CC4)
@@ -283,7 +284,8 @@
                                             // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348)
 // (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
 // (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
-// (0x1F1878). Traced statically, name inferred.
+// (0x1F1878). Each call clears all nominations (0x217188) and restarts the migration timer at +0x10 (0x218AA0).
+// Traced statically, name inferred.
 #define T5_Party_StartHostMigration 0x2187F8
 // (party, localClientNum, nominee, preferred, bandwidth, natType, flag) stores the local player's vote for a new host and
 // sends it to all members ("nominee"). The receivers (0x21A3E8) take over a nominee that is better than their own,

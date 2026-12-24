@@ -45,6 +45,8 @@ void keep_host_update() {
     if (!host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty)) {
         reason = "the lobby ended or the match started";
     } else if (PARTY_HOST_INDEX(T5_LobbyParty) != grabOldHost) {
+        // The start of a vote doesn't write the index (static), so this can't disarm the
+        // vote before its first nomination.
         reason = "the lobby has a new host";
     } else if (sys_time_get_system_time() - grabStartTime >= FORCE_MIGRATION_TIMEOUT_US) {
         reason = "timed out";
