@@ -211,6 +211,7 @@
 // unsigned int, scrVarPub[0].levelId in ZM (scrVarPub at 0x1AE9600, 0x58 per instance), the owner id of the scripts'
 // "level". 0x5B5D58 allocates it with the time array and anim objects, in CoD4's order. Static analysis, unverified.
 #define T5_ScrLevelId_ZM 0x1AE9620
+#define T5_VarTypePrecodePos 8 // name from CoD4, type of the stack entry below a notify's parameters (0x5BD8CC, 0x5B766C in ZM)
 #define T5_Menu_PaintAll 0x465368
 #define T5_Menu_PaintAll_ZM 0x407150 // called by UI_Refresh (0x3DF030) and cgame (0xD2AC0) like in MP
 #define T5_ClientCommand 0x2D6140

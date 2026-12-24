@@ -71,6 +71,10 @@
 #define SV_CLIENT_REMOTE_ACTIVE(i)                                           \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) == T5_ClientStateActive && \
      *(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset) == T5_NetAddressTypeIp)
+/** The host's own client, zombies only. */
+#define SV_CLIENT_LOOPBACK(i)                                 \
+    (*(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset_ZM) == \
+     T5_NetAddressTypeLoopback_ZM)
 #define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
 /**
  * The session's client table, indexed by client number. Field meanings are unverified,
@@ -180,7 +184,7 @@ int host_menu_ban_count();
  * Blocks "mr <n> <menu> endround" from everyone except the host. The command name is
  * matched with the game's I_stricmp like ClientCommand does, so "MR" can't slip past. The
  * response is compared case-sensitively by the script, so other casings of "endround" are
- * harmless.
+ * harmless. In zombies the host's "endround" ends the game and no other one gets through.
  */
 bool host_menu_client_command_ok(int clientNum, const char* cmd);
 /** Called once per server script load, after the scripts are compiled. */

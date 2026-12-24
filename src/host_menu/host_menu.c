@@ -1209,13 +1209,48 @@ void host_menu_report_client(int clientNum, const char* name, HostMenuReport rep
     host_menu_game_message("^1%s %s", name, reportText[report]);
 }
 
+/**
+ * Zombies' scripts don't know "endround", they end a game on level's "end_game" notify
+ * (GAME OVER, then back to the lobby). Like the game's own Scr_NotifyNum (0x5BD5E8) a
+ * notify without parameters passes a stack entry of the type VM_Notify stops at. Runs in
+ * ClientCommand, so on the thread the server's scripts run on.
+ */
+static void notify_end_game() {
+    unsigned int levelId = *(unsigned int*)T5_ScrLevelId_ZM;
+    if (!levelId) {
+        printf(T5WARNING "End Game: no level object.");
+        return;
+    }
+    struct {
+        int value;
+        int type;
+    } top = {0, T5_VarTypePrecodePos};
+    VM_Notify(SCRIPTINSTANCE_SERVER, levelId,
+              SL_GetString("end_game", 1, SCRIPTINSTANCE_SERVER), &top);
+    printf(T5INFO "End Game: notified level %u.", levelId);
+}
+
+/** End Game sends the same command as in MP, the stock scripts never see it. */
+static bool zm_menu_response_ok(int clientNum, const char* response) {
+    if (strcmp(response, "endround") != 0) {
+        return true;
+    }
+    if (SV_CLIENT_LOOPBACK(clientNum)) {
+        notify_end_game();
+    }
+    return false;
+}
+
 bool host_menu_client_command_ok(int clientNum, const char* cmd) {
-    if (!isMultiplayer || I_stricmp(cmd, "mr") != 0) {
+    if (I_stricmp(cmd, "mr") != 0) {
         return true;
     }
 
     char arg3[37] = {0};
     SV_Cmd_ArgvBuffer(3, arg3, sizeof(arg3));
+    if (!isMultiplayer) {
+        return zm_menu_response_ok(clientNum, arg3);
+    }
 
     if (strcmp(arg3, "endround") == 0 && !is_host(clientNum)) {
         host_menu_report_client(clientNum, NULL, HOST_MENU_REPORT_END_GAME);
@@ -1312,6 +1347,10 @@ static void init_host_menu_offsets() {
     t5ni(Party_BanName);
     t5ni(Party_IsBanned);
     t5ni(Sys_IsMainThread);
+    if (!isMultiplayer) {
+        // Hooked in MP, only called in zombies.
+        t5ni(VM_Notify);
+    }
 }
 
 static void init_mp_host_menu_offsets() {

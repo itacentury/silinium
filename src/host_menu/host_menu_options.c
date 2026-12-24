@@ -494,9 +494,9 @@ static void init_main_tab() {
         ->applyOnChange = true;
     if (isMultiplayer) {
         add_map_options();
-        add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
-            ->inGameOnly = true;
     }
+    add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
+        ->inGameOnly = true;
 }
 
 static void init_patches_tab() {
