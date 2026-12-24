@@ -52,7 +52,7 @@ void launcher() {
 
     if (init_game() == 0) {
         printf(T5INFO "Silinium ready.");
-        // Notifications are MP only, the sys_net stubs have no ZM offsets.
+        // Only this popup is limited to MP, notifications work in zombies too.
         if (isMultiplayer) {
             notify_loaded();
         }
