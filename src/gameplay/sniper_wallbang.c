@@ -17,8 +17,12 @@
 #define WALLBANG_DEPTH 1e15f
 /** The game's fixed depth for surfaces with the surface flag 0x4. */
 #define FLAGGED_SURFACE_DEPTH 100.0f
-/** The game stops a bullet after 5 surfaces. */
-#define WALLBANG_MAX_SURFACES 20
+/**
+ * The game stops a bullet after 5 surfaces. More than a shot should meet within its
+ * range, but still bounded: overlapping entities might keep a bullet from advancing
+ * (unverified), and every impact can take up entity slots.
+ */
+#define WALLBANG_MAX_SURFACES 100
 
 #define WEAPON_PARMS_NAME(parms) \
     (**(const char***)((char*)(parms) + T5_WeaponParmsVariantDefOffset))
