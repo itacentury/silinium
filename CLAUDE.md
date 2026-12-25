@@ -51,7 +51,7 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
 anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
+(variable_zoom, last_kill_damage, precam_anims), `system/` (voice_chat, video_record) and `tools/`
 (performance, stats_file). Includes across folders use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
@@ -94,6 +94,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `last_kill_damage.c`: One-Shot Sniper Last Kill, hooks the GSC builtin
   `finishPlayerDamage` and raises the damage parameter on the script stack for the
   last kill of SnD / TDM / FFA (MP host only).
+- `precam_anims.c`: Precam Animations, feeds the viewmodel animation code (hook on
+  `CG_RunViewmodelAnims`) the weapon state of the latest snapshot instead of the predicted
+  one, so it looks as in the killcam (MP only, client side).
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
@@ -139,5 +142,6 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
+  3 pages and Precam Animations the text segment to 3 pages, so about 116 kB should be free
+  now (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
