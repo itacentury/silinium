@@ -1026,6 +1026,7 @@ void host_menu_on_server_scripts_loaded() {
     hostSpawned = false;
     anti_god_class_reset();
     party_map_on_server_scripts_loaded();
+    killcam_playercard_on_server_scripts_loaded();
     spawnedPlayerString = SL_GetString("spawned_player", 1, SCRIPTINSTANCE_SERVER);
     keyboardInputString = SL_GetString("keyboard_input", 1, SCRIPTINSTANCE_SERVER);
 }
@@ -1053,6 +1054,9 @@ int VM_Notify_Hook(unsigned int inst, unsigned int notifyListOwnerId,
             printf(T5INFO "Host spawn detected (client %d), kill feed enabled.",
                    CG_CLIENTNUM);
         }
+    }
+    if (inst == SCRIPTINSTANCE_SERVER) {
+        killcam_playercard_on_server_notify(notifyListOwnerId, stringValue);
     }
     return VM_Notify_Trampoline(inst, notifyListOwnerId, stringValue, top);
 }
@@ -1291,6 +1295,7 @@ int host_menu_init() {
     }
     init_host_menu_offsets();
     party_map_init();
+    killcam_playercard_init();
     unfilter_names();
 
     if ((res = init_host_menu_hooks()) < 0) {

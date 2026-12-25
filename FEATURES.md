@@ -116,7 +116,7 @@ The loader always lifts the restrictions on class names and the clan tag: their 
 
 When you host a match, every player's variable zoom level (the adjustable zoom of scopes) is kept per weapon across respawns for the whole match. A weapon given on spawn or picked up gets the zoom level its new owner last used with it. A new map clears the levels.
 
-The killcam shows you your own playercard when you are the killer, for example in the final killcam. The game hides it on the killer's own console, all other players see it anyway. Silinium sets the dvar `killcam_final` to 1 for this, which was found by [itacentury](https://github.com/itacentury). It also works in matches you don't host. Not yet tested on a console.
+The killcam shows you your own playercard when you are the killer, for example in the final killcam. The game hides it on the killer's own console, all other players see it anyway. Silinium sets the dvar `killcam_final` to 1 for this, which was found by [itacentury](https://github.com/itacentury). It also works in matches you don't host. When you host, Silinium sends the dvar to every player who enters the match, so players without Silinium see their own card too; it stays set on their console, usually until they restart the game. Not yet tested on a console.
 
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
 

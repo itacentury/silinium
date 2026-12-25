@@ -95,7 +95,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
   `finishPlayerDamage` and raises the damage parameter on the script stack for the
   last kill of SnD / TDM / FFA (MP host only).
 - `killcam_playercard.c`: shows the killer's own playercard in the killcam through the dvar
-  `killcam_final` (MP only, driven from `Menu_PaintAll_Hook`).
+  `killcam_final` (MP only, driven from `Menu_PaintAll_Hook`); the host sends it to every
+  client on the `begin` notify.
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
