@@ -703,6 +703,25 @@
 // 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
 
+// Precam Animations (MP only, see bo1-re). (localClientNum, forceRestart), likely CoD4's WeaponRunXModelAnims (name
+// inferred): picks the viewmodel and its animation from the predicted playerState, the only cgame code that reads
+// weapAnim. An animation only starts when weapAnim differs from the last one played. cg_nopredict and the killcam fill
+// the predicted playerState from the snapshots (0x1361C8, called by 0x136D00) and so miss what changes within one
+// server frame. The first 4 instructions (mfcr, lis, stdu, ori) are not PC-relative. Static, unverified.
+#define T5_CG_RunViewmodelAnims 0x19D120
+#define T5_CgSize 0x6B100 // stride of the local clients' cg_t
+#define T5_CgNextSnapOffset 0x2C // cg_t.nextSnap, pointer to a snapshot_t, 0 while there is none
+#define T5_CgPredictedPsOffset 0x3EF9C // cg_t.predictedPlayerState
+#define T5_SnapPsOffset 0x10 // snapshot_t.ps, 0x1361C8 copies 0x26F4 bytes from it
+// playerState fields, names inferred from Pmove's weapon code (0xB7AC0) and 0xAD250 (index of the weapon in view)
+#define T5_PsWeapFlagsOffset 0x10 // int, 0x2: an offhand weapon is used
+#define T5_PsWeaponTimeOffset 0x3C // int, ms
+#define T5_PsOffhandWeaponOffset 0x134 // int, in view in the weaponstates 0x15 - 0x1A
+#define T5_PsSwitchWeaponOffset 0x154 // int, in view in the weaponstates 0x12 / 0x13
+#define T5_PsWeaponStateOffset 0x158 // int
+#define T5_PsWeapAnimOffset 0x558 // int, 0x400 flips with every start, so the same animation can start again
+#define T5_PsWeapAnimLeftOffset 0x55C // int, the left hand of dual wield weapons
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000

@@ -7,6 +7,7 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
+#include "gameplay/precam_anims.h"
 #include "gameplay/variable_zoom.h"
 #include "host_menu/host_menu.h"
 #include "notify.h"
@@ -386,6 +387,10 @@ int init_game() {
 
         if ((err = friend_party_init()) < 0) {
             printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
+        }
+
+        if ((err = precam_anims_init()) < 0) {
+            printf(T5ERROR "Precam Animations init failed (0x%08X).", err);
         }
 
         if ((err = variable_zoom_init()) < 0) {
