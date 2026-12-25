@@ -6,6 +6,10 @@
  * parameters MP's UI_OpenKeyboard (0x56A118) uses. Everything runs in the Menu_PaintAll
  * hook, sysutil callbacks included. How much memory the dialog needs and whether it is
  * free in a match isn't measured; if it can't be opened, only the text input is missing.
+ *
+ * Not for MP: its sysutil callback (0x565978) takes the events of any dialog for its own
+ * keyboard's, so the game would unload this dialog and run its last stored callback (read
+ * from the disassembly, not tried).
  */
 
 #include <stdio.h>
