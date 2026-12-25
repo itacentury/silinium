@@ -29,7 +29,7 @@ static const float valueColor[4] = {0.788f, 0.820f, 0.839f, 1};
 static const float mutedColor[4] = {0.667f, 0.706f, 0.729f, 1};
 static const float toggleOff[4] = {0.545f, 0.588f, 0.616f, 1};
 static const float divider[4] = {1, 1, 1, 0.18f};
-/** Overlay bar at the top left (performance values and open hint). */
+/** Overlay bar at the top left (performance values and open hint) and the status. */
 static const float barBackground[4] = {0.031f, 0.039f, 0.047f, 0.86f};
 static const float barDivider[4] = {1, 1, 1, 0.2f};
 
