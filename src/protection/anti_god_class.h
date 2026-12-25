@@ -21,7 +21,6 @@ t5nd(unsigned int, FindVariable,
 t5nd(void, RemoveVariable, (unsigned int inst, unsigned int parentId, unsigned int name));
 t5nhd(unsigned int, SL_TransferToCanonicalString,
       (unsigned int inst, unsigned int stringValue));
-t5nd(const char*, SL_ConvertToString, (unsigned int stringValue, unsigned int inst));
 
 /**
  * Installs the stats hook that fixes godmode/invisible custom classes of clients and the

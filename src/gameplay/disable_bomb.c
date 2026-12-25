@@ -7,9 +7,7 @@
 #include "host_menu/host_menu.h"
 #include "host_menu/host_menu_ui.h"
 #include "offsets.h"
-#include "protection/anti_god_class.h"
 
-#define ENT_CLIENT(ent) (*(int*)((char*)(ent) + T5_GEntityClientOffset))
 #define ENT_TARGETNAME(ent) (*(uint16_t*)((char*)(ent) + T5_GEntityTargetnameOffset))
 // The playerState is at the start of the gclient.
 #define PS_CURSOR_HINT(ps) (*(int*)((ps) + T5_PsCursorHintOffset))
@@ -47,8 +45,6 @@ static bool installed;
 bool disable_bomb_available() { return installed; }
 
 int disable_bomb_init() {
-    // Also set by anti_god_class_init(), set here so the init order doesn't matter.
-    t5nmi(SL_ConvertToString);
     t5nmhi(Player_UpdateCursorHints);
     int res = cs_hook_install(Player_UpdateCursorHints, CS_HOOK_TYPE_CTR);
     installed = res >= 0;

@@ -52,6 +52,8 @@
 
 #define G_ENTITY(clientNum) ((void*)(T5_GEntities + (clientNum) * T5_GEntitySize))
 #define G_ENTITY_NUM(ent) (((int)(ent) - T5_GEntities) / T5_GEntitySize)
+/** The entity's gclient_t*, 0 for entities that aren't players. */
+#define ENT_CLIENT(ent) (*(int*)((char*)(ent) + T5_GEntityClientOffset))
 /**
  * 0 while no server runs, but not only then: a non-host in a match has it set too (seen
  * on the console). Whether the local machine hosts is sv_running.
@@ -100,6 +102,7 @@ t5nd(bool, Dvar_GetBool, (const char* name));
 t5nd(int, R_TextHeight, (void* font));
 t5nd(int, R_TextWidth, (const char* text, int maxChars, void* font));
 t5nd(unsigned int, SL_GetString, (const char* str, unsigned int user, unsigned int inst));
+t5nd(const char*, SL_ConvertToString, (unsigned int stringValue, unsigned int inst));
 t5nd(void*, R_RegisterFont, (const char* name, int imageTrack));
 t5nd(void*, Material_RegisterHandle, (const char* name, int imageTrack));
 t5nd(void, Party_KickMember, (int party, int memberIndex, const char* reason));

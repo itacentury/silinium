@@ -13,7 +13,6 @@
 #define CLIENT_STATS_MASK(client) (*(uint64_t*)((client) + T5_ClientStatsMaskOffset))
 #define CLIENT_USERINFO(client) ((const char*)((client) + T5_ClientUserinfoOffset))
 
-#define ENT_CLIENT(ent) (*(int*)((char*)(ent) + T5_GEntityClientOffset))
 #define ENT_FLAGS(ent) (*(int*)((char*)(ent) + T5_GEntityFlagsOffset))
 #define ENT_HEALTH(ent) (*(int*)((char*)(ent) + T5_GEntityHealthOffset))
 #define ENT_MODEL(ent) (*(uint16_t*)((char*)(ent) + T5_GEntityModelOffset))
@@ -392,7 +391,6 @@ int anti_god_class_init() {
     t5nmi(Com_GetServerDObj);
     t5nmi(FindVariable);
     t5nmi(RemoveVariable);
-    t5nmi(SL_ConvertToString);
     t5nmhi(SL_TransferToCanonicalString);
     t5nmhi(SV_ReceiveStats);
     int err = cs_hook_install(SL_TransferToCanonicalString, CS_HOOK_TYPE_CTR);

@@ -1187,6 +1187,7 @@ static void init_host_menu_offsets() {
     t5nmi(R_TextHeight);
     t5nmi(R_TextWidth);
     t5nmi(SL_GetString);
+    t5nmi(SL_ConvertToString);
     t5nmi(R_RegisterFont);
     t5nmi(Party_KickMember);
     t5nmi(Live_IsLocalXuid);
