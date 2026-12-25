@@ -311,7 +311,7 @@
 #define T5_Party_FindMemberByAddress 0x1EF198
 // (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
 // connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
-// fallback trigger for Force Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
+// fallback trigger for Force Host Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
 #define T5_Party_HostUnreachable 0x1FA210
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220

@@ -901,9 +901,9 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
             keep_host_force_migration();
         } else if (!forceMigrationWarned) {
             forceMigrationWarned = true;
-            printf(
-                T5WARNING
-                "Menu_PaintAll is not on the main thread, Force Migration is waiting.");
+            printf(T5WARNING
+                   "Menu_PaintAll is not on the main thread, Force Host Migration is "
+                   "waiting.");
         }
     }
     keep_host_update();

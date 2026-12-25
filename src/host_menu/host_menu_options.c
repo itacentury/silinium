@@ -486,7 +486,7 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
-    HostMenuOption* option = add_option(HOST_MENU_MAIN, "Force Migration",
+    HostMenuOption* option = add_option(HOST_MENU_MAIN, "Force Host Migration",
                                         HOST_MENU_TYPE_ACTION, 0, 0, 0, force_migration);
     option->lobbyOnly = true;
     option->visible = force_migration_visible;

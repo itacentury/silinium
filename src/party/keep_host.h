@@ -4,7 +4,7 @@
 /**
  * @file keep_host.h
  * @brief Keeps the local player host of the lobby while Force Host is on, and takes the
- *        host as a member with Force Migration (MP only).
+ *        host as a member with Force Host Migration (MP only).
  *
  * The game marks every new lobby for a host migration: once enough players are there, the
  * host asks all members for a better host before the countdown starts. A member that
@@ -33,7 +33,10 @@ t5nhd(int, Party_DispatchMigrationMessage,
 
 /** Installs the hooks. Returns the negative hook error. */
 int keep_host_init();
-/** Both hooks are installed. Force Migration needs them, it calls one's trampoline. */
+/**
+ * Both hooks are installed. Force Host Migration needs them, it calls one's
+ * trampoline.
+ */
 bool keep_host_available();
 /**
  * Starts a host migration as a member and votes for the local player. Main thread.
@@ -44,8 +47,9 @@ bool keep_host_available();
  */
 void keep_host_force_migration();
 /**
- * Announces Force Host to the lobby, and disarms the vote of Force Migration once its
- * migration is over, so it can't take the host in a later one. Main thread, every frame.
+ * Announces Force Host to the lobby, and disarms the vote of Force Host Migration once
+ * its migration is over, so it can't take the host in a later one. Main thread, every
+ * frame.
  */
 void keep_host_update();
 
