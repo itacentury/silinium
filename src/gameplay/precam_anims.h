@@ -12,8 +12,8 @@
  * viewmodel animation does, everything else stays predicted.
  *
  * The animation trails the input by the ping plus up to one server frame. The view weapon
- * code (0x194780) still uses the predicted weapon, so during a weapon switch the old
- * model may briefly get the new weapon's position (unverified).
+ * code (0x194780) still reads the predicted playerState. During a weapon switch the old
+ * model may therefore briefly get the new weapon's position (this effect is unverified).
  *
  * Client side, only the console running the plugin sees it.
  */
