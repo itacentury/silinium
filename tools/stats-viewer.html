@@ -1894,6 +1894,9 @@ function bestTiles(s) {
   ];
 }
 
+// Compare mode shows a missing row as zeros, so only rows without any data may be left out.
+const hasData = ({ index, ...row }) => Object.values(row).some((v) => typeof v === "number" && v !== 0);
+
 function modeRows(s) {
   const names = s.ddl.enums[2].names;
   return names.map((id, i) => {
@@ -1903,7 +1906,7 @@ function modeRows(s) {
       losses: g("losses"), score: g("score"), time: g("time_played_total"),
       kd: g("deaths") ? g("kills") / g("deaths") : g("kills"),
     };
-  }).filter((r) => r.kills || r.time || r.score);
+  }).filter(hasData);
 }
 
 const STAT = Object.fromEntries(["deaths", "deathsduringuse", "destroyed", "headshots", "hits",
@@ -1917,7 +1920,7 @@ function weaponRows(s, path, count, label) {
       index: i, label: label(i), kills: g("kills"), deaths: g("deaths"), headshots: g("headshots"),
       hits: g("hits"), shots: g("shots"), used: g("used"), time: g("timeused"),
     };
-    if (row.kills || row.used || row.shots) {
+    if (hasData(row)) {
       rows.push(row);
     }
   }
@@ -1974,9 +1977,12 @@ const unixDate = (seconds) => seconds ? dateFormat.format(new Date(seconds * 100
 function contractRows(s) {
   const rows = [];
   for (let i = 0; i < s.ddl.fields.get("root.contracts").array; i++) {
-    const purchased = s.get("contracts.timespurchased", i);
-    if (purchased) {
-      rows.push({ label: contractName(i), purchased, deactivated: s.get("contracts.lasttimedeactivated", i) });
+    const row = {
+      label: contractName(i), purchased: s.get("contracts.timespurchased", i),
+      deactivated: s.get("contracts.lasttimedeactivated", i),
+    };
+    if (hasData(row)) {
+      rows.push(row);
     }
   }
   return rows;
