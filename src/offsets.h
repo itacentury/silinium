@@ -188,6 +188,11 @@
 #define T5_ClientEndFrame 0x2BE130
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
+// Party_StayHost (0x216260) runs on the host when it wins a host vote. It ends the lobby with @MENU_NOGOODHOST if
+// 0x697B20 rates the console as no good host (among others NAT type 3 or too little bandwidth for the slots). The
+// patch always takes the branch that keeps the lobby. Traced statically, names and meanings inferred.
+#define T5_StayHost_Patch 0x2162CC // original: bne T5_StayHost_Success (0x40820064)
+#define T5_StayHost_Success 0x216330
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
@@ -272,6 +277,17 @@
 #define T5_PartyHostIndexOffset 0x5668
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
+#define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
+                                            // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348)
+// (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
+// (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
+// (0x1F1878). Traced statically, name inferred.
+#define T5_Party_StartHostMigration 0x2187F8
+// (party, localClientNum, nominee, preferred, bandwidth, natType, flag) stores the local player's vote for a new host and
+// sends it to all members ("nominee"). The receivers (0x21A3E8) take over a nominee that is better than their own,
+// comparing preferred first, then natType (lower wins), flag and bandwidth. The game always starts with preferred 0
+// (0x2184F8). Traced statically, all names inferred.
+#define T5_Party_SendNomination 0x2164C8
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0

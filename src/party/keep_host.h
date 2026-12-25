@@ -1,0 +1,24 @@
+#ifndef KEEP_HOST_H
+#define KEEP_HOST_H
+
+/**
+ * @file keep_host.h
+ * @brief Keeps the local player host of the lobby while Force Host is on (MP only).
+ *
+ * The game marks every new lobby for a host migration: once enough players are there, the
+ * host asks all members for a better host before the countdown starts. A member that
+ * loses its connection to the host can start the same vote. Traced statically, see
+ * offsets.h.
+ */
+
+#include "defines.h"
+
+t5nhd(void, Party_StartHostMigration, (int party));
+t5nhd(void, Party_SendNomination,
+      (int party, int localClientNum, int nominee, int preferred, int bandwidth,
+       int natType, int flag));
+
+/** Installs the hooks. Returns the negative hook error. */
+int keep_host_init();
+
+#endif /* KEEP_HOST_H */
