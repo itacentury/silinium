@@ -9,8 +9,11 @@
 #include "offsets.h"
 #include "t5.h"
 
-/** Far above any wall's thickness, so a wall takes almost nothing off the damage. */
-#define WALLBANG_DEPTH 100000.0f
+/**
+ * So far above any wall's thickness that 1 - thickness / depth rounds to exactly 1. The
+ * game truncates the damage, so anything below 1 would cost at least one point.
+ */
+#define WALLBANG_DEPTH 1e15f
 /** The game stops a bullet after 5 surfaces. */
 #define WALLBANG_MAX_SURFACES 20
 

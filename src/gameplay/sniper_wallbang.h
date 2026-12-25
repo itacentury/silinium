@@ -4,10 +4,10 @@
 /**
  * @file sniper_wallbang.h
  * @brief Snipers Wallbang Any Wall (MP only, host only): sniper bullets pass every wall
- *        with nearly full damage.
+ *        with full damage.
  *
- * Players count as a surface too, so a shot also passes through them with nearly full
- * damage and can hit several enemies in a line.
+ * Players count as a surface too, so a shot also passes through them with full damage and
+ * can hit several enemies in a line.
  *
  * Applies to the host's team, in modes without teams to every player. The shooter's
  * console still draws the bullet with the normal walls, only the damage changes.
