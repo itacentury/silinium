@@ -14,13 +14,11 @@
 #include "t5.h"
 
 static const float white[4] = {1, 1, 1, 1};
-static const float border[4] = {0.4549f, 0.7765f, 0.9882f, 0.2f};
 static const float modalBackground[4] = {0, 0, 0, 0.85f};
 /**
  * Over the panel behind an open modal, so the focus is on the modal (tune on a console).
  */
 static const float modalDim[4] = {0, 0, 0, 0.6f};
-static const float textBoxBackground[4] = {0, 0, 0, 0.2f};
 static const float panelBackground[4] = {0, 0, 0, 0.86f};
 /** Selection bar, tab underline, toggle on, modal border. */
 static const float selection[4] = {0.4549f, 0.7765f, 0.9882f, 1};
@@ -132,18 +130,6 @@ static void draw_outline(float x, float y, float w, float h, float thickness,
     draw_shader(x, y + h - thickness, w, thickness, color, whiteMaterial);  // bottom
     draw_shader(x, y, thickness, h, color, whiteMaterial);                  // left
     draw_shader(x + w - thickness, y, thickness, h, color, whiteMaterial);  // right
-}
-
-/** Text with a 2px border and a translucent black background. */
-static void draw_text_box(const char* text, float x, float y, float scale) {
-    float h = fontHeight * scale;
-    float w = R_TextWidth(text, 0x7FFFFFFF, font) * scale;
-    float top = y - h;
-
-    draw_outline(x - 1, top - 3, w + 8, h + 6, 2, border);
-    draw_shader(x + 1, top - 1, w + 4, h + 2, textBoxBackground, whiteMaterial);
-
-    draw_text(text, x + 3, y, scale, white);
 }
 
 static float text_width_font(const char* text, void* textFont, float scale) {

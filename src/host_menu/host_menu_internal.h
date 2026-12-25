@@ -152,7 +152,6 @@ static void draw_text(const char* text, float x, float y, float scale,
                       const float* color);
 static void draw_outline(float x, float y, float w, float h, float thickness,
                          const float* color);
-static void draw_text_box(const char* text, float x, float y, float scale);
 static float text_width_font(const char* text, void* textFont, float scale);
 static float text_width(const char* text, float scale);
 static float text_baseline(float top, float height, float scale);
