@@ -60,7 +60,7 @@ static void draw_bar_box(float top, float width) {
     draw_shader(BAR_X, top, width, BAR_ACCENT, selection, whiteMaterial);
 }
 
-/** Looks like the overlay bar it is shown below. */
+/** The status in the overlay bar's design. */
 static void draw_status_box(const char* text, float top) {
     float width = small_text_width(text, BAR_VALUE_PX) + 2 * BAR_PADDING;
     float baseline =
