@@ -703,6 +703,11 @@
 // 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
 
+// No forfeit (MP only)
+#define T5_GScr_announcement 0x317740 // GSC builtin announcement(message, ..., duration), no return value
+// Type of the script stack entry that ends the parameters of a notify, checked by VM_Notify at 0x5CD7A8. Name from CoD4.
+#define T5_VarPrecodePos 8
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000
