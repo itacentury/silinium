@@ -1,0 +1,24 @@
+#ifndef DISABLE_BOMB_H
+#define DISABLE_BOMB_H
+
+/**
+ * @file disable_bomb.h
+ * @brief Disable Bomb (MP only, host only): nobody can plant the bomb in Search and
+ *        Destroy and Demolition.
+ *
+ * Picking up the bomb and defusing a planted one use other triggers and still work.
+ */
+
+#include <stdbool.h>
+
+#include "defines.h"
+
+t5nhd(void, Player_UpdateCursorHints, (void* ent));
+
+/** Installs the hook. Returns the negative hook error. */
+int disable_bomb_init();
+
+/** Whether the hook is installed, the host menu hides the option otherwise. */
+bool disable_bomb_available();
+
+#endif /* DISABLE_BOMB_H */
