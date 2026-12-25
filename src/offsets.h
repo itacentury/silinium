@@ -351,6 +351,8 @@
 #define T5_Stats_DdlBit (T5_StatsHeaderSize * 8) // bit offset of the DDL data in the stats buffer
 #define T5_StatsDirtyOffset 0x8
 #define T5_StatsDirtyFlag 0x1
+// Another player's XUID, from the last match (DDL bit from data/mp/stats_ddl.txt in bo1-re)
+#define T5_Stats_NemesisXuidBit 0x320 // afteractionreportstats.nemesisxuid (0x64 bit 0), 64 bits
 // Fields of the account, the console and the game's moderation, kept when stats are loaded (DDL bits from
 // data/mp/stats_ddl.txt in bo1-re)
 #define T5_Stats_ConnectionIdBit 0x3B1C // connectionid (0x763 bit 4), 64 bits

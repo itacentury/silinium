@@ -107,6 +107,10 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 `tmp/` holds an example mod for MP and ZM; `docs/` holds the style guide,
 `building.md` (build, HEN signing, development setup) and `script-loading.md` (script
 checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
+`tools/stats-viewer.html` is a standalone browser viewer for the Save Stats files
+(one file, or two compared);
+it has its own copy of the file header layout from `stats_file.c` and of bo1-re's
+`data/mp/stats_ddl.txt`.
 
 ## Key conventions
 
@@ -125,6 +129,14 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
 - Folder and file names inside a mod must be lowercase (the game requests canonical
   names, the PS3 HDD is case-sensitive). The mod folder's own name comes from the
   `.mod` file and may have capitals.
+- Changes to the stats file format (`stats_file.c` / `stats_file.h`: header fields,
+  `STATS_FILE_*` sizes, flags) or to the stats layout it saves must update
+  `tools/stats-viewer.html` in the same change. Module and viewer stay backward
+  compatible: both keep reading version 2 files (the first released format: `SLST`,
+  0xD4-byte header) and every later version (`STATS_FILE_VERSION_MIN`, `header_size`
+  / `HEADER_SIZES`). A format change bumps the file version instead of changing what
+  an existing version means, and only appends fields at the end of the header (or data
+  after the stats).
 - Many offsets and game function names are reverse engineered (the
   [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
   instead of presenting them as facts.

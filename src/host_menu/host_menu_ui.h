@@ -123,12 +123,13 @@ typedef struct HostMenu {
     bool lobbyShowGameParty;
 
     // Save Stats: the option sets saveStatsKeyboardPending, Menu_PaintAll opens the
-    // keyboard, its callback fills name, clan tag and class names and sets
+    // keyboard, its callback fills name, gamertag, clan tag and class names and sets
     // saveStatsPending, the menu thread saves.
     bool saveStatsKeyboardPending;
     bool saveStatsPending;
     char saveStatsName[STATS_FILE_NAME_MAX + 1];
     StatsFileProfile saveStatsProfile;
+    char saveStatsGamertag[STATS_FILE_GAMERTAG_MAX];
     // Load and Delete from the stats modal, run by the menu thread on the file named.
     HostMenuStatsAction statsAction;
     char statsActionName[STATS_FILE_NAME_MAX + 1];
