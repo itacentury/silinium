@@ -35,7 +35,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding six files and thei
    ```
    git push origin v0.3.0
    ```
-5. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the install notes below them stay as they are. Running `release.py` again keeps the edited file; `--new-notes` redrafts it.
+5. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the link to the feature list of the tag and the install notes below them stay as they are. Running `release.py` again keeps the edited file; `--new-notes` redrafts it.
 6. On GitHub, draft a new release from the tag. Use the tag as the title, tick "Set as a pre-release" only for versions below `1.0.0` (the README links to `/releases/latest`, which skips pre-releases), paste the notes and upload the six files and `SHA256SUMS` from `dist/v0.3.0/`. Downloaded files can then be checked with `sha256sum -c SHA256SUMS`.
 
 ## EBOOTs

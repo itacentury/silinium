@@ -198,10 +198,14 @@ def write_release_notes(tag: str, previous: str | None, output_dir: Path, redraf
         return path
     commit_range = f"{previous}..{tag}" if previous else tag
     subjects = git("log", "--format=- %s", commit_range)
+    # FEATURES.md on main is ahead of the release, the tag keeps the version that matches it.
+    features_url = f"https://github.com/{github_repo()}/blob/{tag}/FEATURES.md"
     notes = (
         "## Highlights\n\n"
         "<!-- Draft from the commit subjects, rewrite as user-facing highlights. -->\n"
-        f"{subjects}\n\n{INSTALL_NOTES}"
+        f"{subjects}\n\n"
+        f"All features of this version: [FEATURES.md]({features_url})\n\n"
+        f"{INSTALL_NOTES}"
     )
     path.write_text(notes, encoding="utf-8", newline="\n")
     return path
