@@ -32,7 +32,7 @@ You need Black Ops 1 with game version 1.13 on a PS3 with CFW or PS3HEN. Downloa
 | PS3HEN | zombies | `EBOOT_ZM_HEN.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` (renamed) |
 
 > [!NOTE]
-> This README and [FEATURES.md](FEATURES.md) describe the current `main` branch. The notes of each [release](https://github.com/itacentury/silinium/releases) link to the feature list of that version.
+> This README and [FEATURES.md](FEATURES.md) match the branch or tag you are viewing; `main` can be ahead of the latest release. The notes of each [release](https://github.com/itacentury/silinium/releases) link to the feature list of that version.
 
 Back up the original `EBOOT.BIN` first. Multiplayer and zombies are separate programs with their own EBOOT, and both are installed as `EBOOT.BIN`, so only one of them can be installed at a time. With the multiplayer one, Silinium does not load in zombies and mods in the `zm` folder have no effect.
 

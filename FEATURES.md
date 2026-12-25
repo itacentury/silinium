@@ -3,7 +3,7 @@
 Everything Silinium does, by area. Installing and writing a mod are described in the [README](README.md), building in [docs/building.md](docs/building.md).
 
 > [!NOTE]
-> This list describes the current `main` branch. The notes of each [release](https://github.com/itacentury/silinium/releases) link to the list of that version.
+> This list matches the branch or tag you are viewing; `main` can be ahead of the latest release. The notes of each [release](https://github.com/itacentury/silinium/releases) link to the list of that version.
 
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)
