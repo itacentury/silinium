@@ -179,6 +179,10 @@
 // looks up entnum + 0x800000 in the class map at 0xB62DD0 and never allocates (unlike Scr_GetEntityId at 0x5C2B00).
 // MP-only (host menu), so no _ZM define; the ZM counterpart would be 0x5AFDA0 (bo1-re match, unverified).
 #define T5_FindEntityId 0x5C60B8
+// (clientNum, type, text): sends a server command to one client, or to all for clientNum -1. The GSC method
+// setclientdvar (0x2C8E50) sends v <name> "<value>" with type 1. The client's handler (0x166010) takes any dvar name and
+// creates a missing dvar (0x4CED78).
+#define T5_SV_GameSendServerCommand 0x3E95F0
 #define T5_ClServerId 0xD25EF0 // cl.serverId, UIScript_scriptmenuresponse (0x44BB18) sends it as "cmd mr %i %i %s"
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
