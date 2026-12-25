@@ -1,5 +1,6 @@
 #include "precam_anims.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -60,7 +61,13 @@ void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
     memcpy(PS_AMMO_CLIPS(ps), predictedClips, sizeof(predictedClips));
 }
 
+static bool installed;
+
+bool precam_anims_available() { return installed; }
+
 int precam_anims_init() {
     t5nmhi(CG_RunViewmodelAnims);
-    return cs_hook_install(CG_RunViewmodelAnims, CS_HOOK_TYPE_CTR);
+    int res = cs_hook_install(CG_RunViewmodelAnims, CS_HOOK_TYPE_CTR);
+    installed = res >= 0;
+    return res;
 }
