@@ -15,6 +15,7 @@
 
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_internal.h"
+#include "party/keep_host.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
 #include "utils.h"
@@ -102,6 +103,11 @@ void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregame
     if ((dvar = Dvar_FindVar("party_connectToOthers"))) {
         dvar->current.enabled = connectToOthers;
     }
+    // While a file share upload runs, the host would look for a better host instead of
+    // starting the countdown (0x20F480).
+    if ((dvar = Dvar_FindVar("party_requestMigrateDuringAutoStartIfStreaming"))) {
+        dvar->current.enabled = connectToOthers;
+    }
     if ((dvar = Dvar_FindVar("party_minplayers"))) {
         dvar->current.integer = minPlayers;
     }
@@ -144,13 +150,18 @@ int host_menu_get_scorelimit() {
 static void nothing() {}
 
 static void force_host() {
-    static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
+    static const InstructionPatch patches[] = {
+        {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP},
+        {T5_StayHost_Patch, 0x40820064, PPC_B(T5_StayHost_Patch, T5_StayHost_Success)},
+    };
     if (hostMenu.forceHost) {
         host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
     } else {
         host_menu_set_party_dvars(true, 4, 10, 8000, 1);
     }
-    apply_instruction_patch(&patch, hostMenu.forceHost);
+    for (int i = 0; i < (int)(sizeof(patches) / sizeof(*patches)); i++) {
+        apply_instruction_patch(&patches[i], hostMenu.forceHost);
+    }
 }
 
 /**
@@ -296,6 +307,11 @@ static void end_game() {
     hostMenu.endGamePending = true;
 }
 
+static void force_migration() {
+    close_menu();
+    hostMenu.forceMigrationPending = true;
+}
+
 static const char* dlcDvars[] = {"ui_showDLCMaps", "dlc2", "dlc3", "dlc4", "dlc5"};
 #define DLC_DVAR_COUNT (sizeof(dlcDvars) / sizeof(*dlcDvars))
 static bool dlcOriginal[DLC_DVAR_COUNT];
@@ -336,6 +352,10 @@ static void anti_god_classes() {
 /** Without its hooks the check would run on stats that were never fixed. */
 static bool anti_god_classes_visible(const HostMenuOption* option, bool inGame) {
     return anti_god_class_available();
+}
+
+static bool force_migration_visible(const HostMenuOption* option, bool inGame) {
+    return keep_host_available();
 }
 
 static bool last_kill_damage_visible(const HostMenuOption* option, bool inGame) {
@@ -466,13 +486,17 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
+    HostMenuOption* option = add_option(HOST_MENU_MAIN, "Force Host Migration",
+                                        HOST_MENU_TYPE_ACTION, 0, 0, 0, force_migration);
+    option->lobbyOnly = true;
+    option->visible = force_migration_visible;
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
     add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
                HOST_MENU_MAX_CLIENTS, set_max_players)
         ->applyOnChange = true;
-    HostMenuOption* option = add_option(HOST_MENU_MAIN, "Select Map",
-                                        HOST_MENU_TYPE_ACTION, 0, 0, 0, select_map);
+    option = add_option(HOST_MENU_MAIN, "Select Map", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+                        select_map);
     option->lobbyOnly = true;
     option->valueText = map_value_text;
     option = add_option(HOST_MENU_MAIN, "Select Gametype", HOST_MENU_TYPE_ACTION, 0, 0, 0,

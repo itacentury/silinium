@@ -1,0 +1,255 @@
+#include "keep_host.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <sys/sys_time.h>
+
+#include "cshook.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
+#include "offsets.h"
+#include "party/party_map.h"
+
+#define PARTY_WANTS_MIGRATION(party) (*(uint8_t*)((party) + T5_PartyWantsMigrationOffset))
+#define PARTY_MIGRATING(party) (*(uint8_t*)((party) + T5_PartyMigratingOffset))
+#define PARTY_HOST_INDEX(party) (*(int*)((party) + T5_PartyHostIndexOffset))
+#define PARTY_RUNNING(party) (*(int*)((party) + T5_PartyRunningOffset))
+
+// No nominee can beat them in a tie-break, so Force Host also wins against one another
+// console sends with preferred = 1. NAT type 0 is what the game's getter (0x68FDA0)
+// returns without connection info; real ones are 1 to 3, lower wins.
+#define KEEP_HOST_NAT_TYPE 0
+#define KEEP_HOST_FLAG 1
+#define KEEP_HOST_BANDWIDTH 0x7FFFFFFF
+
+// party_maxMigrationTime (10 s): the game ends the vote by then.
+#define FORCE_MIGRATION_TIMEOUT_US (10 * 1000 * 1000)
+
+// Own party message, "0" is the id of the LobbyParty. A console without
+// Silinium drops it: the message tables (0x1EBC70, 0x203AD8, 0x216368, 0x1D3FC0) and
+// CL_ConnectionlessPacket (0x1CC320) don't know the name and return 0, which the packet
+// loop ignores (0x3A31B4). Traced statically, not verified on a console.
+#define FORCE_HOST_MESSAGE "0siliniumhost"
+#define FORCE_HOST_ANNOUNCE_INTERVAL_US (2 * 1000 * 1000)
+// Two announcements may get lost.
+#define FORCE_HOST_ANNOUNCE_TIMEOUT_US (3 * FORCE_HOST_ANNOUNCE_INTERVAL_US)
+
+#define PARTY_SESSION(party) (*(uint32_t*)((party) + T5_PartySessionOffset))
+#define SESSION_LOCAL_CLIENT(session) \
+    (*(int*)((session) + T5_PartySessionLocalClientOffset))
+#define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
+    (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
+#define PARTY_MEMBER_ADDRESS(party, i) \
+    (*(uint32_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressOffset))
+#define PARTY_ADDRESS_TYPE_LOCAL 2
+
+static bool installed;  ///< both hooks a vote needs
+
+// The vote Force Host Migration started. Main thread only.
+static bool grabHost;
+static system_time_t grabStartTime;
+static int grabOldHost;  ///< host member index when the vote started
+
+// The last announcement of Force Host by the lobby's host. Main thread only.
+static bool forceHostAnnounced;
+static system_time_t forceHostAnnounceTime;
+static int forceHostIndex;  ///< member index of the host that sent it
+
+static bool should_keep_host(int party) {
+    return hostMenu.forceHost && host_menu_party_is_local_host(party);
+}
+
+/** The index may be -1, the game's nominee if it rates the console as a bad host. */
+static bool is_local_member(int party, int index) {
+    return index >= 0 && index < T5_PartyMaxMembers && PARTY_MEMBER_USED(party, index) &&
+           Live_IsLocalXuid(PARTY_MEMBER_XUID(party, index));
+}
+
+/**
+ * Tells the members that a Force Host Migration can't win. Repeated, packets may get
+ * lost.
+ */
+static void announce_force_host() {
+    static bool announcing;
+    static system_time_t lastAnnounceTime;
+    if (!Sys_IsMainThread()) {
+        return;
+    }
+    // Without the hooks Force Host may lose the vote, so it must not block one.
+    if (!installed || !should_keep_host(T5_LobbyParty) ||
+        !host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty) ||
+        !Com_IsPublicOnlineGame()) {
+        announcing = false;
+        return;
+    }
+    system_time_t now = sys_time_get_system_time();
+    if (announcing && now - lastAnnounceTime < FORCE_HOST_ANNOUNCE_INTERVAL_US) {
+        return;
+    }
+    uint32_t session = PARTY_SESSION(T5_LobbyParty);
+    if (!session) {
+        return;
+    }
+    if (!announcing) {
+        announcing = true;
+        printf(T5INFO "Keep Host: announcing Force Host to the lobby.");
+    }
+    lastAnnounceTime = now;
+    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+        if (!PARTY_MEMBER_USED(T5_LobbyParty, i) ||
+            PARTY_MEMBER_ADDRESS_TYPE(T5_LobbyParty, i) == PARTY_ADDRESS_TYPE_LOCAL) {
+            continue;
+        }
+        Party_SendMessage(session, SESSION_LOCAL_CLIENT(session), i,
+                          PARTY_MEMBER_ADDRESS(T5_LobbyParty, i), FORCE_HOST_MESSAGE);
+    }
+}
+
+static bool host_has_force_host() {
+    return forceHostAnnounced && PARTY_HOST_INDEX(T5_LobbyParty) == forceHostIndex &&
+           sys_time_get_system_time() - forceHostAnnounceTime <
+               FORCE_HOST_ANNOUNCE_TIMEOUT_US;
+}
+
+/** The host of the next lobby may have the same member index. */
+static void forget_force_host_announcement() {
+    if (!host_menu_party_active(T5_LobbyParty)) {
+        forceHostAnnounced = false;
+    }
+}
+
+/** Takes the announcement of Force Host, but only from the host of the lobby. */
+int Party_DispatchMigrationMessage_Hook(int party, const char* name, int localClientNum,
+                                        uint64_t address0, uint64_t address1,
+                                        uint64_t address2, void* msg) {
+    if (party != T5_LobbyParty || strcmp(name, FORCE_HOST_MESSAGE) != 0) {
+        return Party_DispatchMigrationMessage_Trampoline(
+            party, name, localClientNum, address0, address1, address2, msg);
+    }
+    int sender = Party_FindMemberByAddress(party, address0, address1, address2);
+    if (sender >= 0 && sender == PARTY_HOST_INDEX(party)) {
+        if (!host_has_force_host()) {
+            printf(T5INFO "Force Host Migration: the host uses Force Host.");
+        }
+        forceHostAnnounced = true;
+        forceHostAnnounceTime = sys_time_get_system_time();
+        forceHostIndex = sender;
+    }
+    return 1;
+}
+
+static void expire_force_migration() {
+    if (!grabHost) {
+        return;
+    }
+    const char* reason = NULL;
+    if (!host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty)) {
+        reason = "the lobby ended or the match started";
+    } else if (PARTY_HOST_INDEX(T5_LobbyParty) != grabOldHost) {
+        // The start of a vote doesn't write the index (static), so this can't disarm the
+        // vote before its first nomination.
+        reason = "the lobby has a new host";
+    } else if (sys_time_get_system_time() - grabStartTime >= FORCE_MIGRATION_TIMEOUT_US) {
+        reason = "timed out";
+    }
+    if (reason) {
+        grabHost = false;
+        printf(T5INFO "Force Host Migration: vote disarmed, %s.", reason);
+    }
+}
+
+void keep_host_update() {
+    announce_force_host();
+    forget_force_host_announcement();
+    expire_force_migration();
+}
+
+void Party_StartHostMigration_Hook(int party) {
+    if (!should_keep_host(party)) {
+        Party_StartHostMigration_Trampoline(party);
+        return;
+    }
+    // The countdown doesn't start while the flag is set, a finished migration clears it.
+    PARTY_WANTS_MIGRATION(party) = 0;
+    printf(T5INFO "Keep Host: skipped the search for a better host.");
+}
+
+/**
+ * Overrides the local player's host vote with preferred = 1.
+ *
+ * Keep Host votes for the current host (the local player when it hosts). All values are
+ * replaced: the game may pass those of another player's nominee it took over. Force
+ * Host Migration votes for the local member when it armed a grab, so it wins the
+ * migration it started; only the own nomination is boosted, since the hook also fires
+ * when the console re-broadcasts a nominee adopted from others. Unmodded consoles compare
+ * preferred first as well, so they take the boosted nominee over too. A member that wins
+ * doesn't need T5_StayHost_Patch: Party_StayHost only rates a console that already hosts
+ * (0x21627C).
+ */
+void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
+                               int bandwidth, int natType, int flag) {
+    // A frame may not have been painted since the vote expired.
+    expire_force_migration();
+    if (should_keep_host(party)) {
+        nominee = PARTY_HOST_INDEX(party);
+        preferred = 1;
+        natType = KEEP_HOST_NAT_TYPE;
+        flag = KEEP_HOST_FLAG;
+        bandwidth = KEEP_HOST_BANDWIDTH;
+        printf(T5INFO "Keep Host: voting for the local player as host.");
+    } else if (grabHost && party == T5_LobbyParty && is_local_member(party, nominee)) {
+        preferred = 1;
+        printf(T5INFO "Force Host Migration: voting for the local player as host.");
+    }
+    Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
+                                    natType, flag);
+}
+
+bool keep_host_available() { return installed; }
+
+void keep_host_force_migration() {
+    // Runs before the update of the frame, an expired vote must not block a new one.
+    expire_force_migration();
+    if (!installed || !host_menu_party_active(T5_LobbyParty) ||
+        !PARTY_RUNNING(T5_LobbyParty) || host_menu_party_is_local_host(T5_LobbyParty) ||
+        !Com_IsPublicOnlineGame()) {
+        printf(
+            T5WARNING
+            "Force Host Migration: only as a member of a public online lobby, skipped.");
+        return;
+    }
+    // Another start clears all nominations and restarts the game's migration timer. The
+    // vote may be another console's; the own one can stay armed after the game's ended.
+    if (grabHost || PARTY_MIGRATING(T5_LobbyParty)) {
+        printf(T5WARNING "Force Host Migration: a vote is already running, skipped.");
+        return;
+    }
+    if (host_has_force_host()) {
+        printf(T5WARNING "Force Host Migration: the host uses Force Host, skipped.");
+        host_menu_ui_show_status("Host uses Force Host");
+        return;
+    }
+    grabHost = true;
+    grabStartTime = sys_time_get_system_time();
+    grabOldHost = PARTY_HOST_INDEX(T5_LobbyParty);
+    Party_StartHostMigration_Trampoline(T5_LobbyParty);
+}
+
+int keep_host_init() {
+    t5nmi(Party_SendMessage);
+    t5nmi(Party_FindMemberByAddress);
+    t5nmhi(Party_DispatchMigrationMessage);
+    t5nmhi(Party_StartHostMigration);
+    t5nmhi(Party_SendNomination);
+    int res;
+    if ((res = cs_hook_install(Party_StartHostMigration, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    res = cs_hook_install(Party_SendNomination, CS_HOOK_TYPE_CTR);
+    if (res < 0) {
+        return res;
+    }
+    installed = true;
+    // Without it only the check for the host's Force Host is missing.
+    return cs_hook_install(Party_DispatchMigrationMessage, CS_HOOK_TYPE_CTR);
+}

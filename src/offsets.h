@@ -188,6 +188,11 @@
 #define T5_ClientEndFrame 0x2BE130
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
+// Party_StayHost (0x216260) runs on the host when it wins a host vote. It ends the lobby with @MENU_NOGOODHOST if
+// 0x697B20 rates the console as no good host (among others NAT type 3 or too little bandwidth for the slots). The
+// patch always takes the branch that keeps the lobby. Traced statically, names and meanings inferred.
+#define T5_StayHost_Patch 0x2162CC // original: bne T5_StayHost_Success (0x40820064)
+#define T5_StayHost_Success 0x216330
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
@@ -269,9 +274,45 @@
                                // the pregame lobby (verified in game)
 #define T5_GameParty 0xD5A090 // second party struct Party_IsHost checks (id 1), set up at 0x1E8B38, the private party
                               // (verified in game)
-#define T5_PartyHostIndexOffset 0x5668
+#define T5_PartyHostIndexOffset 0x5668 // int, member index of the host. The start of a vote (0x2187F8, 0x2184F8) doesn't
+                                       // write it (static)
+#define T5_PartyMigratingOffset 0x8 // byte, a vote for a new host is running, no matter who started it. Set at 0x21856C, cleared
+                                    // by the new host's partystate (0x20031C), the timeout (0x2196D0) and leaving
+                                    // (0x1F9A70). The host checks it before it starts a vote (0x20F4C8). Traced statically
 #define T5_PartyActiveOffset 0x5714
+#define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, 0 during a match (static, unverified). A migration never
+                                     // finishes while it is 0 (0x218CC4)
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
+#define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
+                                            // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348)
+// (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
+// (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
+// (0x1F1878). Each call clears all nominations (0x217188) and restarts the migration timer at +0x10 (0x218AA0).
+// Traced statically, name inferred.
+#define T5_Party_StartHostMigration 0x2187F8
+// (party, localClientNum, nominee, preferred, bandwidth, natType, flag) stores the local player's vote for a new host and
+// sends it to all members ("nominee"). The receivers (0x21A3E8) take over a nominee that is better than their own,
+// comparing preferred first, then natType (signed, lower wins), flag and bandwidth (signed, higher wins). The game always
+// starts with preferred 0 (0x2184F8) and nominates -1 if it rates the console as a bad host (0x2185B4). natType is 1
+// (open) to 3, or 0 without connection info (0x68FDA0). Traced statically, all names inferred.
+#define T5_Party_SendNomination 0x2164C8
+// (session, localClientNum, memberIndex, memberAddress, text) sends a party message ("<party id><name> <args>") to one
+// member, memberAddress is its +0x74. findbest (0x218838) goes to every member with a status above 2 and an address type
+// other than 2 this way. Traced statically, all names inferred, MP-only.
+#define T5_Party_SendMessage 0x1E13C8
+#define T5_PartySessionOffset 0x0 // pointer to the session, + 0x7B0: its local client (int)
+#define T5_PartySessionLocalClientOffset 0x7B0
+// (party, name, localClientNum, netadr in 3 registers, msg) runs the handler of a migration message (findbest, nominee,
+// ...), name includes the party id. The last of the party tables (0x1EBF08), so it gets every name the other two don't
+// know, and returns 0 for one it doesn't know either. Traced statically, name inferred, MP-only.
+#define T5_Party_DispatchMigrationMessage 0x216368
+// (party, netadr in 3 registers) the index of the member with that address, negative if there is none. NetMsg_nominee
+// finds the sender with it (0x21A5C8). Traced statically, name inferred, MP-only.
+#define T5_Party_FindMemberByAddress 0x1EF198
+// (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
+// connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
+// fallback trigger for Force Host Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
+#define T5_Party_HostUnreachable 0x1FA210
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0
@@ -282,6 +323,8 @@
                                       // bytes, the COD points follow at +0x64. I_strncpyz'd with 5 by NetMsg_clan
                                       // (0x212918), 4 bytes are sent
 #define T5_PartyMemberClanSize 8
+#define T5_PartyMemberAddressTypeOffset 0x68 // int, 2 is skipped when sending (0x218864), probably the local console
+#define T5_PartyMemberAddressOffset 0x74 // uint32, passed to T5_Party_SendMessage
 #define T5_PartyMemberClanFeatureOffset 0xF8 // int, clan tag feature index (mp/clantagfeatures.csv), read at 0x222AA4
 // Set from the party message "rank <rankId> <prestige> <codpoints>" (sent at 0x1FB768, handled at 0x2122F0)
 #define T5_PartyMemberRankOffset 0xC8 // int, rankId (level - 1)
