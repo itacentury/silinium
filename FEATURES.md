@@ -116,7 +116,7 @@ Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is contr
 
 | Tab | Options | Different in zombies |
 |---|---|---|
-| MAIN | Force Host, Players to Start, Max Players, End Game | Players to Start and Max Players go from 1 to 4. Max Players sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. End Game ends the match for everyone with the normal GAME OVER screen and only works for the host. There is no Select Map or Select Gametype. |
+| MAIN | Force Host, Players to Start, Skip Ready Check, Max Players, End Game | Players to Start and Max Players go from 1 to 4. Players to Start is only the minimum number of players: a public lobby also waits until enough of them are ready. Skip Ready Check (zombies only) starts the countdown without that when you host the lobby, also without Force Host. Max Players sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. End Game ends the match for everyone with the normal GAME OVER screen and only works for the host. There is no Select Map or Select Gametype. |
 | ACCOUNT | Change Name, Reset Name | Change Name opens the console's own on-screen keyboard. If it can't be opened, the menu says so and the name stays. |
 | SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
 | PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. |

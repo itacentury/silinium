@@ -221,6 +221,9 @@
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
 #define T5_ForceHost_Patch_ZM 0x51BFEC // original: beq cr1 (0x4186FBF0), in 0x51B978
+// Skips the ready members check (0x4F9B48, party_readyPercentRequired) that the lobby's host runs before the countdown.
+// Taken by the game itself when the percentage is 0. Static analysis, unverified.
+#define T5_ReadyCheck_Patch_ZM 0x4F9B6C // original: ble cr7 (0x409D004C)
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
