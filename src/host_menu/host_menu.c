@@ -11,6 +11,7 @@
 
 #include "cshook.h"
 #include "gameplay/last_kill_damage.h"
+#include "gameplay/sniper_wallbang.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
 #include "party/np_cache.h"
@@ -900,6 +901,10 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         gameMessageTail = gameMessageHead;
         hostSpawned = false;
     }
+    // Not SV_CLIENTS, which is also set for a non-host in a match.
+    if (!Dvar_GetBool("sv_running")) {
+        sniper_wallbang_reset();
+    }
 
     // The stats buffer and dvars are written on the main thread, where the game's stats
     // code runs, so it never sees half loaded stats. The menu thread only loads the file.
@@ -1308,6 +1313,12 @@ int host_menu_init() {
     if ((res = last_kill_damage_init()) < 0) {
         hostMenu.lastKillDamage = false;
         printf(T5ERROR "One-Shot Sniper Last Kill init failed (0x%08X), hid the option.",
+               res);
+    }
+    // Optional, the menu works without it.
+    if ((res = sniper_wallbang_init()) < 0) {
+        hostMenu.sniperWallbang = false;
+        printf(T5ERROR "Snipers Wallbang Any Wall init failed (0x%08X), hid the option.",
                res);
     }
 

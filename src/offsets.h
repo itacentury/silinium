@@ -703,6 +703,25 @@
 // 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
 
+// Snipers Wallbang Any Wall (MP only), names inferred, from static analysis of the EBOOT.
+// Server bullet fire with penetration (attacker, float spread, weaponParms*, weaponEnt, gameTime); the player's shots,
+// magicbullet and the helicopter go through it. Every wall takes thickness / depth off a multiplier that starts at 1,
+// the bullet stops at 0 or after penetrationCount (dvar, 0 - 5) surfaces, read on every shot.
+// penetrationCount_axis / _allies are not read here, nor was a direct read found elsewhere in the EBOOT.
+// The damage is the weapon's damage times the multiplier, truncated (0x2B7880).
+#define T5_Bullet_FirePenetrate 0x2B83F8
+// (weapDef, surfaceType) -> float depth from the table 0xBD0908 (penetrateType * 31 floats), 0 for surface type 0,
+// which the trace also sets for surfaces with the flag 0x100 (likely nopenetrate). The client's drawn bullets call it too.
+// Hits on players are looked up as well, as type 7 (flesh) if the trace returns no surface flags (not tested on a console).
+#define T5_BG_GetPenetrationDepth 0xA8A28
+// lis / lfs pairs in Bullet_FirePenetrate that load 100.0f (0x8F8C20) as the depth of surfaces with the flag 0x4 (meaning
+// unknown), replacing the looked-up one: for the front and the back side of a wall.
+// The lis may be patched too, no path reads its register again before it is overwritten: r9 (front) at 0x2B88E8, r30 (back)
+// at 0x2B8930 (next surface), 0x2B855C (next bullet) or 0x2B8BE0 (return).
+#define T5_FlaggedSurfaceDepthFront_Patch 0x2B88E0
+#define T5_FlaggedSurfaceDepthBack_Patch 0x2B8C8C
+#define T5_WeaponParmsVariantDefOffset 0x3C // WeaponVariantDef*, its +0x0 is the internal name (unverified)
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000
