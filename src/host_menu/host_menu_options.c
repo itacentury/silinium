@@ -21,6 +21,18 @@
 
 HostMenu hostMenu;
 
+static const HostMenuId mpTabs[TAB_MAX] = {HOST_MENU_MAIN, HOST_MENU_PATCHES,
+                                           HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
+                                           HOST_MENU_PLAYERS};
+static const HostMenuId zmTabs[] = {HOST_MENU_MAIN, HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
+                                    HOST_MENU_PLAYERS};
+/**
+ * The tabs of the running mode in the order of the tab bar, menus without a parent. Set
+ * by host_menu_ui_init.
+ */
+static const HostMenuId* tabs;
+static int tabCount;
+
 static const char* savedPlaylistRules[64];
 static int savedPlaylistMax[64];
 static char playlistRuleBuffer[64][0x100];
@@ -96,8 +108,8 @@ static const char* lobby_gametype() {
     return *gametype ? gametype : dvar_string("g_gametype");
 }
 
-void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
-                               int connectTimeout, int maxTeamDiff) {
+static void set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
+                            int connectTimeout, int maxTeamDiff) {
     dvar_s* dvar;
     if ((dvar = Dvar_FindVar("party_connectToOthers"))) {
         dvar->current.enabled = connectToOthers;
@@ -114,6 +126,11 @@ void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregame
     if ((dvar = Dvar_FindVar("party_maxTeamDiff"))) {
         dvar->current.integer = maxTeamDiff;
     }
+}
+
+void host_menu_apply_force_host_dvars() {
+    // party_maxTeamDiff only goes up to 2 in zombies.
+    set_party_dvars(false, hostMenu.playersToStart, 1, 1, isMultiplayer ? 9 : 2);
 }
 
 void host_menu_set_bounce_dvars(bool depatched) {
@@ -144,11 +161,14 @@ int host_menu_get_scorelimit() {
 static void nothing() {}
 
 static void force_host() {
-    static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
+    const InstructionPatch patch = {t5o(ForceHost_Patch),
+                                    isMultiplayer ? 0x4182FD0C : 0x4186FBF0, PPC_NOP};
     if (hostMenu.forceHost) {
-        host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
+        host_menu_apply_force_host_dvars();
+    } else if (isMultiplayer) {
+        set_party_dvars(true, 4, 10, 8000, 1);
     } else {
-        host_menu_set_party_dvars(true, 4, 10, 8000, 1);
+        set_party_dvars(true, 2, 5, 8000, 1);
     }
     apply_instruction_patch(&patch, hostMenu.forceHost);
 }
@@ -159,12 +179,19 @@ static void force_host() {
  */
 static void set_players_to_start() {
     if (hostMenu.forceHost) {
-        host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
+        host_menu_apply_force_host_dvars();
     }
 }
 
-/** Appends "party_maxplayers N" to every playlist rule string. */
-static void set_max_players() {
+/** The countdown still waits for Players to Start (party_minplayers). */
+static void skip_ready_check() {
+    static const InstructionPatch patch = {T5_ReadyCheck_Patch_ZM, 0x409D004C,
+                                           0x4800004C};
+    apply_instruction_patch(&patch, hostMenu.skipReadyCheck);
+}
+
+/** Appends "party_maxplayers N" to every playlist rule string (MP only). */
+static bool set_playlist_max_players() {
     bool applied = false;
     for (int i = 0; i < 64; i++) {
         const char* rules = *(const char**)PLAYLIST_ENTRY(i);
@@ -195,6 +222,15 @@ static void set_max_players() {
         *(char**)PLAYLIST_ENTRY(i) = playlistRuleBuffer[i];
         applied = true;
     }
+    return applied;
+}
+
+/**
+ * Zombies' playlist rules aren't located, so Menu_PaintAll sets the dvar again there when
+ * the lobby changes it.
+ */
+static void set_max_players() {
+    bool applied = !isMultiplayer || set_playlist_max_players();
     // Only let the TDM scorelimit follow Max Players when some playlist actually got it.
     hostMenu.maxPlayersSet = applied;
     // Dvar and partystate on the UI thread, where the party code runs.
@@ -347,7 +383,7 @@ static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
     if (!hostMenu.originalName[0]) {
-        strcpy(hostMenu.originalName, (char*)T5_PlayerName2);
+        strcpy(hostMenu.originalName, (char*)t5o(PlayerName2));
     }
     close_menu();
     hostMenu.changeNamePending = true;
@@ -377,12 +413,7 @@ static void gametype_value_text(char* out, int size) {
 static void keyboard_callback(int localClientNum, const char16* text, int length) {
     host_menu_name_keyboard_closed();
     char name[17];
-    int i;
-    for (i = 0; i < length && i < (int)sizeof(name) - 1 && text[i]; i++) {
-        name[i] = text[i] > 0x7F ? '?' : (char)text[i];
-    }
-    name[i] = 0;
-
+    host_menu_keyboard_text(name, sizeof(name), text, length, '?');
     if (!*name) {
         return;
     }
@@ -391,7 +422,11 @@ static void keyboard_callback(int localClientNum, const char16* text, int length
 }
 
 void host_menu_ui_open_name_keyboard() {
-    UI_OpenKeyboard(0, keyboardTitle, keyboardPreset, 16, keyboard_callback);
+    if (isMultiplayer) {
+        UI_OpenKeyboard(0, keyboardTitle, keyboardPreset, 16, keyboard_callback);
+    } else {
+        osk_open(keyboardTitle, keyboardPreset, 16, keyboard_callback);
+    }
 }
 
 /**
@@ -404,11 +439,7 @@ static void stats_keyboard_callback(int localClientNum, const char16* text, int 
         return;
     }
     char entered[STATS_FILE_NAME_MAX + 1];
-    int i;
-    for (i = 0; i < length && i < (int)sizeof(entered) - 1 && text[i]; i++) {
-        entered[i] = text[i] > 0x7F ? '_' : (char)text[i];
-    }
-    entered[i] = 0;
+    host_menu_keyboard_text(entered, sizeof(entered), text, length, '_');
     if (!*entered) {
         return;
     }
@@ -444,33 +475,7 @@ static void init_tab(HostMenuId m, const char* label) {
     hostMenu.parent[m] = -1;
 }
 
-int host_menu_ui_init() {
-    sys_lwmutex_attribute_t attr;
-    sys_lwmutex_attribute_initialize(attr);
-    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
-    int res;
-    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
-        return res;
-    }
-
-    memset(&hostMenu, 0, sizeof(hostMenu));
-    hostMenu.current = HOST_MENU_MAIN;
-    hostMenu.kickClient = -1;
-    hostMenu.lobbyKickMember = -1;
-    hostMenu.showControls = true;
-    hostMenu.antiGodClasses = true;
-    hostMenu.friendsAsParty = true;
-    hostMenu.playersToStart = 4;
-    hostMenu.maxPlayers = 12;
-
-    init_tab(HOST_MENU_MAIN, "MAIN");
-    add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
-               0, force_host);
-    add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
-               &hostMenu.playersToStart, 1, HOST_MENU_MAX_CLIENTS, set_players_to_start);
-    add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
-               HOST_MENU_MAX_CLIENTS, set_max_players)
-        ->applyOnChange = true;
+static void add_map_options() {
     HostMenuOption* option = add_option(HOST_MENU_MAIN, "Select Map",
                                         HOST_MENU_TYPE_ACTION, 0, 0, 0, select_map);
     option->lobbyOnly = true;
@@ -479,9 +484,29 @@ int host_menu_ui_init() {
                         select_gametype);
     option->lobbyOnly = true;
     option->valueText = gametype_value_text;
+}
+
+static void init_main_tab() {
+    init_tab(HOST_MENU_MAIN, "MAIN");
+    add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
+               0, force_host);
+    add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
+               &hostMenu.playersToStart, 1, HOST_MENU_CLIENTS, set_players_to_start);
+    if (!isMultiplayer) {
+        add_option(HOST_MENU_MAIN, "Skip Ready Check", HOST_MENU_TYPE_BOOL,
+                   &hostMenu.skipReadyCheck, 0, 0, skip_ready_check);
+    }
+    add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
+               HOST_MENU_CLIENTS, set_max_players)
+        ->applyOnChange = true;
+    if (isMultiplayer) {
+        add_map_options();
+    }
     add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
         ->inGameOnly = true;
+}
 
+static void init_patches_tab() {
     init_tab(HOST_MENU_PATCHES, "PATCHES");
     add_option(HOST_MENU_PATCHES, "Depatch Bounces", HOST_MENU_TYPE_BOOL,
                &hostMenu.depatchBounces, 0, 0, depatch_bounces);
@@ -497,7 +522,16 @@ int host_menu_ui_init() {
         ->visible = last_kill_damage_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
+}
 
+static void add_name_options() {
+    add_option(HOST_MENU_ACCOUNT, "Change Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               change_name);
+    add_option(HOST_MENU_ACCOUNT, "Reset Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               reset_name);
+}
+
+static void init_account_tab() {
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                host_menu_write_recovery)
@@ -513,11 +547,20 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_ACCOUNT, "Load Stats", HOST_MENU_TYPE_SUBMENU, 0, 0, 0,
                open_stats_menu)
         ->lobbyOnly = true;
-    add_option(HOST_MENU_ACCOUNT, "Change Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               change_name);
-    add_option(HOST_MENU_ACCOUNT, "Reset Name", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               reset_name);
+    add_name_options();
 
+    hostMenu.title[HOST_MENU_STATS_LIST] = "LOAD STATS";
+    hostMenu.parent[HOST_MENU_STATS_LIST] =
+        HOST_MENU_ACCOUNT;  // filled by open_stats_menu
+
+    hostMenu.parent[HOST_MENU_STATS_FILE] = HOST_MENU_STATS_LIST;
+    add_option(HOST_MENU_STATS_FILE, "Load", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               load_selected_stats);
+    add_option(HOST_MENU_STATS_FILE, "Delete", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               delete_selected_stats);
+}
+
+static void init_settings_tab() {
     init_tab(HOST_MENU_SETTINGS, "SETTINGS");
     add_option(HOST_MENU_SETTINGS, "Show Controls", HOST_MENU_TYPE_BOOL,
                &hostMenu.showControls, 0, 0, nothing);
@@ -530,9 +573,11 @@ int host_menu_ui_init() {
         ->lobbyOnly = true;
 
     hostMenu.parent[HOST_MENU_MOD_LIST] = HOST_MENU_SETTINGS;  // filled by open_mod_modal
+}
 
+static void init_players_tab() {
     init_tab(HOST_MENU_PLAYERS, "PLAYERS");
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    for (int i = 0; i < HOST_MENU_CLIENTS; i++) {
         add_option(HOST_MENU_PLAYERS, "", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                    open_player_modal)  // names are drawn live
             ->visible = player_slot_visible;
@@ -541,15 +586,55 @@ int host_menu_ui_init() {
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
     add_option(HOST_MENU_PLAYER, "Kick", HOST_MENU_TYPE_ACTION, 0, 0, 0, kick_selected);
     add_option(HOST_MENU_PLAYER, "Ban", HOST_MENU_TYPE_ACTION, 0, 0, 0, ban_selected);
+}
 
-    hostMenu.title[HOST_MENU_STATS_LIST] = "LOAD STATS";
-    hostMenu.parent[HOST_MENU_STATS_LIST] =
-        HOST_MENU_ACCOUNT;  // filled by open_stats_menu
+static void init_mp_menu() {
+    hostMenu.antiGodClasses = true;
+    hostMenu.friendsAsParty = true;
+    hostMenu.playersToStart = 4;
+    hostMenu.maxPlayers = 12;
 
-    hostMenu.parent[HOST_MENU_STATS_FILE] = HOST_MENU_STATS_LIST;
-    add_option(HOST_MENU_STATS_FILE, "Load", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               load_selected_stats);
-    add_option(HOST_MENU_STATS_FILE, "Delete", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               delete_selected_stats);
+    tabs = mpTabs;
+    tabCount = sizeof(mpTabs) / sizeof(*mpTabs);
+    init_main_tab();
+    init_patches_tab();
+    init_account_tab();
+    init_settings_tab();
+    init_players_tab();
+}
+
+static void init_zm_menu() {
+    // The game's own defaults.
+    hostMenu.playersToStart = 2;
+    hostMenu.maxPlayers = 4;
+
+    tabs = zmTabs;
+    tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
+    init_main_tab();
+    init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
+    add_name_options();
+    init_settings_tab();
+    init_players_tab();
+}
+
+int host_menu_ui_init() {
+    sys_lwmutex_attribute_t attr;
+    sys_lwmutex_attribute_initialize(attr);
+    sys_lwmutex_attribute_name_set(attr.name, "hmStatus");
+    int res;
+    if ((res = sys_lwmutex_create(&statusMutex, &attr)) != 0) {
+        return res;
+    }
+
+    memset(&hostMenu, 0, sizeof(hostMenu));
+    hostMenu.kickClient = -1;
+    hostMenu.lobbyKickMember = -1;
+    hostMenu.showControls = true;
+    if (isMultiplayer) {
+        init_mp_menu();
+    } else {
+        init_zm_menu();
+    }
+    hostMenu.current = tabs[0];
     return 0;
 }

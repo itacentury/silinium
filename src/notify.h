@@ -50,7 +50,6 @@ typedef enum {
     NOTIFY_SOUND_ERROR = 9,
 } NotifySound;
 
-/** MP only, the stubs have no ZM offsets. */
 void notify_init();
 /**
  * Whether notify_init resolved the sys_net imports; without them no notification can be

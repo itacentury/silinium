@@ -28,7 +28,7 @@ Formatting is owned by `clang-format` (`.clang-format`, checked in CI with versi
 
 **Game addresses and MP/ZM**
 
-- Every address lives in `src/offsets.h` as `T5_<Name>` (multiplayer) and `T5_<Name>_ZM` (zombies), not as a magic number in the code. Addresses without a ZM counterpart are explicitly MP-only (the host menu is MP-only).
+- Every address lives in `src/offsets.h` as `T5_<Name>` (multiplayer) and `T5_<Name>_ZM` (zombies), not as a magic number in the code. Addresses without a ZM counterpart are explicitly MP-only (the host menu runs in both, but zombies only has a part of its options).
 - Values that differ between MP and ZM are selected with `t5o(<Name>)` or `isMultiplayer`, never duplicated code paths.
 - Struct field offsets and strides go behind named accessor macros (`CG_CLIENTNUM`, `PARTY_MEMBER(party, i)`) instead of scattered pointer casts.
 - Reverse-engineered facts that are not confirmed are marked as such in the comment ("unverified", "names inferred from usage"), so nobody builds on them as if they were certain.

@@ -3,7 +3,7 @@
 
 /**
  * @file performance.h
- * @brief Performance overlay (MP only): measures every frame, as host and as client.
+ * @brief Performance overlay: measures every frame, as host and as client.
  *
  * As host also the time the main thread waits for the server thread, as client the local
  * player's ping to the host, and the CPU and RSX temperatures. The host menu shows it

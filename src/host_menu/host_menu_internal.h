@@ -94,10 +94,8 @@ typedef struct Tween {
     bool linear;     ///< no easing at all
 } Tween;
 
-/** The tabs in the order of the tab bar, menus without a parent. */
-static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
-                                  HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
-#define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
+/** The most tabs a mode has. */
+#define TAB_MAX 5
 
 /** Panel sections from top to bottom: title, info line, tabs, list, footer. */
 typedef struct PanelLayout {
@@ -177,6 +175,8 @@ static float tween_follow(Tween* tween, float target, int duration);
 static void mix_color(float* out, const float* a, const float* b, float t);
 
 // host_menu_options.c
+static const HostMenuId* tabs;
+static int tabCount;
 static void nothing();
 static void prestige_unlocks();
 static void close_menu();
@@ -243,6 +243,10 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party, boo
 static int panel_width(float content);
 static void draw_spaced_text(const char* text, void* textFont, float x, float y,
                              float scale, float spacing, const float* color);
+
+// host_menu_osk.c
+static void osk_open(const char16* title, const char16* preset, int maxLength,
+                     KeyboardCallback_t callback);
 
 // host_menu_overlay.c
 static sys_lwmutex_t statusMutex;

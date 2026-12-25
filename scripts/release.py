@@ -56,7 +56,8 @@ both installed as `EBOOT.BIN`, so only one of them can be installed at a time. T
 ### Mods
 
 - Mods go in `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>` (lowercase names)
-- The host menu and the other multiplayer features are not available in zombies
+- The host menu has fewer options in zombies, and the other multiplayer features are not \
+available there
 - The zombies EBOOT also runs the campaign, so a `zm` mod also replaces the scripts the \
 campaign loads from the same path
 """

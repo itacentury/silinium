@@ -13,7 +13,8 @@ void ClientCommand_Hook(int clientNum) {
     char cmd[37] = {0};
     SV_Cmd_ArgvBuffer(0, cmd, sizeof(cmd));
 
-    if (!anti_freeze_client_command_ok(clientNum, cmd) ||
+    // The anti-freeze only exists for MP.
+    if ((isMultiplayer && !anti_freeze_client_command_ok(clientNum, cmd)) ||
         !host_menu_client_command_ok(clientNum, cmd)) {
         return;
     }
@@ -28,7 +29,7 @@ int client_command_init() {
         return 0;
     }
 
-    t5nmhi(ClientCommand);
+    t5nhi(ClientCommand);
 
     int res;
     if ((res = cs_hook_install(ClientCommand, CS_HOOK_TYPE_CTR)) < 0) {

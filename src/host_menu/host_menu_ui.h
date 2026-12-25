@@ -91,6 +91,7 @@ typedef struct HostMenu {
     char originalName[33];
 
     bool forceHost;
+    bool skipReadyCheck;  ///< start public lobbies without ready players (zombies)
     bool depatchBounces;
     bool uavShowsGhost;  ///< enemies with Ghost on the own minimap during a UAV
     bool prestigeUnlocks;
@@ -103,8 +104,8 @@ typedef struct HostMenu {
     signed char maxPlayers;
     signed char prestige;
     /**
-     * cl_ingame when the player modal was opened, the slot means something else once it
-     * changes
+     * host_menu_in_game when the player modal was opened, the slot means something else
+     * once it changes
      */
     bool playerModalInGame;
     int playerModalParty;  ///< party the modal was opened in the lobby for, 0 in game
@@ -150,12 +151,16 @@ void host_menu_ui_handle_input();
 void host_menu_ui_draw();
 void host_menu_ui_open_name_keyboard();
 void host_menu_ui_open_stats_keyboard();
+/** No on-screen keyboard is open or still unloading (zombies, see host_menu_osk.c). */
+bool host_menu_ui_osk_idle();
+/** Runs the on-screen keyboard, every frame on the UI thread. */
+void host_menu_ui_osk_update();
 /** Shows a short status line below the session info / open hint for a few seconds. */
 void host_menu_ui_show_status(const char* text);
 /** Runs queued Save/Load/Delete Stats requests, in the menu thread (file access). */
 void host_menu_ui_run_stats_actions(bool inGame);
-void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregameTimer,
-                               int connectTimeout, int maxTeamDiff);
+/** The party dvars of Force Host with the chosen Players to Start. */
+void host_menu_apply_force_host_dvars();
 void host_menu_set_bounce_dvars(bool depatched);
 /**
  * Clears the DLC map dvars. One that is set again was (re)set by the game, so that's what

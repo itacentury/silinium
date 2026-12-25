@@ -8,8 +8,8 @@ Silinium is a PS3 module (PRX/SPRX) for Call of Duty: Black Ops 1 (game version 
 multiplayer and zombies. It is a fork of T5GSCLoader by iMCSx. It replaces game scripts (GSC/CSC)
 with files from `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`, patches the script
 checksums so modded hosts can play with others, removes the dvar protections, adds
-custom GSC functions and contains a host menu (MP only). Written in C99 against
-the PS3 SDK. There is no test suite; behavior can only be verified on a console.
+custom GSC functions and contains a host menu (zombies has a part of its options).
+Written in C99 against the PS3 SDK. There is no test suite; behavior can only be verified on a console.
 User-facing features and host menu options are documented in `FEATURES.md`; update it
 with every new or changed feature. The docs describe the commit they are in, without marking
 what is newer than the latest release: the release notes link to the `FEATURES.md` of their tag.
@@ -70,14 +70,19 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
   is the UI's interface; its implementation is split by topic (`host_menu_options.c`:
   menu structure and option callbacks, `host_menu_input.c`: pad input in the menu thread,
   `host_menu_panel.c`: `host_menu_ui_draw`, plus players, stats, mods, list, modal,
-  overlay, draw and anim). `host_menu_ui.c` includes and lists these files and is the only
+  overlay, osk, draw and anim). `host_menu_ui.c` includes and lists these files and is the only
   one compiled (unity build, `build.py` skips a `.c` that another `.c` includes), so what
   they share in `host_menu_internal.h` is `static`: compiled one by one, the module took a
   page more. A new UI file goes into that include list.
+  In ZM it installs fewer hooks and builds other tabs (`init_zm_menu()`). The ZM main menu
+  is a level of its own (`frontend`) with `cl_ingame` and `sv_running` set, so use
+  `host_menu_in_game()` / `host_menu_server_running()` instead of the dvars.
+  `host_menu_available()` keeps the menu out of the campaign, which shares the EBOOT.
 - `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
   friends menu calls per friend per frame (it stalled the host's server).
   `performance.c`: Show Performance overlay, frame and server wait times via the
-  `SV_WakeServer` / `SV_WaitServer` hooks (all MP only).
+  `SV_WakeServer` / `SV_WaitServer` hooks (MP and ZM; `np_cache.c` is
+  MP only).
 - `voice_chat.c`: removes voice chat (MP and ZM): the voice init no longer loads libvoice,
   the cellVoice import stubs return 0 and the chat restriction flag stays set. Applied
   from `init_boot()`, before the game's main, so it always precedes the voice init.
@@ -139,5 +144,6 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
+  3 pages and the host menu in zombies the text segment to 3, so about 116 kB should be
+  free now (not measured; ZM wasn't measured at all).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.

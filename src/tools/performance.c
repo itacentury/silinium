@@ -41,11 +41,11 @@ static system_time_t lastEnd;
  * the scoreboard is open. As host it would be the loopback.
  */
 static int read_own_ping() {
-    if (!Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE) {
+    if (!host_menu_in_game() || !CG_CLIENTINFO_BASE) {
         return -1;
     }
     int snap = CG_SNAP;
-    return snap ? *(int*)(snap + T5_SnapPingOffset) : -1;
+    return snap ? *(int*)(snap + t5o(SnapPingOffset)) : -1;
 }
 
 /**
@@ -220,7 +220,7 @@ static void temperature_thread(uint64_t arg) {
 
 static void finish_window(system_time_t now) {
     // Not svs.clients: on the console it isn't 0 for a non-host in a match.
-    current.server = Dvar_GetBool("sv_running");
+    current.server = host_menu_server_running();
     // Also while hidden, so the first window after opening the menu has every value.
     current.ping = !current.server ? read_own_ping() : -1;
     // The webMAN request stays off this thread: the server is only woken after this hook.
@@ -292,8 +292,8 @@ bool performance_values(PerformanceValues* out) {
 }
 
 int performance_init() {
-    t5nmhi(SV_WakeServer);
-    t5nmhi(SV_WaitServer);
+    t5nhi(SV_WakeServer);
+    t5nhi(SV_WaitServer);
 
     int res;
     if ((res = cs_hook_install(SV_WakeServer, CS_HOOK_TYPE_CTR)) < 0) {

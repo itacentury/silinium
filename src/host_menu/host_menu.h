@@ -3,8 +3,10 @@
 
 /**
  * @file host_menu.h
- * @brief "The Shake Package" mod menu, ported from the reconstruction of TheShakeBO1.sprx
- *        (MP only).
+ * @brief "The Shake Package" mod menu, ported from the reconstruction of
+ *        TheShakeBO1.sprx.
+ *
+ * Zombies only has a part of the options; what they don't need isn't initialized there.
  */
 
 #include <cell/pad.h>
@@ -14,12 +16,21 @@
 
 #include "defines.h"
 #include "offsets.h"
+#include "t5.h"
 
 // Game memory is accessed by raw offset.
-#define CG_CLIENTINFO_BASE (*(int*)T5_CgClientInfoBase)
-#define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + T5_CgClientNumOffset))
-#define CG_SNAP (*(int*)(CG_CLIENTINFO_BASE + T5_CgSnapOffset))
-#define CG_CLIENT_NAME(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB04))
+#define CG_CLIENTINFO_BASE (*(int*)t5o(CgClientInfoBase))
+#define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + t5o(CgClientNumOffset)))
+// The _AT macros take a CG_CLIENTINFO_BASE that was read before.
+#define CG_SNAP_AT(base) (*(int*)((base) + t5o(CgSnapOffset)))
+#define CG_SNAP CG_SNAP_AT(CG_CLIENTINFO_BASE)
+#define CG_CLIENT_NAME_AT(base, i) \
+    ((const char*)((base) + (i) * t5o(CgClientInfoSize) + t5o(CgClientNameOffset)))
+#define CG_CLIENT_NAME(i) CG_CLIENT_NAME_AT(CG_CLIENTINFO_BASE, i)
+// The SNAP_ macros take a snapshot's address (CG_SNAP), zombies only.
+#define SNAP_CLIENT_COUNT(snap) (*(int*)((snap) + T5_SnapClientCountOffset_ZM))
+#define SNAP_CLIENTNUM(snap, i) \
+    (*(int*)((snap) + T5_SnapClientsOffset_ZM + (i) * T5_SnapClientSize_ZM))
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientRankOffset))
@@ -27,7 +38,7 @@
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientPrestigeOffset))
 #define PLAYLIST_ENTRY(i) (T5_PlaylistEntries + (i) * 0x98)
 #define PARTY_MEMBER(party, i) \
-    ((party) + T5_PartyMembersOffset + (i) * T5_PartyMemberSize)
+    ((party) + t5o(PartyMembersOffset) + (i) * t5o(PartyMemberSize))
 #define PARTY_MEMBER_USED(party, i) (*(unsigned char*)PARTY_MEMBER(party, i) > 2)
 #define PARTY_MEMBER_XUID(party, i) \
     (*(uint64_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberXuidOffset))
@@ -43,8 +54,9 @@
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberRankOffset))
 #define PARTY_MEMBER_PRESTIGE(party, i) \
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberPrestigeOffset))
-#define PARTY_BAN_NAME(i) \
-    ((const char*)(T5_LobbyParty + T5_PartyBanListOffset + (i) * T5_PartyBanEntrySize))
+#define PARTY_BAN_NAME(i)                                      \
+    ((const char*)(t5o(LobbyParty) + t5o(PartyBanListOffset) + \
+                   (i) * T5_PartyBanEntrySize))
 #define UI_OPEN_MENU_COUNT(uiContext) \
     (*(int*)((char*)(uiContext) + T5_UiOpenMenuCountOffset))
 #define UI_MENU_STACK_ENTRY(uiContext, i) \
@@ -56,17 +68,25 @@
  * 0 while no server runs, but not only then: a non-host in a match has it set too (seen
  * on the console). Whether the local machine hosts is sv_running.
  */
-#define SV_CLIENTS (*(int*)T5_SvClients)
-#define SV_CLIENT(i) (SV_CLIENTS + (i) * T5_ClientSize)
-#define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / T5_ClientSize)
-#define SV_CLIENT_IN_USE(i) \
-    (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+#define SV_CLIENTS (*(int*)t5o(SvClients))
+#define SV_CLIENT(i) (SV_CLIENTS + (i) * t5o(ClientSize))
+#define SV_CLIENT_NUM(client) (((int)(client) - SV_CLIENTS) / t5o(ClientSize))
+/** Takes a client's address in the table, like the CLIENT_ macros below. */
+#define CLIENT_IN_USE(client) \
+    (*(int*)((client) + T5_ClientStateOffset) >= T5_ClientStateConnected)
+#define SV_CLIENT_IN_USE(i) CLIENT_IN_USE(SV_CLIENT(i))
 /**
  * An active client connected over the network, the ones the game's own ping checks count.
  */
 #define SV_CLIENT_REMOTE_ACTIVE(i)                                           \
     (*(int*)(SV_CLIENT(i) + T5_ClientStateOffset) == T5_ClientStateActive && \
      *(int*)(SV_CLIENT(i) + T5_ClientAddressTypeOffset) == T5_NetAddressTypeIp)
+/** The host's own client, zombies only. */
+#define CLIENT_LOOPBACK(client) \
+    (*(int*)((client) + T5_ClientAddressTypeOffset_ZM) == T5_NetAddressTypeLoopback_ZM)
+#define SV_CLIENT_LOOPBACK(i) CLIENT_LOOPBACK(SV_CLIENT(i))
+/** Zombies only. */
+#define CLIENT_NAME(client) ((const char*)((client) + T5_ClientNameOffset_ZM))
 #define SV_CLIENT_PING(i) (*(int*)(SV_CLIENT(i) + T5_ClientPingOffset))
 /**
  * The session's client table, indexed by client number. Field meanings are unverified,
@@ -78,6 +98,8 @@
     (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 
 #define HOST_MENU_MAX_CLIENTS 18
+/** Player slots of a match and a party: 18 in MP, 4 in zombies. */
+#define HOST_MENU_CLIENTS t5o(PartyMaxMembers)
 
 typedef unsigned short char16;  // the game's keyboard uses UTF-16 strings
 typedef void (*KeyboardCallback_t)(int localClientNum, const char16* text, int length);
@@ -137,9 +159,15 @@ int host_menu_init();
 bool host_menu_ready();
 /** The buttons are exactly L1 + D-pad left + Triangle, the combo that opens the menu. */
 bool host_menu_open_combo(uint16_t digital1, uint16_t digital2);
+/** In a match, cl_ingame without the menu level of zombies and the campaign. */
+bool host_menu_in_game();
+/** Hosting a match, sv_running without that menu level's server. */
+bool host_menu_server_running();
+/** False in a campaign level: the campaign shares the EBOOT with zombies. */
+bool host_menu_available();
 /** The party struct is active. */
 bool host_menu_party_active(int party);
-/** The server's client slots (sv_maxclients), at most HOST_MENU_MAX_CLIENTS. */
+/** The server's client slots (zombies: com_maxclients), at most HOST_MENU_MAX_CLIENTS. */
 int host_menu_max_clients();
 /** Both party structs are active, so the player list can switch between them. */
 bool host_menu_lobby_parties_both_active();
@@ -168,7 +196,7 @@ int host_menu_ban_count();
  * Blocks "mr <n> <menu> endround" from everyone except the host. The command name is
  * matched with the game's I_stricmp like ClientCommand does, so "MR" can't slip past. The
  * response is compared case-sensitively by the script, so other casings of "endround" are
- * harmless.
+ * harmless. In zombies the host's "endround" ends the game and no other one gets through.
  */
 bool host_menu_client_command_ok(int clientNum, const char* cmd);
 /** Called once per server script load, after the scripts are compiled. */
@@ -215,5 +243,11 @@ void host_menu_read_profile_names(struct StatsFileProfile* profile);
 bool host_menu_request_keyboard(const char* title, int clientNum);
 /** Called from the Change Name keyboard's callback, lets callkeyboard open again. */
 void host_menu_name_keyboard_closed();
+/**
+ * Copies a keyboard's text to out, cut to size and always terminated. Characters outside
+ * ASCII become replacement. text may be NULL if length is 0 (cancelled).
+ */
+void host_menu_keyboard_text(char* out, int size, const char16* text, int length,
+                             char replacement);
 
 #endif /* HOST_MENU_H */
