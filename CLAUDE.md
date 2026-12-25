@@ -92,7 +92,7 @@ anti_god_class, client_command), `party/` (party_map, friend_party, keep_host, n
   host's own search for a better host (`Party_StartHostMigration`) and votes for the local
   player when a member starts a migration (`Party_SendNomination`; MP only). `force_host()`
   in `host_menu_options.c` patches `Party_StayHost`, which would otherwise end the lobby after
-  the won vote if the game rates the console as a bad host. Also runs Force Migration: as a
+  the won vote if the game rates the console as a bad host. Also runs Force Host Migration: as a
   member it starts a migration and votes for the local player, for 10 seconds at most. A
   host with Force Host announces it to a public lobby with its own party message
   (`0siliniumhost`); a member that got it doesn't start the migration.
