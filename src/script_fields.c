@@ -2,9 +2,9 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <string.h>
 
 #include "cshook.h"
+#include "host_menu/host_menu.h"
 
 typedef struct {
     const char* string;
@@ -15,6 +15,7 @@ typedef struct {
 static ScriptField scriptFields[SCRIPT_FIELD_COUNT] = {
     [SCRIPT_FIELD_CAC_INITIALIZED] = {"cac_initialized"},
     [SCRIPT_FIELD_CAC_BODY_TYPE] = {"cac_body_type"},
+    [SCRIPT_FIELD_MAX_PLAYER_COUNT] = {"maxPlayerCount"},
 };
 
 static ScriptField* find_script_field(unsigned int inst, const char* str) {
@@ -22,7 +23,8 @@ static ScriptField* find_script_field(unsigned int inst, const char* str) {
         return NULL;
     }
     for (int i = 0; i < SCRIPT_FIELD_COUNT; i++) {
-        if (strcmp(str, scriptFields[i].string) == 0) {
+        // Whether the compiler lowercases the names before this is unverified.
+        if (I_stricmp(str, scriptFields[i].string) == 0) {
             return &scriptFields[i];
         }
     }

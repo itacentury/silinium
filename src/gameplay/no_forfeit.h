@@ -10,6 +10,9 @@
  * progress", announces the countdown and ends the match, unless the level notify "abort
  * forfeit" stops it. That notify is sent here, so the scripts and their checksum stay
  * unmodified. Script behavior taken from the PC version, unverified on PS3.
+ *
+ * With limited lives and no teams (One in the Chamber) updateGameEvents would then end
+ * the match because only one player is alive, so level.maxPlayerCount is reset as well.
  */
 
 #include "defines.h"
