@@ -54,13 +54,18 @@ static float status_top(bool belowBar) {
     return belowBar ? BAR_Y + BAR_HEIGHT + BAR_STATUS_GAP : BAR_Y;
 }
 
+/** Background and accent line of the overlay bar and the status. */
+static void draw_bar_box(float top, float width) {
+    draw_shader(BAR_X, top, width, BAR_HEIGHT, barBackground, whiteMaterial);
+    draw_shader(BAR_X, top, width, BAR_ACCENT, selection, whiteMaterial);
+}
+
 /** Looks like the overlay bar it is shown below. */
 static void draw_status_box(const char* text, float top) {
     float width = small_text_width(text, BAR_VALUE_PX) + 2 * BAR_PADDING;
     float baseline =
         small_baseline(top + BAR_ACCENT, BAR_HEIGHT - BAR_ACCENT, BAR_VALUE_PX);
-    draw_shader(BAR_X, top, width, BAR_HEIGHT, barBackground, whiteMaterial);
-    draw_shader(BAR_X, top, width, BAR_ACCENT, selection, whiteMaterial);
+    draw_bar_box(top, width);
     draw_small_text(text, BAR_X + BAR_PADDING, baseline, BAR_VALUE_PX, white);
 }
 
@@ -369,8 +374,7 @@ static bool draw_overlay_bar(bool showPerformance, bool showControls) {
     float controlsAlpha =
         tween_value(&barGroupAlpha[BAR_CONTROLS], ANIM_BAR_GROUP_FADE_US);
     drawAlpha = alpha;
-    draw_shader(BAR_X, BAR_Y, width, BAR_HEIGHT, barBackground, whiteMaterial);
-    draw_shader(BAR_X, BAR_Y, width, BAR_ACCENT, selection, whiteMaterial);
+    draw_bar_box(BAR_Y, width);
     float x = BAR_X + BAR_PADDING;
     if (barGroups[BAR_PERFORMANCE]) {
         drawAlpha = alpha * performanceAlpha;
