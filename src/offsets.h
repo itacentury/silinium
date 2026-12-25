@@ -284,9 +284,14 @@
 #define T5_PrestigeUnlock_EmblemIconLockedUi 0x6F8E0 // icon lock shown in the UI (0x6F808), original: bgt cr6 (0x4199FFC4)
 
 #define T5_PartyData 0x2023500
-#define T5_CgClientInfoBase 0xC3DFB8 // pointer, + i * 0x5D0 + 0x5DB04 = client name, + 0x5DB50 = clan tag (team message
-                                     // popup at 0x1727CC)
+#define T5_CgClientInfoBase 0xC3DFB8 // pointer to cg_t, + i * 0x5D0 + 0x5DB50 = clan tag (team message popup at
+                                     // 0x1727CC)
 #define T5_CgClientInfoBase_ZM 0x1728220
+#define T5_CgClientInfoSize 0x5D0
+#define T5_CgClientInfoSize_ZM 0x47C
+#define T5_CgClientNameOffset 0x5DB04 // char[], name of client 0 (clientinfo + 0xC)
+#define T5_CgClientNameOffset_ZM 0xBCEB0 // char[0x20], clientinfo + 0x10, copied from clientState + 0x44 by
+                                         // I_strncpyz at 0x555768 (static, unverified)
 #define T5_CgClientClanSize 8 // clan tag at clientinfo + 0x5DB50: filled from the snapshot by I_strncpyz(.., 8) at
                               // 0x1698B0, copied to the scoreboard with size 8 at 0x13C738, another field at + 0x5DB58
 #define T5_CgClientRankOffset 0x5DB30 // int, rankId (level - 1) at clientinfo + 0x38, copied from clientState + 0x64 at
