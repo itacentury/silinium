@@ -497,6 +497,8 @@ int host_menu_ui_init() {
         ->visible = last_kill_damage_visible;
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
+    add_option(HOST_MENU_PATCHES, "Precam Animations", HOST_MENU_TYPE_BOOL,
+               &hostMenu.precamAnims, 0, 0, nothing);
 
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
