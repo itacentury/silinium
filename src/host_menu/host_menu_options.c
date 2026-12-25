@@ -406,12 +406,7 @@ static void gametype_value_text(char* out, int size) {
 static void keyboard_callback(int localClientNum, const char16* text, int length) {
     host_menu_name_keyboard_closed();
     char name[17];
-    int i;
-    for (i = 0; i < length && i < (int)sizeof(name) - 1 && text[i]; i++) {
-        name[i] = text[i] > 0x7F ? '?' : (char)text[i];
-    }
-    name[i] = 0;
-
+    host_menu_keyboard_text(name, sizeof(name), text, length, '?');
     if (!*name) {
         return;
     }
@@ -437,11 +432,7 @@ static void stats_keyboard_callback(int localClientNum, const char16* text, int 
         return;
     }
     char entered[STATS_FILE_NAME_MAX + 1];
-    int i;
-    for (i = 0; i < length && i < (int)sizeof(entered) - 1 && text[i]; i++) {
-        entered[i] = text[i] > 0x7F ? '_' : (char)text[i];
-    }
-    entered[i] = 0;
+    host_menu_keyboard_text(entered, sizeof(entered), text, length, '_');
     if (!*entered) {
         return;
     }

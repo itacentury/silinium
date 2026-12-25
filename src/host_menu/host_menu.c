@@ -762,16 +762,21 @@ static void drop_keyboard_of_left_client() {
     cellAtomicCompareAndSwap32((uint32_t*)&keyboardState, state, KEYBOARD_IDLE);
 }
 
+void host_menu_keyboard_text(char* out, int size, const char16* text, int length,
+                             char replacement) {
+    int i;
+    for (i = 0; i < length && i < size - 1 && text[i]; i++) {
+        out[i] = text[i] > 0x7F ? replacement : (char)text[i];
+    }
+    out[i] = 0;
+}
+
 static void keyboard_input_callback(int localClientNum, const char16* text, int length) {
     if (keyboardState != KEYBOARD_OPEN) {
         return;
     }
 
-    int i;
-    for (i = 0; i < length && i < (int)sizeof(keyboardText) - 1 && text[i]; i++) {
-        keyboardText[i] = text[i] > 0x7F ? '?' : (char)text[i];
-    }
-    keyboardText[i] = 0;
+    host_menu_keyboard_text(keyboardText, sizeof(keyboardText), text, length, '?');
     __lwsync();
     keyboardState = KEYBOARD_ENTERED;
 }

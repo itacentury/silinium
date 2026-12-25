@@ -241,5 +241,11 @@ void host_menu_read_profile_names(struct StatsFileProfile* profile);
 bool host_menu_request_keyboard(const char* title, int clientNum);
 /** Called from the Change Name keyboard's callback, lets callkeyboard open again. */
 void host_menu_name_keyboard_closed();
+/**
+ * Copies a keyboard's text to out, cut to size and always terminated. Characters outside
+ * ASCII become replacement. text may be NULL if length is 0 (cancelled).
+ */
+void host_menu_keyboard_text(char* out, int size, const char16* text, int length,
+                             char replacement);
 
 #endif /* HOST_MENU_H */
