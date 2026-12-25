@@ -1,6 +1,7 @@
 #include "precam_anims.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #include "cshook.h"
 #include "host_menu/host_menu.h"
@@ -9,11 +10,13 @@
 
 #define CG_NEXT_SNAP(cg) (*(int*)((cg) + T5_CgNextSnapOffset))
 #define PS_INT(ps, offset) (*(int*)((ps) + (offset)))
+#define PS_AMMO_CLIPS(ps) ((void*)((ps) + T5_PsAmmoClipsOffset))
 
 /**
- * What picks the animation. The weapon has to come from the same snapshot as the
- * animation, else a weapon switch plays the old weapon's animation on the new model. The
- * ADS fraction and flag are left out, so aiming stays predicted.
+ * What picks the animation, together with the ammo clips, which choose between the normal
+ * and the empty one. The weapon has to come from the same snapshot as the animation, else
+ * a weapon switch plays the old weapon's animation on the new model. The ADS fraction and
+ * flag are left out, so aiming stays predicted.
  */
 static const uint16_t animFields[] = {
     T5_PsWeapFlagsOffset,    T5_PsWeaponTimeOffset,  T5_PsOffhandWeaponOffset,
@@ -38,11 +41,15 @@ void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
         return;
     }
 
+    int snapPs = nextSnap + T5_SnapPsOffset;
     int predicted[ANIM_FIELD_COUNT];
     for (int i = 0; i < ANIM_FIELD_COUNT; i++) {
         predicted[i] = PS_INT(ps, animFields[i]);
-        PS_INT(ps, animFields[i]) = PS_INT(nextSnap + T5_SnapPsOffset, animFields[i]);
+        PS_INT(ps, animFields[i]) = PS_INT(snapPs, animFields[i]);
     }
+    char predictedClips[T5_PsAmmoClipsSize];
+    memcpy(predictedClips, PS_AMMO_CLIPS(ps), sizeof(predictedClips));
+    memcpy(PS_AMMO_CLIPS(ps), PS_AMMO_CLIPS(snapPs), sizeof(predictedClips));
 
     CG_RunViewmodelAnims_Trampoline(localClientNum, forceRestart);
 
@@ -50,6 +57,7 @@ void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
     for (int i = 0; i < ANIM_FIELD_COUNT; i++) {
         PS_INT(ps, animFields[i]) = predicted[i];
     }
+    memcpy(PS_AMMO_CLIPS(ps), predictedClips, sizeof(predictedClips));
 }
 
 int precam_anims_init() {
