@@ -707,6 +707,7 @@
 // Server bullet fire with penetration (attacker, float spread, weaponParms*, weaponEnt, gameTime); the player's shots,
 // magicbullet and the helicopter go through it. Every wall takes thickness / depth off a multiplier that starts at 1,
 // the bullet stops at 0 or after penetrationCount (dvar, 0 - 5) surfaces, read on every shot.
+// penetrationCount_axis / _allies are not read here, nor was a direct read found elsewhere in the EBOOT.
 // The damage is the weapon's damage times the multiplier, truncated (0x2B7880).
 #define T5_Bullet_FirePenetrate 0x2B83F8
 // (weapDef, surfaceType) -> float depth from the table 0xBD0908 (penetrateType * 31 floats), 0 for surface type 0,
