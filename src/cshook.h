@@ -40,6 +40,5 @@ cs_hook_info* cs_hook_get_info_from_source(popd32 source);
 int cs_hook_create(popd32 source, popd32 detour, popd32* trampoline, bool enable,
                    cs_hook_type type);
 int cs_hook_enable(popd32 source);
-int cs_hook_disable(popd32 source);
 
 #endif
