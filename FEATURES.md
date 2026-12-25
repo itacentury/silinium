@@ -114,7 +114,7 @@ In a private or offline match with a wager gametype, every console with Silinium
 
 The loader always lifts the restrictions on class names and the clan tag: their keyboards skip the character, profanity and "3arc"/"COD" checks, and the clan tag keeps color codes (`^1`…). The only character dropped from the clan tag is `%`, because other consoles may print the tag as a format string.
 
-When you host a ranked or wager match, it no longer ends because all opponents have left: the forfeit countdown is stopped before it is shown, so you can stay in the match alone. The time limit, the score limit and End Game still end the match. In modes with limited lives such as Search and Destroy, a round still ends when the last opponent leaves, and the match goes on with the next round.
+When you host a ranked or wager match, it no longer ends because all opponents have left: the forfeit countdown is stopped before it is shown, so you can stay in the match alone. The time limit, the score limit and End Game still end the match. In One in the Chamber you also keep respawning without lives left while you are alone; if you were already eliminated when the others left, you stay a spectator. In team modes with limited lives such as Search and Destroy, a round still ends when the last opponent leaves, and the match goes on with the next round unless that round decided it.
 
 When you host a match, every player's variable zoom level (the adjustable zoom of scopes) is kept per weapon across respawns for the whole match. A weapon given on spawn or picked up gets the zoom level its new owner last used with it. A new map clears the levels.
 
