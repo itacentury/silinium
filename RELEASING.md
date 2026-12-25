@@ -20,7 +20,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding six files and thei
 
 ## Steps
 
-1. Clean up the notes about the previous release, because the new one has those features: `git grep -nF "v1.0.0" README.md FEATURES.md` (with the version of the latest release) finds them. Remove the "newer than" marks and what is said about the old behavior, keep the new behavior as plain text, and commit that. Then make sure `main` is clean, formatted (`uv run build.py format`) and pushed, and that the build was tested on a console with CFW and with HEN.
+1. Make sure `main` is clean, formatted (`uv run build.py format`) and pushed, and that the build was tested on a console with CFW and with HEN.
 2. Pick the version (semver; releases stay pre-releases while below `1.0.0`) and tag it locally:
    ```
    git tag -a v0.3.0 -m "Short summary"
@@ -35,7 +35,7 @@ A release is a git tag `vX.Y.Z` with a GitHub release holding six files and thei
    ```
    git push origin v0.3.0
    ```
-5. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the install notes below them stay as they are. Running `release.py` again keeps the edited file; `--new-notes` redrafts it.
+5. Rewrite the Highlights in `release-notes.md`. The draft is just the commit subjects since the previous tag; the link to the feature list of the tag and the install notes below them stay as they are. Running `release.py` again keeps the edited file; `--new-notes` redrafts it.
 6. On GitHub, draft a new release from the tag. Use the tag as the title, tick "Set as a pre-release" only for versions below `1.0.0` (the README links to `/releases/latest`, which skips pre-releases), paste the notes and upload the six files and `SHA256SUMS` from `dist/v0.3.0/`. Downloaded files can then be checked with `sha256sum -c SHA256SUMS`.
 
 ## EBOOTs

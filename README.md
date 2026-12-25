@@ -32,7 +32,7 @@ You need Black Ops 1 with game version 1.13 on a PS3 with CFW or PS3HEN. Downloa
 | PS3HEN | zombies | `EBOOT_ZM_HEN.BIN` | `/dev_hdd0/game/<Title-ID>/USRDIR/EBOOT.BIN` (renamed) |
 
 > [!NOTE]
-> This README and [FEATURES.md](FEATURES.md) describe the current `main` branch. What the latest release does not have yet is marked as newer than v1.0.0; its own feature list is [here](https://github.com/itacentury/silinium/blob/v1.0.0/FEATURES.md).
+> This README and [FEATURES.md](FEATURES.md) match the branch or tag you are viewing; `main` can be ahead of the latest release. The notes of each [release](https://github.com/itacentury/silinium/releases) link to the feature list of that version.
 
 Back up the original `EBOOT.BIN` first. Multiplayer and zombies are separate programs with their own EBOOT, and both are installed as `EBOOT.BIN`, so only one of them can be installed at a time. With the multiplayer one, Silinium does not load in zombies and mods in the `zm` folder have no effect.
 
@@ -50,9 +50,7 @@ A mod is a folder with game scripts in `/dev_hdd0/tmp/Silinium/mp` (multiplayer)
 
 * **Replacing scripts:** each file replaces the game script (GSC/CSC) with the same path, here `maps/mp/gametypes/_clientids.gsc`. The game starts the replaced scripts itself, there is no `main.gsc` entry point. New files are loaded when a replaced script includes them. Other rawfiles such as `.cfg` files, string tables or menus are not replaced.
 * **Lowercase names:** folder and file names inside the mod must be lowercase, because the game requests them that way and the PS3 HDD is case-sensitive.
-* **One mod at a time:** keep only one `.mod` file per mode. With several, v1.0.0 uses any one of them without a warning.
-  * *Newer than v1.0.0:* with several, the alphabetically first one is used and a warning is logged.
-  * *Newer than v1.0.0:* in multiplayer you can switch the mod in the lobby with the host menu (SETTINGS → Change Mod, see [FEATURES.md](FEATURES.md#host-menu)), which renames the `.mod` files for you.
+* **One mod at a time:** keep only one `.mod` file per mode. With several, the alphabetically first one is used and a warning is logged. In multiplayer you can switch the mod in the lobby with the host menu (SETTINGS → Change Mod, see [FEATURES.md](FEATURES.md#host-menu)), which renames the `.mod` files for you.
 * **Hosting and joining:** server scripts (GSC) are only replaced in games you host. In someone else's game the stock ones are kept, so a broken server script or a missing checksum entry can't stop you from joining. Client scripts (CSC) run on every console and are always replaced.
 
 [`tmp/Silinium`](tmp/Silinium) has an example for each mode: MP replaces `maps/mp/gametypes/_clientids.gsc`, ZM replaces `maps/_zombiemode_user.gsc` (an empty stub in the stock game that every zombies map calls; this example is not yet tested on console).
