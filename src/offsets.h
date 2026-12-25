@@ -258,6 +258,9 @@
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
 #define T5_ForceHost_Patch_ZM 0x51BFEC // original: beq cr1 (0x4186FBF0), in 0x51B978
+// Skips the ready members check (0x4F9B48, party_readyPercentRequired) that the lobby's host runs before the countdown.
+// Taken by the game itself when the percentage is 0. Static analysis, unverified.
+#define T5_ReadyCheck_Patch_ZM 0x4F9B6C // original: ble cr7 (0x409D004C)
 // 0x697B20 (controller, slots) rates the console as a good host. It returns false if the Demonware NAT type is 3, if
 // the allow-host byte 0x1FE0908 is clear (set by the Live init, cleared for good by SV_ServerThread when the server
 // lags, which then runs hostmigration_start: 0x3F0530), if the host ratio from the stats fails (0x6ABF30, dvars
