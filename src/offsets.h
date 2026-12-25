@@ -63,10 +63,11 @@
 // catches the keys (keyCatchers & 0x10, checked at 0x1DC36C): without one the dialog is never unloaded.
 #define T5_UI_UpdateKeyboard 0x56A270
 // int, the keyboard's state (meanings inferred from the disassembly): UI_OpenKeyboard sets 1 only if
-// cellOskDialogLoadAsync succeeded, otherwise the callback never runs. The sysutil callback (0x56A070) sets 2
-// (finished) on OSKDIALOG_FINISHED and 0 on OSKDIALOG_UNLOADED. UI_UpdateKeyboard runs only in states 1 and 2; in
-// state 2 it unloads the dialog, calls the callback with the text for result 0 and with (NULL, 0) for results 1-3
-// (cancel, abort, no text), not at all for other results, then sets 3 (unloading).
+// cellOskDialogLoadAsync succeeded, otherwise the callback never runs. The game's sysutil callback (0x565978)
+// passes the dialog's events on to 0x56A070, which sets 2 (finished) on OSKDIALOG_FINISHED and 0 on
+// OSKDIALOG_UNLOADED. UI_UpdateKeyboard runs only in states 1 and 2; in state 2 it unloads the dialog, calls the
+// callback with the text for result 0 and with (NULL, 0) for results 1-3 (cancel, abort, no text), not at all for
+// other results, then sets 3 (unloading).
 #define T5_KeyboardState 0x1B2942C
 #define T5_KeyboardStateClosed 0
 #define T5_KeyboardStateOpen 1
