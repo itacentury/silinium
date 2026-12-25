@@ -144,3 +144,9 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
   3 pages, so about 184 kB should be free now (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
+  The text segment is almost full: with Disable Bomb the release build has 0x1FF70 of the
+  0x20000 bytes in its 2 pages (`segment 0`) and 0x210EC bytes of data in 3 pages
+  (`segment 1`), so the next small feature may cost another 64 KB page. `build.py` doesn't
+  fail then (5 of 7 pages are used), so compare its `segment` lines before and after a
+  change. The linker keeps unused functions, and a libc function not used before gets
+  linked in (`strstr` added about 700 bytes).
