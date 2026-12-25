@@ -13,6 +13,7 @@
 #include "gameplay/disable_bomb.h"
 #include "gameplay/killcam_playercard.h"
 #include "gameplay/last_kill_damage.h"
+#include "gameplay/no_forfeit.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
 #include "party/np_cache.h"
@@ -1028,12 +1029,16 @@ void host_menu_on_server_scripts_loaded() {
     anti_god_class_reset();
     party_map_on_server_scripts_loaded();
     killcam_playercard_on_server_scripts_loaded();
+    no_forfeit_on_server_scripts_loaded();
     spawnedPlayerString = SL_GetString("spawned_player", 1, SCRIPTINSTANCE_SERVER);
     keyboardInputString = SL_GetString("keyboard_input", 1, SCRIPTINSTANCE_SERVER);
 }
 
 int VM_Notify_Hook(unsigned int inst, unsigned int notifyListOwnerId,
                    unsigned int stringValue, void* top) {
+    if (inst == SCRIPTINSTANCE_SERVER) {
+        no_forfeit_on_notify(notifyListOwnerId, stringValue);
+    }
     // Server script notifies only run on the host, and both settings are server-wide, so
     // any spawn re-applies them.
     if (inst == SCRIPTINSTANCE_SERVER && spawnedPlayerString &&
@@ -1113,7 +1118,10 @@ bool host_menu_client_command_ok(int clientNum, const char* cmd) {
     return true;
 }
 
-/** Server frame: runs the queued kick, scorelimit, class check and keyboard requests. */
+/**
+ * Server frame: runs the queued kick, scorelimit, class check and keyboard requests and
+ * stops a started forfeit.
+ */
 void ClientEndFrame_Hook(void* ent, void* a2) {
     char buffer[64];
 
@@ -1134,6 +1142,7 @@ void ClientEndFrame_Hook(void* ent, void* a2) {
         hostMenu.antiGodClassCheckPending = false;
         anti_god_class_check_clients();
     }
+    no_forfeit_server_frame();
     drop_keyboard_of_left_client();
     send_keyboard_input(ent);
     anti_god_class_client_frame(ent);
@@ -1322,6 +1331,10 @@ int host_menu_init() {
     // Optional, the menu works without it.
     if ((res = disable_bomb_init()) < 0) {
         printf(T5ERROR "Disable Bomb init failed (0x%08X), hid the option.", res);
+    }
+    // Optional, the menu works without it.
+    if ((res = no_forfeit_init()) < 0) {
+        printf(T5ERROR "No forfeit init failed (0x%08X).", res);
     }
 
     sys_ppu_thread_t id;

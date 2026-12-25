@@ -719,6 +719,11 @@
 #define T5_EntityNumNone 0x3FF
 #define T5_GEntityTargetnameOffset 0x168 // uint16_t string id, from the entity field table at 0xB34AA0
 
+// No forfeit (MP only)
+#define T5_GScr_announcement 0x317740 // GSC builtin announcement(message, ..., duration), no return value
+// Type of the script stack entry that ends the parameters of a notify, checked by VM_Notify at 0x5CD7A8. Name from CoD4.
+#define T5_VarPrecodePos 8
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000
