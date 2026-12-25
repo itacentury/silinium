@@ -51,8 +51,9 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
 anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage, disable_bomb, killcam_playercard), `system/` (voice_chat, video_record) and `tools/`
-(performance, stats_file). Includes across folders use the path relative to `src/`.
+(variable_zoom, last_kill_damage, disable_bomb, killcam_playercard, no_forfeit), `system/`
+(voice_chat, video_record) and `tools/` (performance, stats_file). Includes across folders
+use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
   main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
@@ -100,6 +101,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `killcam_playercard.c`: shows the killer's own playercard in the killcam through the dvar
   `killcam_final` (MP only, driven from `Menu_PaintAll_Hook`); the host sends it to every
   client on the `begin` notify.
+- `no_forfeit.c`: keeps a match running without opponents. Answers the script notify
+  "forfeit in progress" with "abort forfeit" in the next `ClientEndFrame_Hook` and drops
+  the countdown's `announcement` (MP host only, driven from the host menu's hooks).
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
