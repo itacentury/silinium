@@ -15,6 +15,7 @@
 
 #include "gameplay/disable_bomb.h"
 #include "gameplay/last_kill_damage.h"
+#include "gameplay/precam_anims.h"
 #include "gameplay/sniper_wallbang.h"
 #include "host_menu_internal.h"
 #include "party/keep_host.h"
@@ -376,6 +377,10 @@ static bool sniper_wallbang_visible(const HostMenuOption* option, bool inGame) {
     return sniper_wallbang_available();
 }
 
+static bool precam_anims_visible(const HostMenuOption* option, bool inGame) {
+    return precam_anims_available();
+}
+
 static void set_prestige() { player_stats_write_prestige(hostMenu.prestige); }
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
@@ -562,7 +567,8 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_PATCHES, "Friends As Party", HOST_MENU_TYPE_BOOL,
                &hostMenu.friendsAsParty, 0, 0, nothing);
     add_option(HOST_MENU_PATCHES, "Precam Animations", HOST_MENU_TYPE_BOOL,
-               &hostMenu.precamAnims, 0, 0, nothing);
+               &hostMenu.precamAnims, 0, 0, nothing)
+        ->visible = precam_anims_visible;
 
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,

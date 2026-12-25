@@ -14,11 +14,16 @@
  * Client side, only the console running the plugin sees it.
  */
 
+#include <stdbool.h>
+
 #include "defines.h"
 
 t5nhd(void, CG_RunViewmodelAnims, (int localClientNum, int forceRestart));
 
 /** Installs the hook. Returns the negative hook error. */
 int precam_anims_init();
+
+/** Whether the hook is installed, the host menu hides the option otherwise. */
+bool precam_anims_available();
 
 #endif /* PRECAM_ANIMS_H */
