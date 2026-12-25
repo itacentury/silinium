@@ -415,11 +415,10 @@ static void stats_keyboard_callback(int localClientNum, const char16* text, int 
 
     stats_file_sanitize_name(entered, hostMenu.saveStatsName);
     host_menu_read_profile_names(&hostMenu.saveStatsProfile);
-    // The real gamertag, also while Change Name shows another name.
-    const char* gamertag =
-        hostMenu.originalName[0] ? hostMenu.originalName : (char*)T5_PlayerName2;
+    // The current name, not originalName: files get shared and must not reveal the PSN
+    // name behind a changed one.
     snprintf(hostMenu.saveStatsGamertag, sizeof(hostMenu.saveStatsGamertag), "%s",
-             gamertag);
+             (const char*)T5_PlayerName2);
     // Name, gamertag, clan tag and class names have to be visible before the flag that
     // marks them ready.
     __lwsync();
