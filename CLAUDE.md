@@ -103,7 +103,8 @@ use the path relative to `src/`.
   client on the `begin` notify.
 - `no_forfeit.c`: keeps a match running without opponents. Answers the script notify
   "forfeit in progress" with "abort forfeit" in the next `ClientEndFrame_Hook` and drops
-  the countdown's `announcement` (MP host only, driven from the host menu's hooks).
+  the countdown's `announcement` (MP host only, driven from the host menu's hooks). Also
+  sets `level.maxPlayerCount` to 1, or One in the Chamber ends with one player alive.
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
