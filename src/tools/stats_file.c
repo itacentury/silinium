@@ -281,6 +281,9 @@ int stats_file_save(const char* name, const StatsFileProfile* profile,
         clear_bits(file.stats, T5_Stats_DdlBit + protectedFields[i].bit,
                    protectedFields[i].bits);
     }
+    // Another player's account ID. Not in protectedFields: a load would then pair the
+    // file's nemesis name with the XUID from the live stats.
+    clear_bits(file.stats, T5_Stats_DdlBit + T5_Stats_NemesisXuidBit, 64);
     file.header.crc =
         crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats));
 

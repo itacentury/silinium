@@ -1295,11 +1295,13 @@ const FLAG_PRESTIGE_UNLOCKS = 0x1;
 const CLASS_SLOTS = ["Custom 1", "Custom 2", "Custom 3", "Custom 4", "Custom 5",
   "Prestige 1", "Prestige 2", "Prestige 3", "Prestige 4", "Prestige 5"];
 
-// protectedFields in src/tools/stats_file.c: zeroed on save, so there is nothing to show.
+// The fields stats_file_save in src/tools/stats_file.c zeroes, so there is nothing to show.
+// Older files still hold the nemesis's XUID, which stays hidden too.
 const HIDDEN_PATHS = new Set([
   "root.connectionid", "root.consoleinfo", "root.lastconsolesave", "root.friendslistfingerprint",
   "root.playerxuid", "root.statresetnotification", "root.uploadbandwidth", "root.webtoken",
   "root.cacloadouts.iamacheater", "root.cacloadouts.resetwarningdislayed",
+  "root.afteractionreportstats.nemesisxuid",
 ]);
 // globalstats_e indices, the T5_PlayerStat_* entries of protectedFields.
 const HIDDEN_PLAYER_STATS = new Set([5, 50, 230, 286, 287, 288, 300, 308, 309]);
@@ -2184,6 +2186,8 @@ function tableRows(s) {
   };
 }
 
+const RAW_NOTE = "account and console fields and the nemesis's XUID are hidden";
+
 function render({ name, header, stats: s }) {
   const out = document.getElementById("out");
   out.classList.remove("compare");
@@ -2200,7 +2204,7 @@ function render({ name, header, stats: s }) {
     section("Recent matches & last match", renderMatches(s)),
     section("All player stats", renderSearchList("ps", "Search playerstatslist…")),
     section("Raw DDL", renderSearchList("raw", "Search every field, e.g. emblemstats or L96A1",
-      { label: "show zeros", checked: false }), "account and console fields are cleared on save and hidden"),
+      { label: "show zeros", checked: false }), RAW_NOTE),
   ].join("");
 
   const rows = tableRows(s);
@@ -2219,7 +2223,6 @@ function renderCompare(a, b) {
   const files = [a, b];
   const both = (part) => files.map((f, i) => slotBlock(f, i, part(f))).join("");
   const compare = (specs) => compareTiles(specs(a.stats), specs(b.stats));
-  const raw = "account and console fields are cleared on save and hidden";
   const out = document.getElementById("out");
   out.classList.add("compare");
   out.innerHTML = [
@@ -2239,7 +2242,7 @@ function renderCompare(a, b) {
     section("All player stats", renderSearchList("ps", "Search playerstatslist…",
       { label: "changed only", checked: true }, ["Stat", "A", "B", "Δ"])),
     section("Raw DDL", renderSearchList("raw", "Search every field, e.g. emblemstats or L96A1",
-      { label: "changed only", checked: true }, ["Field", "A", "B", "Δ"]), raw),
+      { label: "changed only", checked: true }, ["Field", "A", "B", "Δ"]), RAW_NOTE),
   ].join("");
 
   const rowsA = tableRows(a.stats), rowsB = tableRows(b.stats);
