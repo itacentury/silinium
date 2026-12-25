@@ -17,7 +17,6 @@
 #include "string.h"
 #include "system/video_record.h"
 #include "system/voice_chat.h"
-#include "tools/contracts_dump.h"
 #include "utils.h"
 
 bool isMultiplayer;
@@ -393,10 +392,6 @@ int init_game() {
             printf(T5ERROR
                    "Variable Zoom init failed (0x%08X), it may be partially active.",
                    err);
-        }
-
-        if ((err = contracts_dump_init()) < 0) {
-            printf(T5ERROR "Contracts dump init failed (0x%08X).", err);
         }
     }
 
