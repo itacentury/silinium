@@ -29,8 +29,9 @@ static const uint16_t animFields[] = {
 #define ANIM_FIELD_COUNT ((int)(sizeof(animFields) / sizeof(*animFields)))
 
 /**
- * Called by the frame draw, for the initial snapshot and, with forceRestart set, twice by
- * the snapshot processing. The function reads the playerState from cg itself.
+ * Called by the frame draw, for the initial snapshot and, with forceRestart set, from two
+ * places in the snapshot processing (once per restart). The function reads the
+ * playerState from cg itself.
  */
 void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
     int cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
