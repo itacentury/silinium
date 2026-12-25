@@ -14,8 +14,8 @@
 
 #define FONT "fonts/normalFont"
 /**
- * Small text (overlay bar, info line, footers): reads better on a 720p TV than normalFont
- * scaled down (font test on a console: smallfont is 27 high, normalFont 33).
+ * Small text (overlay bar, status, info line, footers): reads better on a 720p TV than
+ * normalFont scaled down (font test on a console: smallfont is 27 high, normalFont 33).
  */
 #define SMALL_FONT "fonts/smallfont"
 
