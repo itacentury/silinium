@@ -35,9 +35,11 @@ static int server_client(int i) {
 /**
  * Whether client i is in the current snapshot, zombies only. The client info may keep the
  * name of whoever left, so it can't tell.
+ *
+ * @param base the CG_CLIENTINFO_BASE to read from, not 0
  */
-static bool snapshot_has_client(int i) {
-    int snap = CG_CLIENTINFO_BASE ? CG_SNAP : 0;
+static bool snapshot_has_client(int base, int i) {
+    int snap = CG_SNAP_AT(base);
     if (!snap) {
         return false;
     }
@@ -52,18 +54,20 @@ static bool snapshot_has_client(int i) {
 
 /** Name of client i in the match, "" for an empty slot. */
 static const char* game_client_name(int i) {
-    if (isMultiplayer) {
-        return CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
+    if (!isMultiplayer && host_menu_server_running()) {
+        // The host acts on the server's clients, so it lists those.
+        int client = server_client(i);
+        if (!client || !CLIENT_IN_USE(client)) {
+            return "";
+        }
+        return CLIENT_NAME(client);
     }
-    if (!host_menu_server_running()) {
-        return snapshot_has_client(i) ? CG_CLIENT_NAME(i) : "";
-    }
-    // The host acts on the server's clients, so it lists those.
-    int client = server_client(i);
-    if (!client || !CLIENT_IN_USE(client)) {
+    // Read only once, the game may change it while the menu thread runs this.
+    int base = CG_CLIENTINFO_BASE;
+    if (!base || (!isMultiplayer && !snapshot_has_client(base, i))) {
         return "";
     }
-    return CLIENT_NAME(client);
+    return CG_CLIENT_NAME_AT(base, i);
 }
 
 /** The local player's own client in the match, which can't be kicked. */

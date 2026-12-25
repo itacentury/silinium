@@ -21,10 +21,12 @@
 // Game memory is accessed by raw offset.
 #define CG_CLIENTINFO_BASE (*(int*)t5o(CgClientInfoBase))
 #define CG_CLIENTNUM (*(int*)(CG_CLIENTINFO_BASE + t5o(CgClientNumOffset)))
-#define CG_SNAP (*(int*)(CG_CLIENTINFO_BASE + t5o(CgSnapOffset)))
-#define CG_CLIENT_NAME(i)                                             \
-    ((const char*)(CG_CLIENTINFO_BASE + (i) * t5o(CgClientInfoSize) + \
-                   t5o(CgClientNameOffset)))
+// The _AT macros take a CG_CLIENTINFO_BASE that was read before.
+#define CG_SNAP_AT(base) (*(int*)((base) + t5o(CgSnapOffset)))
+#define CG_SNAP CG_SNAP_AT(CG_CLIENTINFO_BASE)
+#define CG_CLIENT_NAME_AT(base, i) \
+    ((const char*)((base) + (i) * t5o(CgClientInfoSize) + t5o(CgClientNameOffset)))
+#define CG_CLIENT_NAME(i) CG_CLIENT_NAME_AT(CG_CLIENTINFO_BASE, i)
 /** Take a snapshot's address (CG_SNAP), zombies only. */
 #define SNAP_CLIENT_COUNT(snap) (*(int*)((snap) + T5_SnapClientCountOffset_ZM))
 #define SNAP_CLIENTNUM(snap, i) \
