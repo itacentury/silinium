@@ -3,15 +3,7 @@
 Everything Silinium does, by area. Installing and writing a mod are described in the [README](README.md), building in [docs/building.md](docs/building.md).
 
 > [!NOTE]
-> This list describes the current `main` branch. Newer than v1.0.0, so not in that release (see [its feature list](https://github.com/itacentury/silinium/blob/v1.0.0/FEATURES.md)):
->
-> - [No voice chat](#no-voice-chat): always on. v1.0.0 has the option Disable Voice Chat (PATCHES) instead.
-> - [No video recording module](#no-video-recording-module)
-> - UAV Shows Ghost and One-Shot Sniper Last Kill (PATCHES)
-> - The SETTINGS tab with Change Mod. Show Controls and Show Performance are in the MAIN tab in v1.0.0.
-> - Max Players applies right away in the lobby and in game.
-> - The menu shows the mod below its title. v1.0.0 shows the host, map and gametype there; the host is now in the performance bar.
-> - With several `.mod` files the alphabetically first one is used and a warning is logged.
+> This list describes the current `main` branch. The notes of each [release](https://github.com/itacentury/silinium/releases) link to the list of that version.
 
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)

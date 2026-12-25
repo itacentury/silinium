@@ -11,9 +11,8 @@ checksums so modded hosts can play with others, removes the dvar protections, ad
 custom GSC functions and contains a host menu (MP only). Written in C99 against
 the PS3 SDK. There is no test suite; behavior can only be verified on a console.
 User-facing features and host menu options are documented in `FEATURES.md`; update it
-with every new or changed feature. Users install the latest release while the docs describe
-`main`, so also add the change to the "Newer than v…" note at the top of `FEATURES.md` (start
-it again if the last release removed it), and mark it in `README.md` if it is mentioned there.
+with every new or changed feature. The docs describe `main`, without marking what is newer than
+the latest release: the release notes link to the `FEATURES.md` of their tag.
 
 ## Code Style
 
