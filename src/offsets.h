@@ -719,6 +719,9 @@
 #define T5_PsOffhandWeaponOffset 0x134 // int, in view in the weaponstates 0x15 - 0x1A
 #define T5_PsSwitchWeaponOffset 0x154 // int, in view in the weaponstates 0x12 / 0x13
 #define T5_PsWeaponStateOffset 0x158 // int
+// 15 pairs of ints (clip index of the weapon variant, rounds in the clip), 0x19D120 picks the empty animations by them
+#define T5_PsAmmoClipsOffset 0x3F4
+#define T5_PsAmmoClipsSize 0x78
 #define T5_PsWeapAnimOffset 0x558 // int, 0x400 flips with every start, so the same animation can start again
 #define T5_PsWeapAnimLeftOffset 0x55C // int, the left hand of dual wield weapons
 
