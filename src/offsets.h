@@ -716,6 +716,8 @@
 #define T5_BG_GetPenetrationDepth 0xA8A28
 // lis / lfs pairs in Bullet_FirePenetrate that load 100.0f (0x8F8C20) as the depth of surfaces with the flag 0x4 (meaning
 // unknown), replacing the looked-up one: for the front and the back side of a wall.
+// The lis may be patched too, no path reads its register again before it is overwritten: r9 (front) at 0x2B88E8, r30 (back)
+// at 0x2B8930 (next surface), 0x2B855C (next bullet) or 0x2B8BE0 (return).
 #define T5_FlaggedSurfaceDepthFront_Patch 0x2B88E0
 #define T5_FlaggedSurfaceDepthBack_Patch 0x2B8C8C
 #define T5_WeaponParmsVariantDefOffset 0x3C // WeaponVariantDef*, its +0x0 is the internal name (unverified)
