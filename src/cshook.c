@@ -160,31 +160,6 @@ int cs_hook_enable(popd32 source) {
     return 0;
 }
 
-int cs_hook_disable(popd32 source) {
-    cs_hook_info* hookInfo = cs_hook_get_info_from_source(source);
-    if (hookInfo == 0) {
-        return -1;
-    }
-
-    if (hookInfo->type == CS_HOOK_TYPE_CTR) {
-        int op[4];
-        op[0] = *(int*)(&trampolines[hookInfo->index] + 4 * 4);
-        op[1] = *(int*)(&trampolines[hookInfo->index] + 5 * 4);
-        op[2] = *(int*)(&trampolines[hookInfo->index] + 6 * 4);
-        op[3] = *(int*)(&trampolines[hookInfo->index] + 7 * 4);
-        if (cs_hook_process_write((uintptr_t)hookInfo->source->function, &op, 4 * 4) !=
-            CELL_OK) {
-            return -2;
-        }
-    } else if (hookInfo->type == CS_HOOK_TYPE_IMPORT) {
-        if (cs_hook_process_write((uintptr_t)hookInfo->source->function + 4,
-                                  &hookInfo->opd_import, 4 * 2) != CELL_OK) {
-            return -2;
-        }
-    }
-    return 0;
-}
-
 int cs_hook_create(popd32 source, popd32 detour, popd32* trampoline, bool enable,
                    cs_hook_type type) {
     int err = 0;

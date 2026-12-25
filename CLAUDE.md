@@ -51,7 +51,7 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
 anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
+(variable_zoom, last_kill_damage, disable_bomb), `system/` (voice_chat, video_record) and `tools/`
 (performance, stats_file). Includes across folders use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
@@ -94,6 +94,9 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `last_kill_damage.c`: One-Shot Sniper Last Kill, hooks the GSC builtin
   `finishPlayerDamage` and raises the damage parameter on the script stack for the
   last kill of SnD / TDM / FFA (MP host only).
+- `disable_bomb.c`: Disable Bomb, hooks `Player_UpdateCursorHints` and drops the usable
+  entity it picked if that is a bomb zone without the stock defuse hint, so nobody can
+  plant (MP host only). Demolition defuses with the same trigger, only the hint differs.
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
@@ -141,3 +144,9 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
   3 pages, so about 184 kB should be free now (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
+  The text segment is almost full: with Disable Bomb the release build has 0x1FF70 of the
+  0x20000 bytes in its 2 pages (`segment 0`) and 0x210EC bytes of data in 3 pages
+  (`segment 1`), so the next small feature may cost another 64 KB page. `build.py` doesn't
+  fail then (5 of 7 pages are used), so compare its `segment` lines before and after a
+  change. The linker keeps unused functions, and a libc function not used before gets
+  linked in (`strstr` added about 700 bytes).

@@ -702,6 +702,22 @@
 // bit is set (gclient + 0x52C, 64-bit, bit 26 from the MSB) and gclient + 0x590 is 0. It then sets it to 1 and calls
 // 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
+// Disable Bomb (MP only)
+// (gentity_t*): picks the entity a player can use and writes it to the playerState, called per player from 0x2BD710.
+// The use button code (0x37A260) only takes over an entity while the hint isn't 0 and the entity isn't 0x3FF (checks at
+// 0x37A6F8 / 0x37A710), then fires its "trigger" notify. Names from the IW engines (unverified).
+#define T5_Player_UpdateCursorHints 0x37C340
+#define T5_PsCursorHintOffset 0x49C    // 0 = nothing usable
+#define T5_PsCursorHintEntOffset 0x4A4 // entity number
+// Index of the hint text, -1 = none. setHintString (0x3295F0) stores the text in the configstrings from
+// T5_ConfigstringHintStrings on (up to 0x60) and the index in the byte ent + 0xD9 (0xFF = none), copied from there at
+// 0x37CBD0. A single localized string is stored as its plain reference, without a prefix (0x316B80).
+#define T5_PsCursorHintStringOffset 0x4A0
+#define T5_ConfigstringHintStrings 0x188
+// uint16_t string ids (server instance) by configstring index, read by 0x3EACE8 (likely SV_GetConfigstring).
+#define T5_SvConfigstrings 0x16A229E
+#define T5_EntityNumNone 0x3FF
+#define T5_GEntityTargetnameOffset 0x168 // uint16_t string id, from the entity field table at 0xB34AA0
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
