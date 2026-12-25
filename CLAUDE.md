@@ -142,5 +142,6 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
+  3 pages and Precam Animations the text segment to 3 pages, so about 116 kB should be free
+  now (not measured).
   `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
