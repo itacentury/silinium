@@ -50,7 +50,7 @@
 
 static bool installed;  ///< both hooks a vote needs
 
-// The vote Force Migration started. Main thread only.
+// The vote Force Host Migration started. Main thread only.
 static bool grabHost;
 static system_time_t grabStartTime;
 static int grabOldHost;  ///< host member index when the vote started
@@ -95,7 +95,10 @@ static bool is_good_host(int party) {
     return Live_IsGoodHost(PARTY_SETTINGS_CONTROLLER(settings), slots);
 }
 
-/** Tells the members that a Force Migration can't win. Repeated, packets may get lost. */
+/**
+ * Tells the members that a Force Host Migration can't win. Repeated, packets may get
+ * lost.
+ */
 static void announce_force_host() {
     static bool announcing;
     static system_time_t lastAnnounceTime;
@@ -157,7 +160,7 @@ int Party_DispatchMigrationMessage_Hook(int party, const char* name, int localCl
     int sender = Party_FindMemberByAddress(party, address0, address1, address2);
     if (sender >= 0 && sender == PARTY_HOST_INDEX(party)) {
         if (!host_has_force_host()) {
-            printf(T5INFO "Force Migration: the host uses Force Host.");
+            printf(T5INFO "Force Host Migration: the host uses Force Host.");
         }
         forceHostAnnounced = true;
         forceHostAnnounceTime = sys_time_get_system_time();
@@ -182,7 +185,7 @@ static void expire_force_migration() {
     }
     if (reason) {
         grabHost = false;
-        printf(T5INFO "Force Migration: vote disarmed, %s.", reason);
+        printf(T5INFO "Force Host Migration: vote disarmed, %s.", reason);
     }
 }
 
@@ -208,15 +211,16 @@ void Party_StartHostMigration_Hook(int party) {
  *
  * Keep Host votes for the current host (the local player when it hosts). All values are
  * replaced: the game may pass those of another player's nominee it took over. Force
- * Migration votes for the local member when it armed a grab, so it wins the migration it
- * started; only the own nomination is boosted, since the hook also fires when the console
- * re-broadcasts a nominee adopted from others. Unmodded consoles compare preferred first
- * as well, so they take the boosted nominee over too. The game ends the lobby after a
- * won vote if it rates the host as a bad host. The Force Host patches skip the NAT type,
- * the bandwidth and the allow-host byte a server lag clears (T5_GoodHost_*Patch); if it
- * still fails (bad host ratio, no Demonware connection), Keep Host sends the original
- * vote, so another player can take the lobby over instead of it ending. A member that
- * wins isn't rated: Party_StayHost only rates a console that already hosts (0x21627C).
+ * Host Migration votes for the local member when it armed a grab, so it wins the
+ * migration it started; only the own nomination is boosted, since the hook also fires
+ * when the console re-broadcasts a nominee adopted from others. Unmodded consoles compare
+ * preferred first as well, so they take the boosted nominee over too. The game ends the
+ * lobby after a won vote if it rates the host as a bad host. The Force Host patches skip
+ * the NAT type, the bandwidth and the allow-host byte a server lag clears
+ * (T5_GoodHost_*Patch); if it still fails (bad host ratio, no Demonware connection), Keep
+ * Host sends the original vote, so another player can take the lobby over instead of it
+ * ending. A member that wins isn't rated: Party_StayHost only rates a console that
+ * already hosts (0x21627C).
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
@@ -242,7 +246,7 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
         }
     } else if (grabHost && party == T5_LobbyParty && is_local_member(party, nominee)) {
         preferred = 1;
-        printf(T5INFO "Force Migration: voting for the local player as host.");
+        printf(T5INFO "Force Host Migration: voting for the local player as host.");
     }
     Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
                                     natType, flag);
@@ -256,18 +260,19 @@ void keep_host_force_migration() {
     if (!installed || !host_menu_party_active(T5_LobbyParty) ||
         !PARTY_RUNNING(T5_LobbyParty) || host_menu_party_is_local_host(T5_LobbyParty) ||
         !Com_IsPublicOnlineGame()) {
-        printf(T5WARNING
-               "Force Migration: only as a member of a public online lobby, skipped.");
+        printf(
+            T5WARNING
+            "Force Host Migration: only as a member of a public online lobby, skipped.");
         return;
     }
     // Another start clears all nominations and restarts the game's migration timer. The
     // vote may be another console's; the own one can stay armed after the game's ended.
     if (grabHost || PARTY_MIGRATING(T5_LobbyParty)) {
-        printf(T5WARNING "Force Migration: a vote is already running, skipped.");
+        printf(T5WARNING "Force Host Migration: a vote is already running, skipped.");
         return;
     }
     if (host_has_force_host()) {
-        printf(T5WARNING "Force Migration: the host uses Force Host, skipped.");
+        printf(T5WARNING "Force Host Migration: the host uses Force Host, skipped.");
         host_menu_ui_show_status("Host uses Force Host");
         return;
     }
