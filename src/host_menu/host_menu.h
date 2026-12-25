@@ -25,6 +25,10 @@
 #define CG_CLIENT_NAME(i)                                             \
     ((const char*)(CG_CLIENTINFO_BASE + (i) * t5o(CgClientInfoSize) + \
                    t5o(CgClientNameOffset)))
+/** Take a snapshot's address (CG_SNAP), zombies only. */
+#define SNAP_CLIENT_COUNT(snap) (*(int*)((snap) + T5_SnapClientCountOffset_ZM))
+#define SNAP_CLIENTNUM(snap, i) \
+    (*(int*)((snap) + T5_SnapClientsOffset_ZM + (i) * T5_SnapClientSize_ZM))
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientRankOffset))
