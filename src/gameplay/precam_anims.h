@@ -1,0 +1,24 @@
+#ifndef PRECAM_ANIMS_H
+#define PRECAM_ANIMS_H
+
+/**
+ * @file precam_anims.h
+ * @brief Precam Animations (MP only): shows the weapon animations live as the killcam
+ *        shows them ("glide", "over the shoulder").
+ *
+ * The killcam only sees the weapon state of the server's snapshots, so animations that
+ * start and end within a server frame are skipped. cg_nopredict shows the same live, but
+ * takes the whole player from the snapshots, which feels like input lag. Here only the
+ * viewmodel animation does, everything else stays predicted.
+ *
+ * Client side, only the console running the plugin sees it.
+ */
+
+#include "defines.h"
+
+t5nhd(void, CG_RunViewmodelAnims, (int localClientNum, int forceRestart));
+
+/** Installs the hook. Returns the negative hook error. */
+int precam_anims_init();
+
+#endif /* PRECAM_ANIMS_H */

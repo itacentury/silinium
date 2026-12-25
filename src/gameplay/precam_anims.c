@@ -1,0 +1,51 @@
+#include "precam_anims.h"
+
+#include <stdint.h>
+
+#include "cshook.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
+#include "offsets.h"
+
+#define CG_NEXT_SNAP(cg) (*(int*)((cg) + T5_CgNextSnapOffset))
+#define PS_INT(ps, offset) (*(int*)((ps) + (offset)))
+
+/**
+ * What picks the animation. The weapon has to come from the same snapshot as the
+ * animation, else a weapon switch plays the old weapon's animation on the new model. The
+ * ADS fraction and flag are left out, so aiming stays predicted.
+ */
+static const uint16_t animFields[] = {
+    T5_PsWeapFlagsOffset,    T5_PsWeaponTimeOffset,  T5_PsOffhandWeaponOffset,
+    T5_PsWeaponOffset,  // the word's other half is saved and restored with it
+    T5_PsSwitchWeaponOffset, T5_PsWeaponStateOffset, T5_PsWeapAnimOffset,
+    T5_PsWeapAnimLeftOffset,
+};
+
+#define ANIM_FIELD_COUNT ((int)(sizeof(animFields) / sizeof(*animFields)))
+
+/** Main thread, once per frame. The function reads the playerState from cg itself. */
+void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
+    int cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
+    int ps = cg + T5_CgPredictedPsOffset;
+    // The function itself needs cg, so it is set here.
+    int nextSnap = hostMenu.precamAnims ? CG_NEXT_SNAP(cg) : 0;
+    int predicted[ANIM_FIELD_COUNT];
+
+    for (int i = 0; nextSnap && i < ANIM_FIELD_COUNT; i++) {
+        predicted[i] = PS_INT(ps, animFields[i]);
+        PS_INT(ps, animFields[i]) = PS_INT(nextSnap + T5_SnapPsOffset, animFields[i]);
+    }
+
+    CG_RunViewmodelAnims_Trampoline(localClientNum, forceRestart);
+
+    // The prediction of the next frame continues from these.
+    for (int i = 0; nextSnap && i < ANIM_FIELD_COUNT; i++) {
+        PS_INT(ps, animFields[i]) = predicted[i];
+    }
+}
+
+int precam_anims_init() {
+    t5nmhi(CG_RunViewmodelAnims);
+    return cs_hook_install(CG_RunViewmodelAnims, CS_HOOK_TYPE_CTR);
+}
