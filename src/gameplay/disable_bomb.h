@@ -8,7 +8,7 @@
  *
  * Defusing a planted bomb still works, and so does picking up the bomb in Search and
  * Destroy (Demolition has none to carry). Demolition defuses with the plant trigger, so
- * the trigger's hint text decides, not only its name.
+ * a bomb site is only left usable while it has the game's defuse hint.
  */
 
 #include <stdbool.h>

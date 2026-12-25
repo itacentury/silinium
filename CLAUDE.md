@@ -95,8 +95,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
   `finishPlayerDamage` and raises the damage parameter on the script stack for the
   last kill of SnD / TDM / FFA (MP host only).
 - `disable_bomb.c`: Disable Bomb, hooks `Player_UpdateCursorHints` and drops the usable
-  entity it picked if that is a bomb zone with the plant hint, so nobody can plant
-  (MP host only). Demolition defuses with the same trigger, only the hint differs.
+  entity it picked if that is a bomb zone without the stock defuse hint, so nobody can
+  plant (MP host only). Demolition defuses with the same trigger, only the hint differs.
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
