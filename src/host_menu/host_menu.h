@@ -27,7 +27,7 @@
 #define CG_CLIENT_NAME_AT(base, i) \
     ((const char*)((base) + (i) * t5o(CgClientInfoSize) + t5o(CgClientNameOffset)))
 #define CG_CLIENT_NAME(i) CG_CLIENT_NAME_AT(CG_CLIENTINFO_BASE, i)
-/** Take a snapshot's address (CG_SNAP), zombies only. */
+// The SNAP_ macros take a snapshot's address (CG_SNAP), zombies only.
 #define SNAP_CLIENT_COUNT(snap) (*(int*)((snap) + T5_SnapClientCountOffset_ZM))
 #define SNAP_CLIENTNUM(snap, i) \
     (*(int*)((snap) + T5_SnapClientsOffset_ZM + (i) * T5_SnapClientSize_ZM))
