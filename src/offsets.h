@@ -305,6 +305,12 @@
 #define T5_CgSnapOffset 0x28 // cg_t.snap, pointer to the current snapshot_t (0 before the first one): 0x16B7C8 (likely
                             // CG_ProcessSnapshots, name guessed) reads snap->serverTime through it, nextSnap is at + 0x2C
 #define T5_CgSnapOffset_ZM 0x30 // nextSnap at + 0x34, read by 0x557690
+// The clients in a zombies snapshot_t: clientState_t[T5_SnapMaxClients_ZM], the client number at + 0x0. 0x554888 copies
+// them to the clientinfo, where no clearing of a client who left was found (static, unverified).
+#define T5_SnapClientCountOffset_ZM 0x1A34 // int
+#define T5_SnapClientsOffset_ZM 0x44180
+#define T5_SnapClientSize_ZM 0x80
+#define T5_SnapMaxClients_ZM 32 // inferred from the next known field at + 0x45184
 #define T5_SnapPingOffset 0x4 // int, snapshot_t.ping in ms, copied by CL_GetSnapshot (0x1A5A98) from the client snapshot
                               // + 0x18. Measured by the client per snapshot as in Q3 (unverified for T5)
 #define T5_SnapPingOffset_ZM 0x4 // copied by CL_GetSnapshot (0x4D5058) from the client snapshot + 0x14

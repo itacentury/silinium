@@ -5,7 +5,7 @@
  * Which slots are shown (client nums in game, party members in the lobby), the player
  * modal with Kick / Ban, which only queue the kick for host_menu.c, and the drawing of
  * the player rows with clan tag, rank icon and level. In zombies the rows only hold
- * names, and in game only the host sees them: they come from the server's client table.
+ * names.
  */
 
 #include <ppu_intrinsics.h>
@@ -32,12 +32,34 @@ static int server_client(int i) {
     return clients ? clients + i * t5o(ClientSize) : 0;
 }
 
+/**
+ * Whether client i is in the current snapshot, zombies only. The client info may keep the
+ * name of whoever left, so it can't tell.
+ */
+static bool snapshot_has_client(int i) {
+    int snap = CG_CLIENTINFO_BASE ? CG_SNAP : 0;
+    if (!snap) {
+        return false;
+    }
+    int count = SNAP_CLIENT_COUNT(snap);
+    for (int c = 0; c < count && c < T5_SnapMaxClients_ZM; c++) {
+        if (SNAP_CLIENTNUM(snap, c) == i) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Name of client i in the match, "" for an empty slot. */
 static const char* game_client_name(int i) {
     if (isMultiplayer) {
         return CG_CLIENTINFO_BASE ? CG_CLIENT_NAME(i) : "";
     }
-    int client = host_menu_server_running() ? server_client(i) : 0;
+    if (!host_menu_server_running()) {
+        return snapshot_has_client(i) ? CG_CLIENT_NAME(i) : "";
+    }
+    // The host acts on the server's clients, so it lists those.
+    int client = server_client(i);
     if (!client || !CLIENT_IN_USE(client)) {
         return "";
     }
@@ -395,8 +417,6 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
     const char* empty = 0;
     if (notHost) {
         empty = "Not in a lobby";
-    } else if (!isMultiplayer && inGame && !can_manage_players(inGame)) {
-        empty = "Only the host sees the players";
     } else if (!visible_option_count(HOST_MENU_PLAYERS, inGame)) {
         empty = "No players";
     }

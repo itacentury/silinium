@@ -119,7 +119,7 @@ Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is contr
 | MAIN | Force Host, Players to Start, Max Players, End Game | Players to Start and Max Players go from 1 to 4. Max Players sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. End Game ends the match for everyone with the normal GAME OVER screen and only works for the host. There is no Select Map or Select Gametype. |
 | ACCOUNT | Change Name, Reset Name | Change Name opens the console's own on-screen keyboard. If it can't be opened, the menu says so and the name stays. |
 | SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
-| PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. In a match only the host sees the players. |
+| PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. |
 
 The PATCHES tab is not available in zombies.
 
