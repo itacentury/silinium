@@ -11,12 +11,14 @@
 
 #include "cshook.h"
 #include "gameplay/last_kill_damage.h"
+#include "gameplay/no_forfeit.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
 #include "protection/client_command.h"
+#include "script_fields.h"
 #include "t5.h"
 #include "tools/performance.h"
 #include "utils.h"
@@ -1022,14 +1024,19 @@ void host_menu_on_server_scripts_loaded() {
         return;
     }
     hostSpawned = false;
+    script_fields_on_server_scripts_loaded();
     anti_god_class_reset();
     party_map_on_server_scripts_loaded();
+    no_forfeit_on_server_scripts_loaded();
     spawnedPlayerString = SL_GetString("spawned_player", 1, SCRIPTINSTANCE_SERVER);
     keyboardInputString = SL_GetString("keyboard_input", 1, SCRIPTINSTANCE_SERVER);
 }
 
 int VM_Notify_Hook(unsigned int inst, unsigned int notifyListOwnerId,
                    unsigned int stringValue, void* top) {
+    if (inst == SCRIPTINSTANCE_SERVER) {
+        no_forfeit_on_notify(notifyListOwnerId, stringValue);
+    }
     // Server script notifies only run on the host, and both settings are server-wide, so
     // any spawn re-applies them.
     if (inst == SCRIPTINSTANCE_SERVER && spawnedPlayerString &&
@@ -1106,7 +1113,10 @@ bool host_menu_client_command_ok(int clientNum, const char* cmd) {
     return true;
 }
 
-/** Server frame: runs the queued kick, scorelimit, class check and keyboard requests. */
+/**
+ * Server frame: runs the queued kick, scorelimit, class check and keyboard requests and
+ * stops a started forfeit.
+ */
 void ClientEndFrame_Hook(void* ent, void* a2) {
     char buffer[64];
 
@@ -1127,6 +1137,7 @@ void ClientEndFrame_Hook(void* ent, void* a2) {
         hostMenu.antiGodClassCheckPending = false;
         anti_god_class_check_clients();
     }
+    no_forfeit_server_frame();
     drop_keyboard_of_left_client();
     send_keyboard_input(ent);
     anti_god_class_client_frame(ent);
@@ -1300,7 +1311,7 @@ int host_menu_init() {
         printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
     }
     // Optional protection, the menu works without it.
-    if ((res = anti_god_class_init()) < 0) {
+    if ((res = script_fields_init()) < 0 || (res = anti_god_class_init()) < 0) {
         hostMenu.antiGodClasses = false;
         printf(T5ERROR "Anti Godmode Classes init failed (0x%08X), hid the option.", res);
     }
@@ -1309,6 +1320,10 @@ int host_menu_init() {
         hostMenu.lastKillDamage = false;
         printf(T5ERROR "One-Shot Sniper Last Kill init failed (0x%08X), hid the option.",
                res);
+    }
+    // Optional, the menu works without it.
+    if ((res = no_forfeit_init()) < 0) {
+        printf(T5ERROR "No forfeit init failed (0x%08X).", res);
     }
 
     sys_ppu_thread_t id;

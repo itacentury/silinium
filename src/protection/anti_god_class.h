@@ -16,20 +16,15 @@ t5nd(void, player_die,
      (void* self, void* inflictor, void* attacker, int damage, int meansOfDeath,
       int weapon, const float* dir, int hitLoc, int psTimeOffset));
 t5nd(void*, Com_GetServerDObj, (int entnum));
-t5nd(unsigned int, FindVariable,
-     (unsigned int inst, unsigned int parentId, unsigned int name));
 t5nd(void, RemoveVariable, (unsigned int inst, unsigned int parentId, unsigned int name));
-t5nhd(unsigned int, SL_TransferToCanonicalString,
-      (unsigned int inst, unsigned int stringValue));
-t5nd(const char*, SL_ConvertToString, (unsigned int stringValue, unsigned int inst));
 
 /**
- * Installs the stats hook that fixes godmode/invisible custom classes of clients and the
- * compile hook that finds the class script fields (MP only, needs the host menu state).
+ * Installs the stats hook that fixes godmode/invisible custom classes of clients (MP
+ * only, needs the host menu state and script_fields_init).
  */
 int anti_god_class_init();
 
-/** Whether both hooks are installed, the host menu hides the option otherwise. */
+/** Whether the init succeeded, the host menu hides the option otherwise. */
 bool anti_god_class_available();
 
 /**
@@ -48,7 +43,7 @@ void anti_god_class_check_clients();
 
 /**
  * Drops all queued kills, on every server script load, since a new match reuses the
- * slots. Also drops the ids of the class fields this load didn't compile.
+ * slots.
  */
 void anti_god_class_reset();
 

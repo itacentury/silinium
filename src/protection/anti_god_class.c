@@ -6,6 +6,7 @@
 #include "cshook.h"
 #include "host_menu/host_menu.h"
 #include "host_menu/host_menu_ui.h"
+#include "script_fields.h"
 #include "t5.h"
 #include "utils.h"
 
@@ -18,15 +19,6 @@
 #define ENT_HEALTH(ent) (*(int*)((char*)(ent) + T5_GEntityHealthOffset))
 #define ENT_MODEL(ent) (*(uint16_t*)((char*)(ent) + T5_GEntityModelOffset))
 #define GCLIENT_HEALTH(gclient) (*(int*)((gclient) + T5_GClientHealthOffset))
-
-/** Only for the server instance, the child offset differs for the client one. */
-#define SERVER_VARIABLE(id)                                                      \
-    (*(uint32_t*)(T5_ScrVarGlob + SCRIPTINSTANCE_SERVER * T5_ScrVarGlobStride) + \
-     (T5_VariableChildBegin + (id)) * T5_VariableSize)
-#define SERVER_VARIABLE_VALUE(id) \
-    (*(uint32_t*)(SERVER_VARIABLE(id) + T5_VariableValueOffset))
-#define SERVER_VARIABLE_TYPE(id) \
-    (*(uint32_t*)(SERVER_VARIABLE(id) + T5_VariableStatusOffset) & T5_VariableTypeMask)
 
 /** Custom classes, then the same number of prestige classes. */
 #define CLASS_COUNT 5
@@ -152,59 +144,19 @@ static bool copy_model(int clientNum, void* ent, int count) {
     return false;
 }
 
-/**
- * _class.gsc caches the classes it read at the first spawn in self.custom_class and only
- * reads the stats again while self.cac_initialized is undefined. Without this, every
- * respawn keeps the undefined body, so get_default_head stops the loadout before the
- * model is set and get_armor_damage fails on body shots (half god mode). Object fields
- * are keyed by canonical strings, which can't be looked up by name after the load, so
- * the id is taken from the compile. Scr_BeginLoadScripts clears the canonical strings, so
- * the id is only valid for the load that compiled it.
- */
-typedef struct {
-    const char* string;
-    unsigned int name;
-    bool seen;
-} ScriptField;
-
-enum { FIELD_CAC_INITIALIZED, FIELD_CAC_BODY_TYPE, FIELD_COUNT };
-
-static ScriptField scriptFields[FIELD_COUNT] = {
-    [FIELD_CAC_INITIALIZED] = {"cac_initialized"},
-    [FIELD_CAC_BODY_TYPE] = {"cac_body_type"},
-};
-
-static ScriptField* find_script_field(unsigned int inst, const char* str) {
-    if (inst != SCRIPTINSTANCE_SERVER || !str) {
-        return NULL;
-    }
-    for (int i = 0; i < FIELD_COUNT; i++) {
-        if (strcmp(str, scriptFields[i].string) == 0) {
-            return &scriptFields[i];
-        }
-    }
-    return NULL;
-}
-
-unsigned int SL_TransferToCanonicalString_Hook(unsigned int inst,
-                                               unsigned int stringValue) {
-    // Before the trampoline, while the compiler still holds its ref.
-    ScriptField* field = find_script_field(inst, SL_ConvertToString(stringValue, inst));
-    unsigned int name = SL_TransferToCanonicalString_Trampoline(inst, stringValue);
-    if (field) {
-        field->name = name;
-        field->seen = true;
-    }
-    return name;
-}
-
 /** The player's script object, 0 before the first spawn. */
 static unsigned int client_object(int clientNum) {
     return FindEntityId(SCRIPTINSTANCE_SERVER, clientNum, CLASS_NUM_ENTITY, 0);
 }
 
+/**
+ * _class.gsc caches the classes it read at the first spawn in self.custom_class and only
+ * reads the stats again while self.cac_initialized is undefined. Without this, every
+ * respawn keeps the undefined body, so get_default_head stops the loadout before the
+ * model is set and get_armor_damage fails on body shots (half god mode).
+ */
 static void reset_class_cache(int clientNum) {
-    unsigned int name = scriptFields[FIELD_CAC_INITIALIZED].name;
+    unsigned int name = script_field_name(SCRIPT_FIELD_CAC_INITIALIZED);
     if (!name) {
         printf(T5WARNING "cac_initialized wasn't compiled in this script load.");
         return;
@@ -256,7 +208,7 @@ static const char* active_body_type(unsigned int object, unsigned int name) {
  * player counts as godmode, so nobody who needs the kill is skipped.
  */
 static bool active_class_godmode(int clientNum) {
-    unsigned int name = scriptFields[FIELD_CAC_BODY_TYPE].name;
+    unsigned int name = script_field_name(SCRIPT_FIELD_CAC_BODY_TYPE);
     if (!name) {
         printf(T5WARNING "cac_body_type wasn't compiled in this script load.");
         return true;
@@ -274,16 +226,7 @@ static bool active_class_godmode(int clientNum) {
 #define KILL_WAIT_FRAMES 20
 static int killWait[HOST_MENU_MAX_CLIENTS];
 
-void anti_god_class_reset() {
-    memset(killWait, 0, sizeof(killWait));
-    // A load that didn't compile a field leaves an id that may name another string now.
-    for (int i = 0; i < FIELD_COUNT; i++) {
-        if (!scriptFields[i].seen) {
-            scriptFields[i].name = 0;
-        }
-        scriptFields[i].seen = false;
-    }
-}
+void anti_god_class_reset() { memset(killWait, 0, sizeof(killWait)); }
 
 void anti_god_class_client_frame(void* ent) {
     int clientNum = G_ENTITY_NUM(ent);
@@ -390,16 +333,10 @@ bool anti_god_class_available() { return installed; }
 int anti_god_class_init() {
     t5nmi(player_die);
     t5nmi(Com_GetServerDObj);
-    t5nmi(FindVariable);
     t5nmi(RemoveVariable);
-    t5nmi(SL_ConvertToString);
-    t5nmhi(SL_TransferToCanonicalString);
     t5nmhi(SV_ReceiveStats);
-    int err = cs_hook_install(SL_TransferToCanonicalString, CS_HOOK_TYPE_CTR);
+    int err = cs_hook_install(SV_ReceiveStats, CS_HOOK_TYPE_CTR);
     if (err) {
-        return err;
-    }
-    if ((err = cs_hook_install(SV_ReceiveStats, CS_HOOK_TYPE_CTR))) {
         return err;
     }
     installed = true;
