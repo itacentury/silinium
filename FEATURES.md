@@ -107,6 +107,10 @@ Quick Recovery and Prestige write to your online stats, only in the lobby. Quick
 
 Save, Load and Delete Stats and Change Mod show their result as a PS3 notification when [webMAN MOD](https://github.com/aldostools/webMAN-MOD) is installed (sent to webMAN's `/popup.ps3` on `127.0.0.1`; a plugin in the game can't show XMB notifications itself). Without webMAN the result is shown for a few seconds in the top left corner instead.
 
+To look at a saved file on a PC, open [tools/stats-viewer.html](tools/stats-viewer.html) in a browser and drop the `.bin` file on it (the file is only read locally, nothing is uploaded). It shows the gamertag of whoever saved the file (the file name for files saved before it was stored), level, prestige, the clan tag, career and game mode stats, weapons, killstreaks, contracts, the classes with their names, recent matches and the raw DDL values, and whether the file's CRC matches.
+
+To compare two files (for example an older and a newer save, or two players), load one into slot A and one into slot B in the header, or drop both files at once. The viewer then shows both values and the difference B − A for every tile and table, marks class items that changed and can list only the stats that differ.
+
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.
 
@@ -119,6 +123,8 @@ When you host a match, every player's variable zoom level (the adjustable zoom o
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
 
 In multiplayer Silinium also shows a "Silinium loaded" notification through webMAN once it is ready. While the network isn't up yet it retries for up to 15 seconds; without webMAN only a warning is logged. Zombies has no notifications.
+
+In multiplayer, Silinium also writes the contract definitions the game downloads with its online data to `/dev_hdd0/tmp/Silinium/contracts.info` (the stats only store contract indices; the names come from this file).
 
 ## Anti-Freeze
 In multiplayer the loader blocks what the "Freeze PS3" options of RTM tools send to other consoles ([src/protection/anti_freeze.c](src/protection/anti_freeze.c)). It is always on and not available in zombies.

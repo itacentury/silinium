@@ -703,6 +703,12 @@
 // 0x31DBE8, likely the last stand callback. Name inferred ("last stand used this life"), unverified.
 #define T5_GClientLastStandOffset 0x2A30
 
+// Contracts (MP only). The online WAD fetch (0x6BCCF0) inflates each entry into a zeroed 0x40000-byte buffer and passes
+// the contracts.info text to this parser (call at 0x6BCFE4). It runs Com_BeginParseSession("contracts") and reads the
+// contract keys (name, desc, cost, stat, ...) and contract_strings. Name inferred, unverified.
+#define T5_Contracts_ParseFile 0x657480
+#define T5_ContractsFileMax 0x40000
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000

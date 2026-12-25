@@ -122,7 +122,8 @@ static void delete_selected_stats() {
 static void run_save_stats() {
     char text[64];
     uint32_t flags = hostMenu.prestigeUnlocks ? STATS_FILE_PRESTIGE_UNLOCKS : 0;
-    int err = stats_file_save(hostMenu.saveStatsName, &hostMenu.saveStatsProfile, flags);
+    int err = stats_file_save(hostMenu.saveStatsName, &hostMenu.saveStatsProfile,
+                              hostMenu.saveStatsGamertag, flags);
     if (err) {
         snprintf(text, sizeof(text), "Save failed: %s", stats_file_error_text(err));
     } else {
