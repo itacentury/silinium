@@ -24,15 +24,22 @@ static const uint16_t animFields[] = {
 
 #define ANIM_FIELD_COUNT ((int)(sizeof(animFields) / sizeof(*animFields)))
 
-/** Main thread, once per frame. The function reads the playerState from cg itself. */
+/**
+ * Called by the frame draw, for the initial snapshot and, with forceRestart set, twice by
+ * the snapshot processing. The function reads the playerState from cg itself.
+ */
 void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
     int cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
     int ps = cg + T5_CgPredictedPsOffset;
     // The function itself needs cg, so it is set here.
     int nextSnap = hostMenu.precamAnims ? CG_NEXT_SNAP(cg) : 0;
-    int predicted[ANIM_FIELD_COUNT];
+    if (!nextSnap) {
+        CG_RunViewmodelAnims_Trampoline(localClientNum, forceRestart);
+        return;
+    }
 
-    for (int i = 0; nextSnap && i < ANIM_FIELD_COUNT; i++) {
+    int predicted[ANIM_FIELD_COUNT];
+    for (int i = 0; i < ANIM_FIELD_COUNT; i++) {
         predicted[i] = PS_INT(ps, animFields[i]);
         PS_INT(ps, animFields[i]) = PS_INT(nextSnap + T5_SnapPsOffset, animFields[i]);
     }
@@ -40,7 +47,7 @@ void CG_RunViewmodelAnims_Hook(int localClientNum, int forceRestart) {
     CG_RunViewmodelAnims_Trampoline(localClientNum, forceRestart);
 
     // The prediction of the next frame continues from these.
-    for (int i = 0; nextSnap && i < ANIM_FIELD_COUNT; i++) {
+    for (int i = 0; i < ANIM_FIELD_COUNT; i++) {
         PS_INT(ps, animFields[i]) = predicted[i];
     }
 }
