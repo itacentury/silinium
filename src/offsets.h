@@ -709,6 +709,13 @@
 #define T5_Player_UpdateCursorHints 0x37C340
 #define T5_PsCursorHintOffset 0x49C    // 0 = nothing usable
 #define T5_PsCursorHintEntOffset 0x4A4 // entity number
+// Index of the hint text, -1 = none. setHintString (0x3295F0) stores the text in the configstrings from
+// T5_ConfigstringHintStrings on (up to 0x60) and the index in the byte ent + 0xD9 (0xFF = none), copied from there at
+// 0x37CBD0. A single localized string is stored as its plain reference, without a prefix (0x316B80).
+#define T5_PsCursorHintStringOffset 0x4A0
+#define T5_ConfigstringHintStrings 0x188
+// uint16_t string ids (server instance) by configstring index, read by 0x3EACE8 (likely SV_GetConfigstring).
+#define T5_SvConfigstrings 0x16A229E
 #define T5_EntityNumNone 0x3FF
 #define T5_GEntityTargetnameOffset 0x168 // uint16_t string id, from the entity field table at 0xB34AA0
 

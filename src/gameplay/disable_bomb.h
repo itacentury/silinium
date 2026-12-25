@@ -6,7 +6,8 @@
  * @brief Disable Bomb (MP only, host only): nobody can plant the bomb in Search and
  *        Destroy and Demolition.
  *
- * Picking up the bomb and defusing a planted one use other triggers and still work.
+ * Picking up the bomb and defusing a planted one still work. Demolition defuses with the
+ * plant trigger, so the trigger's hint text decides, not only its name.
  */
 
 #include <stdbool.h>
