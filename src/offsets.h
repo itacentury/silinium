@@ -572,7 +572,8 @@
 // BG_UpdatePlayerDObj (0x5A390) creates it again through the bgs callback 0x2EC160 (unverified).
 #define T5_GEntityModelOffset 0x15C // uint16_t model index, G_SetModel (0x3701D8) stores G_ModelIndex(name) there
 // _class.gsc cac_getdata() reads the classes from the stats only once per connection, guarded by self.cac_initialized,
-// so a class fixed after the first spawn needs that field removed. Script variable functions, names and argument order
+// so a class fixed after the first spawn needs that field removed.
+// Script variable functions (script_fields.h), names and argument order
 // from CoD4's scr_variable with the T5 instance first (unverified): both hash (name + parentId) % 0xFFFD + 1 into the
 // variable list *(0x1E8B100 + inst * 0x80) and walk the chain comparing status >> 8 with the name. The returned id
 // indexes the server entries at list + (0x6000 + id) * 0x10.

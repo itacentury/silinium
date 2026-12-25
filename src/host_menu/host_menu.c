@@ -18,6 +18,7 @@
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
 #include "protection/client_command.h"
+#include "script_fields.h"
 #include "t5.h"
 #include "tools/performance.h"
 #include "utils.h"
@@ -1023,6 +1024,7 @@ void host_menu_on_server_scripts_loaded() {
         return;
     }
     hostSpawned = false;
+    script_fields_on_server_scripts_loaded();
     anti_god_class_reset();
     party_map_on_server_scripts_loaded();
     no_forfeit_on_server_scripts_loaded();
@@ -1309,7 +1311,7 @@ int host_menu_init() {
         printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
     }
     // Optional protection, the menu works without it.
-    if ((res = anti_god_class_init()) < 0) {
+    if ((res = script_fields_init()) < 0 || (res = anti_god_class_init()) < 0) {
         hostMenu.antiGodClasses = false;
         printf(T5ERROR "Anti Godmode Classes init failed (0x%08X), hid the option.", res);
     }

@@ -103,6 +103,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `offsets.h`: all game addresses (`T5_<Name>` / `T5_<Name>_ZM`).
 - `defines.h`: the `t5nd` / `t5nhd` / `t5ni` / `t5nmi` declaration macros and game
   structs.
+- `script_fields.c`: finds fields of server script objects by name. Their ids only exist
+  while the scripts compile, so it hooks `SL_TransferToCanonicalString` (MP only).
 - `cshook.c`: iMCSx's hook library. `utils.c`: `sys_dbg_process_write`,
   `apply_instruction_patch` and helpers. `printf.c`: own `printf`, the module is
   linked with `-nodefaultlibs`.
