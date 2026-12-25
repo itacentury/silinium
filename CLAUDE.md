@@ -51,7 +51,7 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
 anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage), `system/` (voice_chat, video_record) and `tools/`
+(variable_zoom, last_kill_damage, killcam_playercard), `system/` (voice_chat, video_record) and `tools/`
 (performance, stats_file). Includes across folders use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
@@ -94,6 +94,8 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `last_kill_damage.c`: One-Shot Sniper Last Kill, hooks the GSC builtin
   `finishPlayerDamage` and raises the damage parameter on the script stack for the
   last kill of SnD / TDM / FFA (MP host only).
+- `killcam_playercard.c`: shows the killer's own playercard in the killcam through the dvar
+  `killcam_final` (MP only, driven from `Menu_PaintAll_Hook`).
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.

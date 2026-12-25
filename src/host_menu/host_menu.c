@@ -10,6 +10,7 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
+#include "gameplay/killcam_playercard.h"
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
@@ -916,6 +917,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     }
 
     np_cache_update();
+    killcam_playercard_update();
     bool inGame = Dvar_GetBool("cl_ingame");
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
