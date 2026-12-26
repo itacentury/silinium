@@ -4,11 +4,9 @@
 /**
  * @file disable_bomb.h
  * @brief Disable Bomb (MP only, host only): nobody can plant the bomb in Search and
- *        Destroy and Demolition.
+ *        Destroy.
  *
- * Defusing a planted bomb still works, and so does picking up the bomb in Search and
- * Destroy (Demolition has none to carry). Demolition defuses with the plant trigger, so
- * a bomb site is only left usable while it has the game's defuse hint.
+ * Picking up the bomb and defusing a planted one use other triggers and still work.
  */
 
 #include <stdbool.h>
