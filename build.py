@@ -62,7 +62,9 @@ CFLAGS = (
     "-Wno-shadow",
     "-Wno-unused-parameter",
 )
-CONFIG_CFLAGS = {"debug": ("-O0", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
+# Debug is -O1: -O0 took 4 code pages (0x30AC8 bytes) and with them all 7 the module may use;
+# -O1 took 0x1FDD0 (2 pages), less than -O2, which inlines more. GCC 4.1 has no -Og.
+CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
