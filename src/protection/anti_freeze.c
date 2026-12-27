@@ -862,7 +862,21 @@ static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
     return AF_FRAGMENT_PASS;
 }
 
-/** Client number of a server netchan, -1 for the client's own or if out of range. */
+/**
+ * Reports a client to the host with the name from its userinfo: on connect the host's
+ * cgame client info doesn't hold this client yet, it's empty or still has the previous
+ * one's name.
+ */
+static void af_report_client(int clientNum, const char* userinfo) {
+    char name[64];
+    userinfo_name(userinfo, name, sizeof(name));
+    host_menu_report_client(clientNum, name, HOST_MENU_REPORT_FREEZE);
+}
+
+/**
+ * Client number of a server netchan, -1 for the client's own netchan or one outside the
+ * client slots.
+ */
 static int af_netchan_client(uint32_t chan) {
     if (NETCHAN_INT(chan, T5_NetchanSockOffset) != T5_NetchanSockServer || !SV_CLIENTS) {
         return -1;
@@ -896,6 +910,9 @@ int Netchan_Process_Hook(void* chan, void* msg) {
         char from[24];
         if (clientNum >= 0) {
             snprintf(from, sizeof(from), "client %i", clientNum);
+        } else if (NETCHAN_INT((uint32_t)chan, T5_NetchanSockOffset) ==
+                   T5_NetchanSockServer) {
+            snprintf(from, sizeof(from), "an unknown client");
         } else {
             snprintf(from, sizeof(from), "the host");
         }
@@ -906,7 +923,8 @@ int Netchan_Process_Hook(void* chan, void* msg) {
                count);
     }
     if (clientNum >= 0) {
-        host_menu_report_client(clientNum, NULL, HOST_MENU_REPORT_FREEZE);
+        af_report_client(clientNum,
+                         (const char*)SV_CLIENT(clientNum) + T5_ClientUserinfoOffset);
     }
     return 0;
 }
@@ -1046,16 +1064,10 @@ bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     return true;
 }
 
-/**
- * Reported with the name from the userinfo: on connect the host's cgame client info
- * doesn't hold this client yet, it's empty or still has the previous one's name.
- */
 static void af_report_name(int clientNum, const char* userinfo) {
     af_report("a text icon in a player name");
     printf(T5WARNING "Anti-Freeze: the name came from client %i.", clientNum);
-    char name[64];
-    userinfo_name(userinfo, name, sizeof(name));
-    host_menu_report_client(clientNum, name, HOST_MENU_REPORT_FREEZE);
+    af_report_client(clientNum, userinfo);
 }
 
 /**
