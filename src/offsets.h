@@ -220,6 +220,8 @@
 #define T5_GamerProfile_UpdateDvarsFromProfile 0x563080 // also sets clanName from the profile
 #define T5_GamerProfile_UpdateProfileFromDvars 0x562090
 #define T5_Dvar_GetString 0x4C7370
+// (name, value): an unknown name registers a new string dvar with the value (Dvar_RegisterNew 0x4C9B98, type 7, flags
+// 0x4000, at 0x4CF2D8).
 #define T5_Dvar_SetStringByName 0x4CF170
 #define T5_Dvar_SetInt 0x4CB970 // (dvar, value), formats "%i" and sets it; NetMsg_go sets playlist with it (0x1F5338)
 #define T5_KeyboardInvalidChars_Patch 0x3FF264 // character check passed, original: bne cr1 (0x40860048)
