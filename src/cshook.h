@@ -10,8 +10,7 @@
 
 #define TRAMPOLINE_INSTRUCTIONS_COUNT 9
 #define PREHOOK_INSTRUCTIONS_COUNT 13
-// Not checked by cs_hook_create. Every slot takes 88 bytes of the text segment.
-#define MAX_HOOKS_FUNCTIONS 64
+#define MAX_HOOKS_FUNCTIONS 100
 
 #define cs_hook_install(name, type)                                                      \
     cs_hook_create((popd32)name, (popd32)name##_Hook, (popd32*)&name##_Trampoline, true, \
