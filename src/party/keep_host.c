@@ -34,7 +34,8 @@ void Party_StartHostMigration_Hook(int party) {
         Party_StartHostMigration_Trampoline(party);
         return;
     }
-    // The countdown doesn't start while the flag is set, a finished migration clears it.
+    // The countdown doesn't start while the flag is set; a finished migration clears it
+    // too (see T5_PartyWantsMigrationOffset).
     PARTY_WANTS_MIGRATION(party) = 0;
     printf(T5INFO "Keep Host: skipped the search for a better host.");
 }

@@ -284,7 +284,10 @@
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
 #define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
-                                            // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348)
+                                            // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348).
+                                            // Cleared when a migration ends: Party_BecomeHost (0x1EC280),
+                                            // Party_MigrationFrame when the old host wins (0x219174), NetMsg_migrateto
+                                            // (0x2199EC), also by 0x1E86C0. Traced statically.
 // (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
 // (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
 // (0x1F1878). Traced statically, name inferred.
