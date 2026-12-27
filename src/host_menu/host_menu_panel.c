@@ -169,6 +169,9 @@ static void draw_footer(float left, float width, float footerTop, const char* co
 
 /** `\x05` is L1, `\x06` is R1. */
 #define TAB_HINT "\x05\x06 Tab"
+#define EXIT_HINT "\x02 Exit  " TAB_HINT
+/** The footer's controls on every tab but PLAYERS. */
+#define TAB_CONTROLS "\x14\x15\x16\x17 Scroll/Rotate  \x01 Select  " EXIT_HINT
 
 /** The footer's controls for menu m. */
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
@@ -177,13 +180,12 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
         snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back  " TAB_HINT);
         return;
     }
-    const char* exitHint = "\x02 Exit  " TAB_HINT;
     if (m != HOST_MENU_PLAYERS) {
-        snprintf(out, size, "\x14\x15\x16\x17 Scroll/Rotate  \x01 Select  %s", exitHint);
+        snprintf(out, size, "%s", TAB_CONTROLS);
         return;
     }
     if (notHost) {
-        snprintf(out, size, "%s", exitHint);
+        snprintf(out, size, "%s", EXIT_HINT);
         return;
     }
     const char* switchHint = can_switch_lists(m, inGame) ? "  \x04 Switch List" : "";
@@ -194,8 +196,8 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
         snprintf(unbanHint, sizeof(unbanHint), "  \x03 Unban All (%i)",
                  host_menu_ban_count());
     }
-    snprintf(out, size, "\x14\x15 Scroll%s%s%s  %s", viewOnly ? "" : "  \x01 Select",
-             switchHint, unbanHint, exitHint);
+    snprintf(out, size, "\x14\x15 Scroll%s%s%s  " EXIT_HINT,
+             viewOnly ? "" : "  \x01 Select", switchHint, unbanHint);
 }
 
 // The list page the panel shows (a tab or the Load Stats list), and how it came in:
@@ -300,6 +302,13 @@ static void draw_panel(float lineGrow, float expand) {
     float tabsWidth = tab_bar_width();
     if (tabsWidth > contentWidth) {
         contentWidth = tabsWidth;
+    }
+    // At least as wide as the other tabs' footer, so a short footer (PLAYERS) doesn't
+    // resize the panel on a tab switch; only its own content makes a page wider.
+    float tabFooterWidth = small_text_width(TAB_CONTROLS, SMALL_TEXT_PX) + PANEL_PADDING +
+                           small_text_width(POSITION_TEMPLATE, SMALL_TEXT_PX);
+    if (tabFooterWidth > contentWidth) {
+        contentWidth = tabFooterWidth;
     }
     int width = panel_width(contentWidth + PANEL_PADDING * 2);
 
