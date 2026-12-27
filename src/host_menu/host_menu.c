@@ -1343,7 +1343,10 @@ int host_menu_init() {
     }
     // Optional, the menu works without it.
     if ((res = no_forfeit_init()) < 0) {
-        printf(T5ERROR "No forfeit init failed (0x%08X).", res);
+        printf(
+            T5ERROR
+            "Hiding the forfeit countdown failed (0x%08X), forfeits are still stopped.",
+            res);
     }
 
     sys_ppu_thread_t id;
