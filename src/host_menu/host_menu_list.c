@@ -133,6 +133,11 @@ static float row_fade_in(RowFade* fades, int m, int position) {
     return ease_in_out(anim_progress(fade->since, ANIM_ROW_FADE_US));
 }
 
+/** Opacity of the row at position in menu m's list, its text baseline at y. */
+static float row_opacity(int m, int position, float y, float bottom, RowFade* fades) {
+    return row_text_reveal(y, bottom) * row_fade_in(fades, m, position);
+}
+
 /**
  * Positions from position on are out of view, so they fade in again when they come back.
  * Negative when the list just got shorter than what it is still scrolled past.
@@ -163,12 +168,13 @@ static int list_max_rows(int m) {
 }
 
 /**
- * The first row the list of menu m shows: the cursor stays on the middle row, except near
- * the start and the end of the list.
+ * The first row the list of menu m shows of its count visible options: the cursor stays
+ * on the middle row, except near the start and the end of the list.
  */
-static int list_first_row(int m, bool inGame) {
-    int first = cursor_row(m, inGame) - list_max_rows(m) / 2;
-    int last = visible_option_count(m, inGame) - list_max_rows(m);
+static int list_first_row(int m, int cursorRow, int count) {
+    int maxRows = list_max_rows(m);
+    int first = cursorRow - maxRows / 2;
+    int last = count - maxRows;
     if (first > last) {
         first = last;
     }
@@ -213,8 +219,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *=
-            row_text_reveal(y, bottom) * row_fade_in(fades, m, row - (int)scroll);
+        drawAlpha *= row_opacity(m, row - (int)scroll, y, bottom, fades);
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);

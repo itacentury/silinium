@@ -132,14 +132,13 @@ static void draw_page_label(const PanelLayout* layout, int page) {
                     SMALL_TEXT_PX, mutedColor);
 }
 
-/** Controls on the left, position on the right. */
-static void draw_footer(const PanelLayout* layout, const char* controls,
+/** Controls on the left, position on the right. Shared with the modals. */
+static void draw_footer(float left, float width, float footerTop, const char* controls,
                         const char* position) {
-    draw_shader(layout->left, layout->footerTop, layout->width, 1, divider,
-                whiteMaterial);
-    float y = small_baseline(layout->footerTop + 1, FOOTER_HEIGHT, SMALL_TEXT_PX);
-    draw_small_text(controls, layout->left + PANEL_PADDING, y, SMALL_TEXT_PX, mutedColor);
-    float right = layout->left + layout->width - PANEL_PADDING;
+    draw_shader(left, footerTop, width, 1, divider, whiteMaterial);
+    float y = small_baseline(footerTop + 1, FOOTER_HEIGHT, SMALL_TEXT_PX);
+    draw_small_text(controls, left + PANEL_PADDING, y, SMALL_TEXT_PX, mutedColor);
+    float right = left + width - PANEL_PADDING;
     draw_small_text(position, right - small_text_width(position, SMALL_TEXT_PX), y,
                     SMALL_TEXT_PX, mutedColor);
 }
@@ -251,18 +250,21 @@ static void draw_panel(float lineGrow, float expand) {
     bool notHost = players && !inGame && !party;  // not in a lobby
     bool viewOnly = players && !notHost && !can_manage_players(inGame);
 
+    int rows = visible_option_count(boxMenu, inGame);
+    int cursorRow = cursor_row(boxMenu, inGame);
+    int firstRow = list_first_row(boxMenu, cursorRow, rows);
+
     char controls[128];
     // The list's controls also under a modal, which shows its own.
     build_controls(boxMenu, inGame, notHost, viewOnly, controls, sizeof(controls));
     // With both parties active the position names the list shown.
     char position[32] = "";
-    if (!notHost && visible_option_count(boxMenu, inGame)) {
+    if (!notHost && rows) {
         bool bothLists = players && !inGame && host_menu_lobby_parties_both_active();
         const char* list = !bothLists                    ? ""
                            : hostMenu.lobbyShowGameParty ? "Party  "
                                                          : "Lobby  ";
-        snprintf(position, sizeof(position), "%s%i / %i", list,
-                 cursor_row(boxMenu, inGame) + 1, visible_option_count(boxMenu, inGame));
+        snprintf(position, sizeof(position), "%s%i / %i", list, cursorRow + 1, rows);
     }
     char info[80];
     float infoWidth = build_info_line(inGame, info, sizeof(info));
@@ -306,20 +308,18 @@ static void draw_panel(float lineGrow, float expand) {
             leavingPage.menu = -1;
         }
         shownPage = boxMenu;
-        tween_snap(&listBar, cursor_row(boxMenu, inGame));
-        tween_snap(&listScroll, list_first_row(boxMenu, inGame));
+        tween_snap(&listBar, cursorRow);
+        tween_snap(&listScroll, firstRow);
         row_fades_reset();
     }
-    int rows = visible_option_count(boxMenu, inGame);
     if (notHost || !rows) {
         rows = 1;  // "Not in a lobby" / "No players"
     }
     if (rows > list_max_rows(boxMenu)) {
         rows = list_max_rows(boxMenu);
     }
-    float barRow = tween_follow(&listBar, cursor_row(boxMenu, inGame), ANIM_SCROLL_US);
-    float scroll =
-        tween_follow(&listScroll, list_first_row(boxMenu, inGame), ANIM_SCROLL_US);
+    float barRow = tween_follow(&listBar, cursorRow, ANIM_SCROLL_US);
+    float scroll = tween_follow(&listScroll, firstRow, ANIM_SCROLL_US);
     PanelLayout layout = panel_layout(tween_follow(&panelWidth, width, ANIM_RESIZE_US),
                                       tween_follow(&panelRows, rows, ANIM_RESIZE_US));
     // Also while only the line shows, so a page switch then doesn't fade out a stale one.
@@ -339,7 +339,7 @@ static void draw_panel(float lineGrow, float expand) {
     draw_shader(layout.left, layout.top, layout.width, layout.bottom - layout.top,
                 panelBackground, whiteMaterial);
     draw_header(&layout, info, tab_index(m));
-    draw_footer(&layout, controls, position);
+    draw_footer(layout.left, layout.width, layout.footerTop, controls, position);
 
     // The previous page's rows fade out quickly, sliding the other way, so the panel
     // doesn't sit empty while it resizes.

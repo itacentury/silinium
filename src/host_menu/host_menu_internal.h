@@ -226,19 +226,18 @@ static void sync_toggles();
 static float bar_overlap(float barRow, int row);
 static bool row_hidden(float rowTop, float bottom);
 static bool row_above(float rowTop, float listTop);
-static float row_text_reveal(float y, float bottom);
 static float clip_reveal_bottom(float bottom);
 static RowFade rowFades[PLAYER_LIST_VISIBLE_ROWS];
 static bool panelOpening;
 static void row_fades_reset();
-static float row_fade_in(RowFade* fades, int m, int position);
+static float row_opacity(int m, int position, float y, float bottom, RowFade* fades);
 static void row_fades_hide_from(RowFade* fades, int position);
 static int cursor_row(int m, bool inGame);
 static void draw_options(int m, bool inGame, float left, float width, float shift,
                          float top, float scroll, float barRow, float bottom,
                          RowFade* fades);
 static int list_max_rows(int m);
-static int list_first_row(int m, bool inGame);
+static int list_first_row(int m, int cursorRow, int count);
 
 // host_menu_modal.c
 static void open_phases(float progress, float* lineGrow, float* expand);
@@ -247,6 +246,8 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party, boo
 
 // host_menu_panel.c
 static int panel_width(float content);
+static void draw_footer(float left, float width, float footerTop, const char* controls,
+                        const char* position);
 static void draw_spaced_text(const char* text, void* textFont, float x, float y,
                              float scale, float spacing, const float* color);
 

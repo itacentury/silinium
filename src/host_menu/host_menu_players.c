@@ -389,8 +389,7 @@ static void draw_player_list(const PanelLayout* layout, float shift, int party,
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= row_text_reveal(y, bottom) *
-                     row_fade_in(fades, HOST_MENU_PLAYERS, row - (int)scroll);
+        drawAlpha *= row_opacity(HOST_MENU_PLAYERS, row - (int)scroll, y, bottom, fades);
         float overlap = bar_overlap(barRow, row++);
         float color[4];
         mix_color(color, white, selectedText, overlap);
