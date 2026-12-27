@@ -39,7 +39,7 @@ static void notify_loaded() {
 }
 
 void launcher() {
-    sys_prx_get_module_list_t pInfo;
+    sys_prx_get_module_list_t pInfo = {0};
     pInfo.max = 25;
     sys_prx_id_t ids[pInfo.max];
     pInfo.idlist = ids;
