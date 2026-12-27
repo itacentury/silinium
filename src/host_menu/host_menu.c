@@ -1319,8 +1319,15 @@ int host_menu_init() {
         hostMenu.showPerformance = false;
         printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
     }
-    // Optional protection, the menu works without it.
-    if ((res = script_fields_init()) < 0 || (res = anti_god_class_init()) < 0) {
+    // Anti Godmode Classes and No Forfeit need it, the menu works without it.
+    if ((res = script_fields_init()) < 0) {
+        hostMenu.antiGodClasses = false;
+        printf(T5ERROR
+               "Script fields init failed (0x%08X), hid Anti Godmode Classes; One "
+               "in the Chamber still ends without opponents.",
+               res);
+    } else if ((res = anti_god_class_init()) < 0) {
+        // Optional protection, the menu works without it.
         hostMenu.antiGodClasses = false;
         printf(T5ERROR "Anti Godmode Classes init failed (0x%08X), hid the option.", res);
     }
