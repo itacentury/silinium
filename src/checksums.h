@@ -9,8 +9,6 @@
  */
 
 typedef struct ChecksumEntry {
-    int mapHash;
-    int gametypeHash;
     /** Written to scrChecksum_t; substract is set to 0 (as InfinityOps sends it). */
     unsigned int checksum;
     unsigned int programLen;
