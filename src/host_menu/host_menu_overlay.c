@@ -83,13 +83,13 @@ static void draw_status_box(const char* text, float top) {
     draw_small_text(text, BAR_X + BAR_PADDING, baseline, BAR_VALUE_PX, white);
 }
 
+static Tween statusY;
+
 /**
  * Drawn at the top left, below the overlay bar while it is shown (Save Stats closes the
  * menu for the keyboard, so the bar may change under it). A status on screen eases to a
  * new place, a new one appears directly in its place.
  */
-static Tween statusY;
-
 static void draw_status(bool belowBar) {
     float y = status_top(belowBar);
     char text[sizeof(statusText)];
