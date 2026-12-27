@@ -132,14 +132,13 @@ static void draw_page_label(const PanelLayout* layout, int page) {
                     SMALL_TEXT_PX, mutedColor);
 }
 
-/** Controls on the left, position on the right. */
-static void draw_footer(const PanelLayout* layout, const char* controls,
+/** Controls on the left, position on the right. Shared with the modals. */
+static void draw_footer(float left, float width, float footerTop, const char* controls,
                         const char* position) {
-    draw_shader(layout->left, layout->footerTop, layout->width, 1, divider,
-                whiteMaterial);
-    float y = small_baseline(layout->footerTop + 1, FOOTER_HEIGHT, SMALL_TEXT_PX);
-    draw_small_text(controls, layout->left + PANEL_PADDING, y, SMALL_TEXT_PX, mutedColor);
-    float right = layout->left + layout->width - PANEL_PADDING;
+    draw_shader(left, footerTop, width, 1, divider, whiteMaterial);
+    float y = small_baseline(footerTop + 1, FOOTER_HEIGHT, SMALL_TEXT_PX);
+    draw_small_text(controls, left + PANEL_PADDING, y, SMALL_TEXT_PX, mutedColor);
+    float right = left + width - PANEL_PADDING;
     draw_small_text(position, right - small_text_width(position, SMALL_TEXT_PX), y,
                     SMALL_TEXT_PX, mutedColor);
 }
@@ -184,6 +183,7 @@ static system_time_t pageTime;
 static Tween panelWidth = {.easeInOut = true};
 static Tween panelRows = {.easeInOut = true};
 static Tween listBar;
+static Tween listScroll;
 
 /**
  * A list page as drawn, kept so the previous one can fade out after a switch. menu is -1
@@ -193,6 +193,7 @@ typedef struct ListPage {
     int menu;
     int party;
     bool notHost;
+    float scroll;  ///< the first row shown, fractional while it slides
     float barRow;
 } ListPage;
 static ListPage lastPage = {.menu = -1};
@@ -200,13 +201,22 @@ static ListPage leavingPage = {.menu = -1};
 
 static void draw_list(const PanelLayout* layout, const ListPage* page, float shift,
                       bool inGame, RowFade* fades) {
-    if (page->menu == HOST_MENU_PLAYERS) {
-        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->barRow,
-                         fades);
-        return;
+    // Not at listTop: text is a bit taller than its row, so the first row would always be
+    // dimmed. The list fades a row out before it gets here.
+    float outerTop = revealTop;
+    float listEdge = layout->listTop - LIST_PADDING;
+    if (listEdge > revealTop) {
+        revealTop = listEdge;
     }
-    draw_options(page->menu, inGame, layout->left, layout->width, shift, layout->listTop,
-                 page->barRow, layout->footerTop - LIST_PADDING, fades);
+    if (page->menu == HOST_MENU_PLAYERS) {
+        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->scroll,
+                         page->barRow, fades);
+    } else {
+        draw_options(page->menu, inGame, layout->left, layout->width, shift,
+                     layout->listTop, page->scroll, page->barRow,
+                     layout->footerTop - LIST_PADDING, fades);
+    }
+    revealTop = outerTop;
 }
 
 static int page_direction(int from, int to) {
@@ -240,23 +250,28 @@ static void draw_panel(float lineGrow, float expand) {
     bool notHost = players && !inGame && !party;  // not in a lobby
     bool viewOnly = players && !notHost && !can_manage_players(inGame);
 
+    int rows = visible_option_count(boxMenu, inGame);
+    int cursorRow = cursor_row(boxMenu, inGame);
+    int firstRow = list_first_row(boxMenu, cursorRow, rows);
+
     char controls[128];
     // The list's controls also under a modal, which shows its own.
     build_controls(boxMenu, inGame, notHost, viewOnly, controls, sizeof(controls));
     // With both parties active the position names the list shown.
     char position[32] = "";
-    if (!notHost && visible_option_count(boxMenu, inGame)) {
+    const char* list = "";
+    if (!notHost && rows) {
         bool bothLists = players && !inGame && host_menu_lobby_parties_both_active();
-        const char* list = !bothLists                    ? ""
-                           : hostMenu.lobbyShowGameParty ? "Party  "
-                                                         : "Lobby  ";
-        snprintf(position, sizeof(position), "%s%i / %i", list,
-                 cursor_row(boxMenu, inGame) + 1, visible_option_count(boxMenu, inGame));
+        if (bothLists) {
+            list = hostMenu.lobbyShowGameParty ? "Party  " : "Lobby  ";
+        }
+        snprintf(position, sizeof(position), "%s%i / %i", list, cursorRow + 1, rows);
     }
     char info[80];
     float infoWidth = build_info_line(inGame, info, sizeof(info));
     float footerWidth = small_text_width(controls, SMALL_TEXT_PX) + PANEL_PADDING +
-                        small_text_width(position, SMALL_TEXT_PX);
+                        small_text_width(list, SMALL_TEXT_PX) +
+                        small_text_width(POSITION_TEMPLATE, SMALL_TEXT_PX);
     float contentWidth = infoWidth > footerWidth ? infoWidth : footerWidth;
     float tabsWidth = tab_bar_width();
     if (tabsWidth > contentWidth) {
@@ -264,6 +279,7 @@ static void draw_panel(float lineGrow, float expand) {
     }
     int width = panel_width(contentWidth + PANEL_PADDING * 2);
 
+    bool listChanged = boxMenu != shownPage;
     // The player list grows around the center, so the tabs and the modal stay centered.
     // It keeps its widest width until the list is left, so names don't shift sideways
     // when a long-named player leaves.
@@ -271,6 +287,7 @@ static void draw_panel(float lineGrow, float expand) {
         if (party != playerListParty) {
             playerListParty = party;
             playerListWidth = 0;  // fit the panel to the new list
+            listChanged = true;
         }
         int w = build_player_rows(party, inGame);
         if (w > playerListWidth) {
@@ -295,18 +312,32 @@ static void draw_panel(float lineGrow, float expand) {
             leavingPage.menu = -1;
         }
         shownPage = boxMenu;
-        tween_snap(&listBar, cursor_row(boxMenu, inGame));
         row_fades_reset();
     }
-    int rows = visible_option_count(boxMenu, inGame);
+    // More than a row past the end: several players left at once. The half row keeps a
+    // single one leaving, which still slides, clear of rounding.
+    if (tween_value(&listScroll, ANIM_SCROLL_US) >
+        list_last_first_row(boxMenu, rows) + 1.5f) {
+        listChanged = true;
+    }
+    // Sliding there from the old position would start past the end of a shorter list,
+    // with no row in view.
+    if (listChanged) {
+        tween_snap(&listBar, cursorRow);
+        tween_snap(&listScroll, firstRow);
+    }
     if (notHost || !rows) {
         rows = 1;  // "Not in a lobby" / "No players"
     }
-    float barRow = tween_follow(&listBar, cursor_row(boxMenu, inGame), ANIM_SCROLL_US);
+    if (rows > list_max_rows(boxMenu)) {
+        rows = list_max_rows(boxMenu);
+    }
+    float barRow = tween_follow(&listBar, cursorRow, ANIM_SCROLL_US);
+    float scroll = tween_follow(&listScroll, firstRow, ANIM_SCROLL_US);
     PanelLayout layout = panel_layout(tween_follow(&panelWidth, width, ANIM_RESIZE_US),
                                       tween_follow(&panelRows, rows, ANIM_RESIZE_US));
     // Also while only the line shows, so a page switch then doesn't fade out a stale one.
-    lastPage = (ListPage){boxMenu, party, notHost, barRow};
+    lastPage = (ListPage){boxMenu, party, notHost, scroll, barRow};
 
     float centerY = (layout.top + layout.bottom) / 2;
     draw_open_line(centerY, layout.width, lineGrow, expand);
@@ -322,7 +353,7 @@ static void draw_panel(float lineGrow, float expand) {
     draw_shader(layout.left, layout.top, layout.width, layout.bottom - layout.top,
                 panelBackground, whiteMaterial);
     draw_header(&layout, info, tab_index(m));
-    draw_footer(&layout, controls, position);
+    draw_footer(layout.left, layout.width, layout.footerTop, controls, position);
 
     // The previous page's rows fade out quickly, sliding the other way, so the panel
     // doesn't sit empty while it resizes.

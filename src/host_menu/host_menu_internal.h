@@ -50,6 +50,8 @@
 #define MODAL_WIDTH 180.0f
 #define MODAL_TITLE_HEIGHT 20.0f
 #define MODAL_TITLE_SCALE 0.45f
+/** Footers reserve this width, so the cursor moving to row 10 doesn't widen the box. */
+#define POSITION_TEMPLATE "00 / 00"
 #define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
 
 /**
@@ -110,9 +112,10 @@ typedef struct PanelLayout {
     float bottom;
 } PanelLayout;
 
-#define LIST_MAX_ROWS                                                      \
-    (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
-                                                   : HOST_MENU_MAX_CLIENTS)
+/** Rows a list shows at most, a longer one scrolls. Odd, so there is a middle row. */
+#define LIST_VISIBLE_ROWS 9
+/** The same for the player list, so a full 12 player lobby fits without scrolling. */
+#define PLAYER_LIST_VISIBLE_ROWS 13
 
 typedef struct RowFade {
     bool shown;
@@ -194,7 +197,8 @@ static int playerListParty;
 static void strip_color_codes(const char* text, int size, char* out, int outSize);
 static int build_player_rows(int party, bool inGame);
 static void draw_player_list(const PanelLayout* layout, float shift, int party,
-                             bool inGame, bool notHost, float barRow, RowFade* fades);
+                             bool inGame, bool notHost, float scroll, float barRow,
+                             RowFade* fades);
 
 // host_menu_stats.c
 static void report_result(const char* text, bool success);
@@ -223,16 +227,20 @@ static bool can_unban_all(int m, bool inGame);
 static void sync_toggles();
 static float bar_overlap(float barRow, int row);
 static bool row_hidden(float rowTop, float bottom);
-static float row_text_reveal(float y, float bottom);
+static bool row_above(float rowTop, float listTop);
 static float clip_reveal_bottom(float bottom);
-static RowFade rowFades[LIST_MAX_ROWS];
+static RowFade rowFades[PLAYER_LIST_VISIBLE_ROWS];
 static bool panelOpening;
 static void row_fades_reset();
-static float row_fade_in(RowFade* fades, int row);
-static void row_fades_hide_from(RowFade* fades, int row);
+static float row_opacity(int m, int position, float rowTop, float top, float bottom,
+                         RowFade* fades);
+static void row_fades_hide_from(RowFade* fades, int position);
 static int cursor_row(int m, bool inGame);
 static void draw_options(int m, bool inGame, float left, float width, float shift,
-                         float top, float barRow, float bottom, RowFade* fades);
+                         float top, float scroll, float barRow, float bottom,
+                         RowFade* fades);
+static int list_max_rows(int m);
+static int list_first_row(int m, int cursorRow, int count);
 
 // host_menu_modal.c
 static void open_phases(float progress, float* lineGrow, float* expand);
@@ -241,6 +249,8 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party, boo
 
 // host_menu_panel.c
 static int panel_width(float content);
+static void draw_footer(float left, float width, float footerTop, const char* controls,
+                        const char* position);
 static void draw_spaced_text(const char* text, void* textFont, float x, float y,
                              float scale, float spacing, const float* color);
 

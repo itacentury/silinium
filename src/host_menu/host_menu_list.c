@@ -2,9 +2,10 @@
  * @file host_menu_list.c
  * @brief The rows of an option list.
  *
- * Text, value, toggle and submenu arrow, the selection bar, toggle animations and the
- * fade-in of rows the resizing panel uncovers. Shared by the tab pages, the Load Stats
- * list and the modals.
+ * Text, value, toggle and submenu arrow, the selection bar, toggle animations, the
+ * fade-in of rows the resizing panel uncovers and the scroll window that keeps the cursor
+ * on the middle row of a long list. Shared by the tab pages, the Load Stats list, the
+ * player list and the modals.
  */
 
 #include <stdio.h>
@@ -68,19 +69,28 @@ static float bar_overlap(float barRow, int row) {
 }
 
 /**
- * Whether the row at rowTop starts at or below bottom, so it and every later row
- * are cut off while the panel grows or shrinks past them.
+ * Whether the row at rowTop starts at or below bottom, so it and every later row are out
+ * of view: past the scroll window, or cut off while the panel grows or shrinks past them.
  */
-static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
+static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom - 0.5f; }
+
+/** Whether the row at rowTop ends at or above listTop, so it is scrolled out of view. */
+static bool row_above(float rowTop, float listTop) {
+    return rowTop + ROW_HEIGHT <= listTop + 0.5f;
+}
 
 /**
- * Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
- * the baseline reaches it, so text, which can't be clipped, never reaches the footer
- * divider LIST_PADDING below (that descenders fit in that gap is unverified).
+ * Opacity of the row at rowTop as it leaves the list between top and bottom: 1 while it
+ * is inside, 0 once its centered text reaches either edge. Text can't be clipped, so this
+ * keeps it off the tab bar or title above and the footer divider LIST_PADDING below (that
+ * descenders fit in that gap is unverified).
  */
-static float row_text_reveal(float y, float bottom) {
+static float row_text_reveal(float rowTop, float top, float bottom) {
     float fade = (ROW_HEIGHT - fontHeight * ROW_SCALE * TEXT_CAP_RATIO) / 2;
-    return fade > 0 ? clamp01((bottom + 0.5f - y) / fade) : 1;
+    float above = top - rowTop;
+    float below = rowTop + ROW_HEIGHT - bottom;
+    float overhang = above > below ? above : below;
+    return fade > 0 ? clamp01(1 - (overhang - 0.5f) / fade) : 1;
 }
 
 /** Ends the reveal band at bottom if it reaches further; returns its previous end. */
@@ -92,28 +102,33 @@ static float clip_reveal_bottom(float bottom) {
     return previous;
 }
 
-// When each row of the shown list page came into view. The rows in view right at a page
-// switch come in with the page; rows the growing panel uncovers later fade in on their
-// own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
-// come in with the page: the switch frame of an open draws only the line, no rows.
-static RowFade rowFades[LIST_MAX_ROWS];
+// When each row position of the shown list page (0 is the first row on screen, whatever
+// the list is scrolled to) came into view. The rows in view right at a page switch come
+// in with the page; rows the growing panel uncovers later fade in on their own, so they
+// don't pop up at full opacity. Rows first drawn while the menu opens also come in with
+// the page: the switch frame of an open draws only the line, no rows.
+static RowFade rowFades[PLAYER_LIST_VISIBLE_ROWS];
 static system_time_t rowFadesPageTime;
 /** Set while the open animation runs. */
 static bool panelOpening;
 
 static void row_fades_reset() {
-    for (int i = 0; i < LIST_MAX_ROWS; i++) {
+    for (int i = 0; i < PLAYER_LIST_VISIBLE_ROWS; i++) {
         rowFades[i].shown = false;
     }
     rowFadesPageTime = frameTime;
 }
 
-/** Opacity of row as it fades in; 1 without fades (the page leaving after a switch). */
-static float row_fade_in(RowFade* fades, int row) {
-    if (!fades || row >= LIST_MAX_ROWS) {
+/**
+ * Opacity of the row at position in menu m's list as it fades in; 1 without fades (the
+ * page leaving after a switch) and for the extra row partly in view while the list
+ * scrolls.
+ */
+static float row_fade_in(RowFade* fades, int m, int position) {
+    if (!fades || position >= list_max_rows(m)) {
         return 1;
     }
-    RowFade* fade = &fades[row];
+    RowFade* fade = &fades[position];
     if (!fade->shown) {
         fade->shown = true;
         bool withPage = snapAnimations || panelOpening || frameTime == rowFadesPageTime;
@@ -123,17 +138,30 @@ static float row_fade_in(RowFade* fades, int row) {
     return ease_in_out(anim_progress(fade->since, ANIM_ROW_FADE_US));
 }
 
-/** Rows from row on are out of view, so they fade in again when they come back. */
-static void row_fades_hide_from(RowFade* fades, int row) {
+/** Opacity of the row at rowTop, at position in menu m's list between top and bottom. */
+static float row_opacity(int m, int position, float rowTop, float top, float bottom,
+                         RowFade* fades) {
+    return row_text_reveal(rowTop, top, bottom) * row_fade_in(fades, m, position);
+}
+
+/**
+ * Positions from position on are out of view, so they fade in again when they come back.
+ * Negative when the list just got shorter than what it is still scrolled past.
+ */
+static void row_fades_hide_from(RowFade* fades, int position) {
     if (!fades) {
         return;
     }
-    for (int i = row; i < LIST_MAX_ROWS; i++) {
+    for (int i = position < 0 ? 0 : position; i < PLAYER_LIST_VISIBLE_ROWS; i++) {
         fades[i].shown = false;
     }
 }
 
-/** Row of the cursor among the visible options of menu m. */
+/**
+ * Row of the cursor among the visible options of menu m, 0 if there are none. The list
+ * can get shorter than the cursor's slot before the menu thread's next poll moves the
+ * cursor; until then this is the row move_cursor_off_hidden will move it to.
+ */
 static int cursor_row(int m, bool inGame) {
     int row = 0;
     for (int i = 0; i < hostMenu.cursor[m]; i++) {
@@ -141,22 +169,55 @@ static int cursor_row(int m, bool inGame) {
             row++;
         }
     }
+    int count = visible_option_count(m, inGame);
+    if (row >= count) {
+        row = count > 0 ? count - 1 : 0;
+    }
     return row;
 }
 
+/** Rows the list of menu m shows at most. */
+static int list_max_rows(int m) {
+    return m == HOST_MENU_PLAYERS ? PLAYER_LIST_VISIBLE_ROWS : LIST_VISIBLE_ROWS;
+}
+
+/** The first row shown when the list of menu m is scrolled to the end of count rows. */
+static int list_last_first_row(int m, int count) {
+    int last = count - list_max_rows(m);
+    return last > 0 ? last : 0;
+}
+
 /**
- * The visible options of menu m as rows of a list spanning left..left + width, the first
- * row's top at top. The selection bar sits at barRow (fractional while it slides). Rows
- * reaching below bottom (the panel is resizing) are clipped there, their text fades out
- * before it. The row content is moved sideways by shift, the selection bar is not, so it
- * never leaves the list. fades (0 for none) fades rows in as they come into view.
+ * The first row the list of menu m shows of its count visible options: the cursor stays
+ * on the middle row, except near the start and the end of the list.
+ */
+static int list_first_row(int m, int cursorRow, int count) {
+    int first = cursorRow - list_max_rows(m) / 2;
+    int last = list_last_first_row(m, count);
+    if (first > last) {
+        first = last;
+    }
+    if (first < 0) {
+        first = 0;
+    }
+    return first;
+}
+
+/**
+ * The visible options of menu m as rows of a list spanning left..left + width, its first
+ * shown row (scroll) at top. The selection bar sits at barRow (both fractional while they
+ * slide). A row sliding out above top fades out before it, the caller clips the rest.
+ * Rows reaching below bottom (scrolling or a resizing panel) are clipped there and fade
+ * out before it. The row content is moved sideways by shift, the selection bar is not, so
+ * it never leaves the list. fades (0 for none) fades rows in as they come into view.
  */
 static void draw_options(int m, bool inGame, float left, float width, float shift,
-                         float top, float barRow, float bottom, RowFade* fades) {
+                         float top, float scroll, float barRow, float bottom,
+                         RowFade* fades) {
     float bandBottom = clip_reveal_bottom(bottom + 0.5f);
     if (visible_option_count(m, inGame)) {
-        draw_shader(left, top + barRow * ROW_HEIGHT, width, ROW_HEIGHT, selection,
-                    whiteMaterial);
+        draw_shader(left, top + (barRow - scroll) * ROW_HEIGHT, width, ROW_HEIGHT,
+                    selection, whiteMaterial);
     }
     left += shift;
     float right = left + width - PANEL_PADDING;
@@ -167,13 +228,17 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
             continue;
         }
 
-        float rowTop = top + row * ROW_HEIGHT;
+        float rowTop = top + (row - scroll) * ROW_HEIGHT;
+        if (row_above(rowTop, top)) {
+            row++;
+            continue;
+        }
         if (row_hidden(rowTop, bottom)) {
             break;
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= row_text_reveal(y, bottom) * row_fade_in(fades, row);
+        drawAlpha *= row_opacity(m, row - (int)scroll, rowTop, top, bottom, fades);
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);
@@ -210,6 +275,6 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         drawAlpha = listAlpha;
         row++;
     }
-    row_fades_hide_from(fades, row);
+    row_fades_hide_from(fades, row - (int)scroll);
     revealBottom = bandBottom;
 }

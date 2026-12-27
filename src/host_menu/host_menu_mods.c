@@ -30,7 +30,7 @@ static void rescan_lobby_mod() {
     strcpy(lobbyModName, name);
 }
 
-/** As many as a menu holds, None included; the modal scrolls past MODAL_MAX_ROWS. */
+/** As many as a menu holds, None included; the modal scrolls past LIST_VISIBLE_ROWS. */
 #define MOD_LIST_MAX HOST_MENU_MAX_OPTIONS
 /**
  * The mod folders of HOST_MENU_MOD_LIST after its first row (None), double-buffered like
