@@ -33,7 +33,9 @@
  * - Packet fragments (any player in the match to the host, the host to every client):
  *   Netchan_Process (0x3C7C18) copies a fragment with the length from the packet, a
  *   signed short, without a check. A negative length copies ~4 GB and crashes the console
- *   (seen on a host: length about -9, the server thread faulted in memcpy).
+ *   (seen on a host: length about -9, the server thread faulted in memcpy). An index of
+ *   128..255 sets bits past the 128-bit received mask, and the reassembly writes 4 bytes
+ *   more than it checks against the message size.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -111,11 +113,19 @@ static LookupState lookupState = AF_LOOKUP_UNTESTED;
 static int lookupMisses = 0;
 static system_time_t lookupLastMiss = 0;
 
+/**
+ * Counts a drop, the new count if it should be logged, else 0. A tool can send thousands,
+ * so only the first 8 and then every 256th are logged. Called from the server and the
+ * main thread, the count is taken once so both see their own value.
+ */
+static uint32_t af_log_due(uint32_t* counter) {
+    uint32_t count = cellAtomicIncr32(counter) + 1;  // returns the old value
+    return count <= 8 || (count & 0xFF) == 0 ? count : 0;
+}
+
 static void af_report(const char* what) {
-    // A tool can send thousands, keep the log readable. Called from the server and the
-    // main thread, the count is taken once so both see their own value.
-    uint32_t count = cellAtomicIncr32(&droppedCount) + 1;  // returns the old value
-    if (count <= 8 || (count & 0xFF) == 0) {
+    uint32_t count = af_log_due(&droppedCount);
+    if (count) {
         printf(T5WARNING "Anti-Freeze: dropped %s (%u so far).", what, count);
     }
 }
@@ -750,44 +760,129 @@ static int af_msg_short(uint32_t msg, int pos) {
     return (int16_t)(high << 8 | low);
 }
 
+/** The fragment header fields, for the log. */
+typedef struct {
+    int index;
+    int last;  ///< index of the last fragment (the game's "count" byte)
+    int size;  ///< fragment size, the offset of a fragment is index * size
+    int length;
+} FragmentHeader;
+
+/** Whether the chan already holds fragment index of the message it is reassembling. */
+static bool af_fragment_received(uint32_t chan, int index) {
+    uint32_t word =
+        *(const uint32_t*)(chan + T5_NetchanFragmentMaskOffset + (index >> 5) * 4);
+    return (word >> (index & 31)) & 1;
+}
+
 /**
- * Reads the header Netchan_Process reads, without moving the message's read position, and
- * checks that a fragment's copy stays inside the fragment buffer and the message data.
+ * Reads the header like Netchan_Process does and checks everything the game uses
+ * unchecked: the copy into the fragment buffer, the bit in the 128-bit received mask and
+ * the total that the reassembly copies into the message. NULL if the packet is fine, else
+ * the reason.
+ *
+ * Netchan_Process calls MSG_BeginReading before its first read (0x3C7CB0, 0x3C7D94,
+ * confirmed in the disassembly), so the header starts at byte 0 whatever the read
+ * position is. The chan's fragment state is only changed by Netchan_Process, on the
+ * thread that runs this hook for it.
  */
-static bool af_fragment_ok(uint32_t chan, uint32_t msg) {
+static const char* af_fragment_check(uint32_t chan, uint32_t msg,
+                                     FragmentHeader* header) {
     uint32_t sequence = 0;
     for (int i = 0; i < 4; i++) {
         int b = af_msg_byte(msg, i);
         if (b < 0) {
-            return true;  // read as -1, the fragment ack path that copies nothing
+            return NULL;  // read as -1, the fragment ack path that copies nothing
         }
         sequence = sequence << 8 | (uint32_t)b;
     }
+    // Bit 30 (ack requested, set by the game's own sender) still copies.
     if (!(sequence & AF_FRAGMENT_BIT) || (sequence & AF_FRAGMENT_ACK_BIT)) {
-        return true;
+        return NULL;
     }
 
     int pos = NETCHAN_INT(chan, T5_NetchanSockOffset) == T5_NetchanSockServer ? 6 : 4;
-    int index = af_msg_byte(msg, pos);
-    int fragmentSize = af_msg_short(msg, pos + 2);
-    int length = af_msg_short(msg, pos + 4);
+    header->index = af_msg_byte(msg, pos);
+    header->last = af_msg_byte(msg, pos + 1);
+    header->size = af_msg_short(msg, pos + 2);
+    header->length = af_msg_short(msg, pos + 4);
     int dataStart = pos + 6;
-    if (index < 0 || fragmentSize < 0 || length < 0) {
-        return false;
+    int bufferSize = NETCHAN_INT(chan, T5_NetchanFragmentBufferSizeOffset);
+
+    if (header->index < 0 || header->last < 0 || header->size < 0 || header->length < 0) {
+        return "a negative field";
     }
-    // index <= 0xFF and fragmentSize <= 0x7FFF, the product fits an int.
-    return index * fragmentSize + length <=
-               NETCHAN_INT(chan, T5_NetchanFragmentBufferSizeOffset) &&
-           dataStart + length <= MSG_INT(msg, T5_MsgMaxsizeOffset);
+    if (header->index >= T5_NetchanMaxFragments || header->index > header->last) {
+        return "an index outside the fragments";
+    }
+    // last <= 0xFF and size <= 0x7FFF, the product fits an int. Covers index * size.
+    if (header->last * header->size + header->length > bufferSize) {
+        return "a fragment outside the buffer";
+    }
+    // The game copies from data + read position, bytes past cursize are left from earlier
+    // packets.
+    if (dataStart + header->length > MSG_INT(msg, T5_MsgCursizeOffset)) {
+        return "a length past the packet";
+    }
+
+    int fragmentSequence = (int)(sequence & T5_NetchanSequenceMask);
+    bool newMessage =
+        NETCHAN_INT(chan, T5_NetchanFragmentSequenceOffset) < fragmentSequence;
+    if (!newMessage && af_fragment_received(chan, header->index)) {
+        return NULL;  // the game skips the copy and the total
+    }
+    int total = (newMessage ? 0 : NETCHAN_INT(chan, T5_NetchanFragmentTotalOffset)) +
+                header->length;
+    // The reassembly reads total bytes from the fragment buffer and writes the sequence
+    // and them to the message: 4 + total bytes, it only checks total <= maxsize.
+    if (total > bufferSize || 4 + total > MSG_INT(msg, T5_MsgMaxsizeOffset)) {
+        return "a reassembled message too large";
+    }
+    return NULL;
+}
+
+/** Client number of a server netchan, -1 for the client's own or if out of range. */
+static int af_netchan_client(uint32_t chan) {
+    if (NETCHAN_INT(chan, T5_NetchanSockOffset) != T5_NetchanSockServer || !SV_CLIENTS) {
+        return -1;
+    }
+    int offset = (int)chan - T5_ClientNetchanOffset - SV_CLIENTS;
+    if (offset < 0 || offset % T5_ClientSize != 0) {
+        return -1;
+    }
+    int clientNum = offset / T5_ClientSize;
+    return clientNum < HOST_MENU_MAX_CLIENTS ? clientNum : -1;
 }
 
 /** Runs on the server thread for client packets, on the main thread for the server's. */
 int Netchan_Process_Hook(void* chan, void* msg) {
-    if (!af_fragment_ok((uint32_t)chan, (uint32_t)msg)) {
-        af_report("a packet fragment with an invalid length");
-        return 0;
+    FragmentHeader header;
+    const char* reason = af_fragment_check((uint32_t)chan, (uint32_t)msg, &header);
+    if (!reason) {
+        return Netchan_Process_Trampoline(chan, msg);
     }
-    return Netchan_Process_Trampoline(chan, msg);
+
+    // Own counter: easy to flood, and other drops must not hide it.
+    static uint32_t droppedFragments = 0;
+    int clientNum = af_netchan_client((uint32_t)chan);
+    uint32_t count = af_log_due(&droppedFragments);
+    if (count) {
+        char from[24];
+        if (clientNum >= 0) {
+            snprintf(from, sizeof(from), "client %i", clientNum);
+        } else {
+            snprintf(from, sizeof(from), "the host");
+        }
+        printf(T5WARNING
+               "Anti-Freeze: dropped a packet fragment from %s (%s: index %i, "
+               "last %i, size %i, length %i) (%u so far).",
+               from, reason, header.index, header.last, header.size, header.length,
+               count);
+    }
+    if (clientNum >= 0) {
+        host_menu_report_client(clientNum, NULL, HOST_MENU_REPORT_FREEZE);
+    }
+    return 0;
 }
 
 /**

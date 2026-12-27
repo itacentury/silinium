@@ -3,8 +3,8 @@
 
 /**
  * @file anti_freeze.h
- * @brief Drops server commands and text from other consoles that freeze the game (the
- *        "Freeze PS3" options of RTM tools). MP only.
+ * @brief Drops server commands, packets and text from other consoles that freeze or crash
+ *        the game (the "Freeze PS3" options of RTM tools). MP only.
  */
 
 #include <stdbool.h>
