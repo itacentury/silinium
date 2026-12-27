@@ -73,6 +73,11 @@ static float bar_overlap(float barRow, int row) {
  */
 static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
 
+/** Whether the row at rowTop ends at or above listTop, so it is scrolled out of view. */
+static bool row_above(float rowTop, float listTop) {
+    return rowTop + ROW_HEIGHT <= listTop + 0.5f;
+}
+
 /**
  * Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
  * the baseline reaches it, so text, which can't be clipped, never reaches the footer
@@ -145,18 +150,36 @@ static int cursor_row(int m, bool inGame) {
 }
 
 /**
- * The visible options of menu m as rows of a list spanning left..left + width, the first
- * row's top at top. The selection bar sits at barRow (fractional while it slides). Rows
+ * The first row the list of menu m shows: the cursor stays on the middle row, except near
+ * the start and the end of the list.
+ */
+static int list_first_row(int m, bool inGame) {
+    int first = cursor_row(m, inGame) - LIST_VISIBLE_ROWS / 2;
+    int last = visible_option_count(m, inGame) - LIST_VISIBLE_ROWS;
+    if (first > last) {
+        first = last;
+    }
+    if (first < 0) {
+        first = 0;
+    }
+    return first;
+}
+
+/**
+ * The visible options of menu m as rows of a list spanning left..left + width, its first
+ * shown row (scroll) at top. The selection bar sits at barRow (both fractional while they
+ * slide). Rows above top are skipped, the caller clips one sliding out there. Rows
  * reaching below bottom (the panel is resizing) are clipped there, their text fades out
  * before it. The row content is moved sideways by shift, the selection bar is not, so it
  * never leaves the list. fades (0 for none) fades rows in as they come into view.
  */
 static void draw_options(int m, bool inGame, float left, float width, float shift,
-                         float top, float barRow, float bottom, RowFade* fades) {
+                         float top, float scroll, float barRow, float bottom,
+                         RowFade* fades) {
     float bandBottom = clip_reveal_bottom(bottom + 0.5f);
     if (visible_option_count(m, inGame)) {
-        draw_shader(left, top + barRow * ROW_HEIGHT, width, ROW_HEIGHT, selection,
-                    whiteMaterial);
+        draw_shader(left, top + (barRow - scroll) * ROW_HEIGHT, width, ROW_HEIGHT,
+                    selection, whiteMaterial);
     }
     left += shift;
     float right = left + width - PANEL_PADDING;
@@ -167,7 +190,11 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
             continue;
         }
 
-        float rowTop = top + row * ROW_HEIGHT;
+        float rowTop = top + (row - scroll) * ROW_HEIGHT;
+        if (row_above(rowTop, top)) {
+            row++;
+            continue;
+        }
         if (row_hidden(rowTop, bottom)) {
             break;
         }

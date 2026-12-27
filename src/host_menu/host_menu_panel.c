@@ -206,7 +206,7 @@ static void draw_list(const PanelLayout* layout, const ListPage* page, float shi
         return;
     }
     draw_options(page->menu, inGame, layout->left, layout->width, shift, layout->listTop,
-                 page->barRow, layout->footerTop - LIST_PADDING, fades);
+                 0, page->barRow, layout->footerTop - LIST_PADDING, fades);
 }
 
 static int page_direction(int from, int to) {

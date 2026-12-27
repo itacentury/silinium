@@ -2,8 +2,7 @@
  * @file host_menu_modal.c
  * @brief Modals drawn over the list they were opened from (player, stats file, mod list).
  *
- * The open / close animation shared with the panel, the scroll window that keeps the
- * cursor on the middle row, and the dimming of the panel behind.
+ * The open / close animation shared with the panel, and the dimming of the panel behind.
  */
 
 #include <stdio.h>
@@ -44,9 +43,6 @@ static void draw_modal_footer(float left, float width, float footerTop) {
                     SMALL_TEXT_PX, mutedColor);
 }
 
-/** Rows a modal shows at most, so it fits on screen; a longer list scrolls. */
-#define MODAL_MAX_ROWS 11
-
 /**
  * The options of modalMenu centered on centerY, with its controls in a footer of its own.
  * lineGrow and expand open and close it like the panel, barRow is its selection bar and
@@ -55,8 +51,8 @@ static void draw_modal_footer(float left, float width, float footerTop) {
 static void draw_modal(float centerY, int modalMenu, const char* title, bool inGame,
                        float lineGrow, float expand, float barRow, float scroll) {
     int rows = visible_option_count(modalMenu, inGame);
-    if (rows > MODAL_MAX_ROWS) {
-        rows = MODAL_MAX_ROWS;
+    if (rows > LIST_VISIBLE_ROWS) {
+        rows = LIST_VISIBLE_ROWS;
     }
     float listHeight = rows * ROW_HEIGHT + LIST_PADDING;
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT + listHeight + 1 + FOOTER_HEIGHT +
@@ -106,8 +102,8 @@ static void draw_modal(float centerY, int modalMenu, const char* title, bool inG
     if (listTop > revealTop) {
         revealTop = listTop;
     }
-    draw_options(modalMenu, inGame, innerLeft, innerWidth, 0,
-                 listTop - scroll * ROW_HEIGHT, barRow, footerTop - LIST_PADDING, 0);
+    draw_options(modalMenu, inGame, innerLeft, innerWidth, 0, listTop, scroll, barRow,
+                 footerTop - LIST_PADDING, 0);
     draw_modal_footer(innerLeft, innerWidth, footerTop);
     revealTop = outerTop;
     revealBottom = outerBottom;
@@ -138,22 +134,6 @@ static char modalTitle[32];
  */
 static float modalCenterY;
 
-/**
- * The first row modal m shows: the cursor stays on the middle row, except near the start
- * and the end of the list.
- */
-static int modal_first_row(int m, bool inGame) {
-    int first = cursor_row(m, inGame) - MODAL_MAX_ROWS / 2;
-    int last = visible_option_count(m, inGame) - MODAL_MAX_ROWS;
-    if (first > last) {
-        first = last;
-    }
-    if (first < 0) {
-        first = 0;
-    }
-    return first;
-}
-
 /** Darkens the panel behind the modal by amount (0..1). */
 static void draw_modal_dim(const PanelLayout* layout, float amount) {
     float outerAlpha = drawAlpha;
@@ -176,7 +156,7 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
         tween_to(&modalOpen, 1, modalOpenDuration);
         modalOpenDuration = ANIM_OPEN_US;
         tween_snap(&modalBar, cursor_row(m, inGame));
-        modalFirstRow = modal_first_row(m, inGame);
+        modalFirstRow = list_first_row(m, inGame);
         tween_snap(&modalScroll, modalFirstRow);
     } else if (!modal && shownModal != -1 && !modalClosing) {
         modalClosing = true;
@@ -195,7 +175,7 @@ static void draw_modal_animated(const PanelLayout* layout, int m, int party,
     float barRow =
         tween_follow(&modalBar, cursor_row(shownModal, inGame), ANIM_SCROLL_US);
     if (!modalClosing) {
-        modalFirstRow = modal_first_row(shownModal, inGame);
+        modalFirstRow = list_first_row(shownModal, inGame);
         const char* title =
             shownModal == HOST_MENU_PLAYER
                 ? player_name(party, inGame, hostMenu.cursor[HOST_MENU_PLAYERS])

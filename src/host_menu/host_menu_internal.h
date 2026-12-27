@@ -110,6 +110,9 @@ typedef struct PanelLayout {
     float bottom;
 } PanelLayout;
 
+/** Rows a list shows at most, a longer one scrolls. Odd, so there is a middle row. */
+#define LIST_VISIBLE_ROWS 11
+
 #define LIST_MAX_ROWS                                                      \
     (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
                                                    : HOST_MENU_MAX_CLIENTS)
@@ -223,6 +226,7 @@ static bool can_unban_all(int m, bool inGame);
 static void sync_toggles();
 static float bar_overlap(float barRow, int row);
 static bool row_hidden(float rowTop, float bottom);
+static bool row_above(float rowTop, float listTop);
 static float row_text_reveal(float y, float bottom);
 static float clip_reveal_bottom(float bottom);
 static RowFade rowFades[LIST_MAX_ROWS];
@@ -232,7 +236,9 @@ static float row_fade_in(RowFade* fades, int row);
 static void row_fades_hide_from(RowFade* fades, int row);
 static int cursor_row(int m, bool inGame);
 static void draw_options(int m, bool inGame, float left, float width, float shift,
-                         float top, float barRow, float bottom, RowFade* fades);
+                         float top, float scroll, float barRow, float bottom,
+                         RowFade* fades);
+static int list_first_row(int m, bool inGame);
 
 // host_menu_modal.c
 static void open_phases(float progress, float* lineGrow, float* expand);
