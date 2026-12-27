@@ -339,7 +339,10 @@ def build(config: str, hen: bool) -> None:
         log(f"stripping {prx}")
         toolchain.run(toolchain.prx_strip, prx, "-o", prx)
     log(f"signing {sprx}")
-    toolchain.run(toolchain.make_fself, prx, sprx)
+    # Compressed, the file is less than half as large. The loader unpacks it, so the memory the
+    # module takes stays the same.
+    compress = ["-c"] if config == "release" else []
+    toolchain.run(toolchain.make_fself, *compress, prx, sprx)
     log(f"done: {sprx}")
 
     if hen:
