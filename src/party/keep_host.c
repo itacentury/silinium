@@ -1,0 +1,101 @@
+#include "keep_host.h"
+
+#include <stdio.h>
+
+#include "cshook.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
+#include "offsets.h"
+
+#define PARTY_WANTS_MIGRATION(party) (*(uint8_t*)((party) + T5_PartyWantsMigrationOffset))
+#define PARTY_SETTINGS(party) (*(int*)((party) + T5_PartySettingsOffset))
+#define PARTY_SETTINGS_CONTROLLER(settings) \
+    (*(int*)((settings) + T5_PartySettingsControllerOffset))
+#define PARTY_SETTINGS_SLOTS(settings) (*(int*)((settings) + T5_PartySettingsSlotsOffset))
+#define PARTY_SETTINGS_EXTRA_SLOTS(settings) \
+    (*(int*)((settings) + T5_PartySettingsExtraSlotsOffset))
+
+static bool should_keep_host(int party) {
+    return hostMenu.forceHost && host_menu_party_is_local_host(party);
+}
+
+/**
+ * The local player's member slot, read from the party's host index. That index is
+ * unverified and may be stale during a migration, so it only counts if it points at a
+ * used slot with a local xuid.
+ *
+ * @return the slot, or -1 if the index doesn't point at the local player
+ */
+static int local_host_member(int party) {
+    int member = PARTY_HOST_INDEX(party);
+    if (member < 0 || member >= T5_PartyMaxMembers || !PARTY_MEMBER_USED(party, member) ||
+        !Live_IsLocalXuid(PARTY_MEMBER_XUID(party, member))) {
+        return -1;
+    }
+    return member;
+}
+
+void Party_StartHostMigration_Hook(int party) {
+    if (!should_keep_host(party)) {
+        Party_StartHostMigration_Trampoline(party);
+        return;
+    }
+    // The countdown doesn't start while the flag is set; a finished migration clears it
+    // too (see T5_PartyWantsMigrationOffset).
+    PARTY_WANTS_MIGRATION(party) = 0;
+    printf(T5INFO "Keep Host: skipped the search for a better host.");
+}
+
+/**
+ * Whether Party_StayHost would keep the lobby after a won vote: the same check with the
+ * same arguments, after the Force Host patches.
+ */
+static bool is_good_host(int party) {
+    int settings = PARTY_SETTINGS(party);
+    if (!settings) {
+        return false;
+    }
+    int slots = PARTY_SETTINGS_SLOTS(settings) + PARTY_SETTINGS_EXTRA_SLOTS(settings);
+    return Live_IsGoodHost(PARTY_SETTINGS_CONTROLLER(settings), slots);
+}
+
+/**
+ * Unmodded consoles compare preferred first as well, so they vote for this host too. The
+ * game ends the lobby after a won vote if it rates this console as a bad host. The
+ * Force Host patches skip the NAT type, the bandwidth and the allow-host byte a server
+ * lag clears (T5_GoodHost_*Patch); if it still fails (bad host ratio, no Demonware
+ * connection), the original vote goes out, so another player can take the lobby over
+ * instead of it ending.
+ */
+void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
+                               int bandwidth, int natType, int flag) {
+    if (should_keep_host(party)) {
+        int member = local_host_member(party);
+        if (member < 0) {
+            printf(T5WARNING
+                   "Keep Host: host index %d isn't the local player, vote unchanged.",
+                   PARTY_HOST_INDEX(party));
+        } else if (!is_good_host(party)) {
+            printf(T5WARNING
+                   "Keep Host: the game doesn't rate this console as a good "
+                   "host, vote unchanged.");
+        } else {
+            nominee = member;
+            preferred = 1;
+            printf(T5INFO "Keep Host: voting for the local player as host.");
+        }
+    }
+    Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
+                                    natType, flag);
+}
+
+int keep_host_init() {
+    t5nmhi(Party_StartHostMigration);
+    t5nmhi(Party_SendNomination);
+    t5nmi(Live_IsGoodHost);
+    int res;
+    if ((res = cs_hook_install(Party_StartHostMigration, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    return cs_hook_install(Party_SendNomination, CS_HOOK_TYPE_CTR);
+}

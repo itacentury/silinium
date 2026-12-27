@@ -103,6 +103,11 @@ void host_menu_set_party_dvars(bool connectToOthers, int minPlayers, int pregame
     if ((dvar = Dvar_FindVar("party_connectToOthers"))) {
         dvar->current.enabled = connectToOthers;
     }
+    // While a file share upload runs, the host would look for a better host instead of
+    // starting the countdown (0x20F480).
+    if ((dvar = Dvar_FindVar("party_requestMigrateDuringAutoStartIfStreaming"))) {
+        dvar->current.enabled = connectToOthers;
+    }
     if ((dvar = Dvar_FindVar("party_minplayers"))) {
         dvar->current.integer = minPlayers;
     }
@@ -145,13 +150,22 @@ int host_menu_get_scorelimit() {
 static void nothing() {}
 
 static void force_host() {
-    static const InstructionPatch patch = {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP};
+    static const InstructionPatch patches[] = {
+        {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP},
+        {T5_GoodHost_NatPatch, 0x4182FEBC, PPC_NOP},
+        {T5_GoodHost_BandwidthPatch, 0x418500A8, PPC_NOP},
+        {T5_GoodHost_AllowHostPatch, 0x40860034,
+         PPC_B(T5_GoodHost_AllowHostPatch, T5_GoodHost_AllowHostTarget)},
+        {T5_LagMigration_Patch, 0x41910118, PPC_NOP},
+    };
     if (hostMenu.forceHost) {
         host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
     } else {
         host_menu_set_party_dvars(true, 4, 10, 8000, 1);
     }
-    apply_instruction_patch(&patch, hostMenu.forceHost);
+    for (int i = 0; i < (int)(sizeof(patches) / sizeof(*patches)); i++) {
+        apply_instruction_patch(&patches[i], hostMenu.forceHost);
+    }
 }
 
 /**

@@ -192,6 +192,35 @@
 #define T5_ClientEndFrame 0x2BE130
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
+// 0x697B20 (controller, slots) rates the console as a good host. It returns false if the Demonware NAT type is 3, if
+// the allow-host byte 0x1FE0908 is clear (set by the Live init, cleared for good by SV_ServerThread when the server
+// lags, which then runs hostmigration_start: 0x3F0530), if the host ratio from the stats fails (0x6ABF30, dvars
+// allowHost_matchesHostedRatio / disableHost_matchesPlayedRatio), if Demonware's network isn't running (bdNet object
+// [0x2762C28], state +0x9C != 2; restarting it after a sign-out sets 0) or if the bandwidth for the slots is too
+// low. Party_StayHost (0x216260) runs on the host when it wins a host vote and ends the lobby with @MENU_NOGOODHOST
+// if it is false. Other callers: matchmaking (0x1F7228), the own nomination (0x218274, 0x218690), 0x1EAF08. The
+// patches skip the NAT, bandwidth and allow-host checks; the host ratio and the Demonware network stay. Traced
+// statically, names and meanings inferred.
+#define T5_Live_IsGoodHost 0x697B20
+// Party_StayHost passes (*(*(party + 0) + 0x7B0), *(*(party + 0) + 0x48) + *(*(party + 0) + 0x4C)) to
+// T5_Live_IsGoodHost (0x2162A0, all lwz); the own nomination adds the same two counts (0x218584). Probably the
+// controller and the slot counts, meanings unverified.
+#define T5_PartySettingsOffset 0x0 // pointer, name inferred
+#define T5_PartySettingsControllerOffset 0x7B0
+#define T5_PartySettingsSlotsOffset 0x48
+#define T5_PartySettingsExtraSlotsOffset 0x4C
+#define T5_GoodHost_NatPatch 0x697CC4 // NAT type 3 -> no good host, original: beq (0x4182FEBC)
+#define T5_GoodHost_BandwidthPatch 0x697C24 // too little bandwidth -> no good host, original: bgt cr1 (0x418500A8)
+// allow-host byte clear -> no good host, original: bne cr1 T5_GoodHost_AllowHostTarget (0x40860034)
+#define T5_GoodHost_AllowHostPatch 0x697B7C
+#define T5_GoodHost_AllowHostTarget 0x697BB0
+// SV_ServerThread, public online games with sv_endGameIfISuck (default 1) only: a ring of the last 200 server frames
+// (0x1703954) marks each frame with more than 2 clients where more of them are lagged out than not. Above 100 marked
+// frames it clears the allow-host byte (0x68C2B8) and runs hostmigration_start, whose server handler (0x3E02C8)
+// hands the match to another player in a public game (0x3F2AF8: drops the clients with EXE_MIGRATIONDROPPED, sends
+// mstart; up to a migration limit per match, more than 2 clients). The patch never takes that branch. Traced
+// statically.
+#define T5_LagMigration_Patch 0x3F0404 // original: bgt cr4 (0x41910118)
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
@@ -278,6 +307,20 @@
 #define T5_PartyHostIndexOffset 0x5668
 #define T5_PartyActiveOffset 0x5714
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
+#define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
+                                            // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348).
+                                            // Cleared when a migration ends: Party_BecomeHost (0x1EC280),
+                                            // Party_MigrationFrame when the old host wins (0x219174), NetMsg_migrateto
+                                            // (0x2199EC), also by 0x1E86C0. Traced statically.
+// (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
+// (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
+// (0x1F1878). Traced statically, name inferred.
+#define T5_Party_StartHostMigration 0x2187F8
+// (party, localClientNum, nominee, preferred, bandwidth, natType, flag) stores the local player's vote for a new host and
+// sends it to all members ("nominee"). The receivers (0x21A3E8) take over a nominee that is better than their own,
+// comparing preferred first, then natType (lower wins), flag and bandwidth. The game always starts with preferred 0
+// (0x2184F8). Traced statically, all names inferred.
+#define T5_Party_SendNomination 0x2164C8
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
 #define T5_PartyMemberSize 0x220
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0

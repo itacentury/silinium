@@ -28,8 +28,7 @@
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
 
 static bool party_is_host(int party, int clientNum) {
-    return host_menu_party_active(party) &&
-           *(int*)(party + T5_PartyHostIndexOffset) == clientNum;
+    return host_menu_party_active(party) && PARTY_HOST_INDEX(party) == clientNum;
 }
 
 /**
@@ -92,7 +91,7 @@ static bool rename_local_party_member(int party, const char* oldName, const char
     if (!host_menu_party_is_local_host(party)) {
         return false;
     }
-    int member = *(int*)(party + T5_PartyHostIndexOffset);
+    int member = PARTY_HOST_INDEX(party);
     if (member < 0 || member >= T5_PartyMaxMembers || !PARTY_MEMBER_USED(party, member) ||
         strcmp(PARTY_MEMBER_NAME(party, member), oldName) != 0) {
         return false;
@@ -373,8 +372,7 @@ static void restore_bans() {
  * rejoins of GameParty.
  */
 static void lobby_kick(int party, int member, const char* name, bool ban) {
-    if (!host_menu_party_is_local_host(party) ||
-        member == *(int*)(party + T5_PartyHostIndexOffset) ||
+    if (!host_menu_party_is_local_host(party) || member == PARTY_HOST_INDEX(party) ||
         !PARTY_MEMBER_USED(party, member)) {
         return;
     }
@@ -406,7 +404,7 @@ static void enforce_game_party_bans() {
     if (!host_menu_party_is_local_host(party)) {
         return;
     }
-    int host = *(int*)(party + T5_PartyHostIndexOffset);
+    int host = PARTY_HOST_INDEX(party);
     for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
         if (i == host || !PARTY_MEMBER_USED(party, i)) {
             continue;
