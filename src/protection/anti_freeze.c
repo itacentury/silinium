@@ -768,6 +768,13 @@ typedef struct {
     int length;
 } FragmentHeader;
 
+/** What Netchan_Process_Hook does with a packet. */
+typedef enum {
+    AF_FRAGMENT_PASS,   ///< not a fragment, or one the game handles safely
+    AF_FRAGMENT_STALE,  ///< a fragment of an older message, dropped without a report
+    AF_FRAGMENT_BAD,    ///< dropped and reported, the reason says why
+} FragmentVerdict;
+
 /** Whether the chan already holds fragment index of the message it is reassembling. */
 static bool af_fragment_received(uint32_t chan, int index) {
     uint32_t word =
@@ -778,27 +785,29 @@ static bool af_fragment_received(uint32_t chan, int index) {
 /**
  * Reads the header like Netchan_Process does and checks everything the game uses
  * unchecked: the copy into the fragment buffer, the bit in the 128-bit received mask and
- * the total that the reassembly copies into the message. NULL if the packet is fine, else
- * the reason.
+ * the total that the reassembly copies into the message. Sets reason for
+ * AF_FRAGMENT_BAD.
  *
  * Netchan_Process calls MSG_BeginReading before its first read (0x3C7CB0, 0x3C7D94,
  * confirmed in the disassembly), so the header starts at byte 0 whatever the read
  * position is. The chan's fragment state is only changed by Netchan_Process, on the
  * thread that runs this hook for it.
  */
-static const char* af_fragment_check(uint32_t chan, uint32_t msg,
-                                     FragmentHeader* header) {
+static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
+                                         FragmentHeader* header, const char** reason) {
     uint32_t sequence = 0;
     for (int i = 0; i < 4; i++) {
         int b = af_msg_byte(msg, i);
         if (b < 0) {
-            return NULL;  // read as -1, the fragment ack path that copies nothing
+            return AF_FRAGMENT_PASS;  // read as -1, the fragment ack path
         }
         sequence = sequence << 8 | (uint32_t)b;
     }
-    // Bit 30 (ack requested, set by the game's own sender) still copies.
+    // Bit 30 (ack requested, set by the game's own sender) still copies. The ack path
+    // (bit 29, 0x3C80F4) ignores the header and ORs four whole words from the packet into
+    // the mask (0x3C8150), no index: nothing to check there.
     if (!(sequence & AF_FRAGMENT_BIT) || (sequence & AF_FRAGMENT_ACK_BIT)) {
-        return NULL;
+        return AF_FRAGMENT_PASS;
     }
 
     int pos = NETCHAN_INT(chan, T5_NetchanSockOffset) == T5_NetchanSockServer ? 6 : 4;
@@ -810,36 +819,47 @@ static const char* af_fragment_check(uint32_t chan, uint32_t msg,
     int bufferSize = NETCHAN_INT(chan, T5_NetchanFragmentBufferSizeOffset);
 
     if (header->index < 0 || header->last < 0 || header->size < 0 || header->length < 0) {
-        return "a negative field";
+        *reason = "a negative field";
+        return AF_FRAGMENT_BAD;
     }
     // last < 128 also keeps the completion loop (bits 0..last) inside the mask.
     if (header->last >= T5_NetchanMaxFragments || header->index > header->last) {
-        return "an index outside the fragments";
+        *reason = "an index outside the fragments";
+        return AF_FRAGMENT_BAD;
     }
     // index <= 0x7F and size <= 0x7FFF, the product fits an int. Total: see below.
     if (header->index * header->size + header->length > bufferSize) {
-        return "a fragment outside the buffer";
+        *reason = "a fragment outside the buffer";
+        return AF_FRAGMENT_BAD;
     }
     // The game copies from data + read position, bytes past cursize are left from earlier
     // packets.
     if (dataStart + header->length > MSG_INT(msg, T5_MsgCursizeOffset)) {
-        return "a length past the packet";
+        *reason = "a length past the packet";
+        return AF_FRAGMENT_BAD;
     }
 
     int fragmentSequence = (int)(sequence & T5_NetchanSequenceMask);
-    bool newMessage =
-        NETCHAN_INT(chan, T5_NetchanFragmentSequenceOffset) < fragmentSequence;
+    int chanSequence = NETCHAN_INT(chan, T5_NetchanFragmentSequenceOffset);
+    // The game doesn't skip a fragment of an older message: it copies it into the newer
+    // one it reassembles (0x3C7E64 only resets for a newer sequence). The older message
+    // can never complete, and a late resend is no attack.
+    if (fragmentSequence < chanSequence) {
+        return AF_FRAGMENT_STALE;
+    }
+    bool newMessage = chanSequence < fragmentSequence;
     if (!newMessage && af_fragment_received(chan, header->index)) {
-        return NULL;  // the game skips the copy and the total
+        return AF_FRAGMENT_PASS;  // the game skips the copy and the total
     }
     int total = (newMessage ? 0 : NETCHAN_INT(chan, T5_NetchanFragmentTotalOffset)) +
                 header->length;
     // The reassembly reads total bytes from the fragment buffer and writes the sequence
     // and them to the message: 4 + total bytes, it only checks total <= maxsize.
     if (total > bufferSize || 4 + total > MSG_INT(msg, T5_MsgMaxsizeOffset)) {
-        return "a reassembled message too large";
+        *reason = "a reassembled message too large";
+        return AF_FRAGMENT_BAD;
     }
-    return NULL;
+    return AF_FRAGMENT_PASS;
 }
 
 /** Client number of a server netchan, -1 for the client's own or if out of range. */
@@ -858,9 +878,14 @@ static int af_netchan_client(uint32_t chan) {
 /** Runs on the server thread for client packets, on the main thread for the server's. */
 int Netchan_Process_Hook(void* chan, void* msg) {
     FragmentHeader header;
-    const char* reason = af_fragment_check((uint32_t)chan, (uint32_t)msg, &header);
-    if (!reason) {
+    const char* reason = NULL;
+    FragmentVerdict verdict =
+        af_fragment_check((uint32_t)chan, (uint32_t)msg, &header, &reason);
+    if (verdict == AF_FRAGMENT_PASS) {
         return Netchan_Process_Trampoline(chan, msg);
+    }
+    if (verdict == AF_FRAGMENT_STALE) {
+        return 0;
     }
 
     // Own counter: easy to flood, and other drops must not hide it.
