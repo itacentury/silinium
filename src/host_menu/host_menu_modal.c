@@ -51,9 +51,8 @@ static void draw_modal(float centerY, int modalMenu, const char* title, bool inG
     float listHeight = rows * ROW_HEIGHT + LIST_PADDING;
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT + listHeight + 1 + FOOTER_HEIGHT +
                    TOGGLE_BORDER;
-    // Wide enough for the footer, its glyph widths are only known at runtime. Always with
-    // room for two digits, so the modal doesn't get wider as the cursor moves to row 10.
-    float width = small_text_width(MODAL_CONTROLS "00 / 00", SMALL_TEXT_PX) +
+    // Wide enough for the footer, its glyph widths are only known at runtime.
+    float width = small_text_width(MODAL_CONTROLS POSITION_TEMPLATE, SMALL_TEXT_PX) +
                   PANEL_PADDING * 3 + TOGGLE_BORDER * 2;
     if (width < MODAL_WIDTH) {
         width = MODAL_WIDTH;

@@ -50,6 +50,8 @@
 #define MODAL_WIDTH 180.0f
 #define MODAL_TITLE_HEIGHT 20.0f
 #define MODAL_TITLE_SCALE 0.45f
+/** Footers reserve this width, so the cursor moving to row 10 doesn't widen the box. */
+#define POSITION_TEMPLATE "00 / 00"
 #define MODAL_CONTROLS "\x14\x15 Scroll  \x01 Select  \x02 Back"
 
 /**

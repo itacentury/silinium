@@ -259,17 +259,19 @@ static void draw_panel(float lineGrow, float expand) {
     build_controls(boxMenu, inGame, notHost, viewOnly, controls, sizeof(controls));
     // With both parties active the position names the list shown.
     char position[32] = "";
+    const char* list = "";
     if (!notHost && rows) {
         bool bothLists = players && !inGame && host_menu_lobby_parties_both_active();
-        const char* list = !bothLists                    ? ""
-                           : hostMenu.lobbyShowGameParty ? "Party  "
-                                                         : "Lobby  ";
+        if (bothLists) {
+            list = hostMenu.lobbyShowGameParty ? "Party  " : "Lobby  ";
+        }
         snprintf(position, sizeof(position), "%s%i / %i", list, cursorRow + 1, rows);
     }
     char info[80];
     float infoWidth = build_info_line(inGame, info, sizeof(info));
     float footerWidth = small_text_width(controls, SMALL_TEXT_PX) + PANEL_PADDING +
-                        small_text_width(position, SMALL_TEXT_PX);
+                        small_text_width(list, SMALL_TEXT_PX) +
+                        small_text_width(POSITION_TEMPLATE, SMALL_TEXT_PX);
     float contentWidth = infoWidth > footerWidth ? infoWidth : footerWidth;
     float tabsWidth = tab_bar_width();
     if (tabsWidth > contentWidth) {
