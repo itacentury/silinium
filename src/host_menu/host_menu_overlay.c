@@ -40,35 +40,58 @@ static char statusText[64];
 static system_time_t statusTime;
 static sys_lwmutex_t statusMutex;
 
+/** Opacity of a status age microseconds after it was shown, 0 once it has expired. */
+static float status_alpha(system_time_t age) {
+    if (age < 0 || age > STATUS_DURATION_US) {
+        return 0;
+    }
+    float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
+    float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
+    return fadeIn < fadeOut ? fadeIn : fadeOut;
+}
+
 static void show_status(const char* text) {
     sys_lwmutex_lock(&statusMutex, 0);
     snprintf(statusText, sizeof(statusText), "%s", text);
-    statusTime = sys_time_get_system_time();
+    system_time_t now = sys_time_get_system_time();
+    // A new status replaces a visible one at the opacity on screen instead of fading in
+    // from 0 again, or holding Right on Max Players would blink it.
+    float alpha = statusTime ? status_alpha(now - statusTime) : 0;
+    statusTime = now - (system_time_t)(alpha * ANIM_STATUS_IN_US);
     sys_lwmutex_unlock(&statusMutex);
 }
 
 void host_menu_ui_show_status(const char* text) { show_status(text); }
 
-#define STATUS_SCALE 0.5f
-
-/** Baseline of the status at the top left: at the top, or below the overlay bar. */
-static float status_baseline(bool belowBar) {
-    if (!belowBar) {
-        return 20;
-    }
-    // draw_text_box's border reaches 3 above the text.
-    return BAR_Y + BAR_HEIGHT + BAR_STATUS_GAP + 3 + fontHeight * STATUS_SCALE;
+/** Top of the status: in the overlay bar's place, or below the bar. */
+static float status_top(bool belowBar) {
+    return belowBar ? BAR_Y + BAR_HEIGHT + BAR_STATUS_GAP : BAR_Y;
 }
+
+/** Background and accent line of the overlay bar and the status. */
+static void draw_bar_box(float top, float width) {
+    draw_shader(BAR_X, top, width, BAR_HEIGHT, barBackground, whiteMaterial);
+    draw_shader(BAR_X, top, width, BAR_ACCENT, selection, whiteMaterial);
+}
+
+/** The status in the overlay bar's design. */
+static void draw_status_box(const char* text, float top) {
+    float width = small_text_width(text, BAR_VALUE_PX) + 2 * BAR_PADDING;
+    float baseline =
+        small_baseline(top + BAR_ACCENT, BAR_HEIGHT - BAR_ACCENT, BAR_VALUE_PX);
+    draw_bar_box(top, width);
+    draw_small_text(text, BAR_X + BAR_PADDING, baseline, BAR_VALUE_PX, white);
+}
+
+static Tween statusY;
 
 /**
  * Drawn at the top left, below the overlay bar while it is shown (Save Stats closes the
  * menu for the keyboard, so the bar may change under it). A status on screen eases to a
  * new place, a new one appears directly in its place.
  */
-static Tween statusY;
-
 static void draw_status(bool belowBar) {
-    float y = status_baseline(belowBar);
+    float y = status_top(belowBar);
     char text[sizeof(statusText)];
     sys_lwmutex_lock(&statusMutex, 0);
     system_time_t time = statusTime;
@@ -81,10 +104,8 @@ static void draw_status(bool belowBar) {
     }
     // Not tween_follow: the frame the menu opens snaps, and the move up should ease.
     tween_to(&statusY, y, ANIM_PAGE_US);
-    float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
-    float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
-    drawAlpha = fadeIn < fadeOut ? fadeIn : fadeOut;
-    draw_text_box(text, 10, tween_value(&statusY, ANIM_PAGE_US), STATUS_SCALE);
+    drawAlpha = status_alpha(age);
+    draw_status_box(text, tween_value(&statusY, ANIM_PAGE_US));
     drawAlpha = 1;
 }
 
@@ -365,8 +386,7 @@ static bool draw_overlay_bar(bool showPerformance, bool showControls) {
     float controlsAlpha =
         tween_value(&barGroupAlpha[BAR_CONTROLS], ANIM_BAR_GROUP_FADE_US);
     drawAlpha = alpha;
-    draw_shader(BAR_X, BAR_Y, width, BAR_HEIGHT, barBackground, whiteMaterial);
-    draw_shader(BAR_X, BAR_Y, width, BAR_ACCENT, selection, whiteMaterial);
+    draw_bar_box(BAR_Y, width);
     float x = BAR_X + BAR_PADDING;
     if (barGroups[BAR_PERFORMANCE]) {
         drawAlpha = alpha * performanceAlpha;

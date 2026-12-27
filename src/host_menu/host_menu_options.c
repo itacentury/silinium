@@ -360,6 +360,16 @@ static void change_name() {
 
 static void reset_name() { hostMenu.resetNamePending = true; }
 
+#ifdef SILINIUM_DEBUG
+/**
+ * Debug builds only: shows a long status (party_map.c) to check its design and how far it
+ * reaches.
+ */
+static void test_status() {
+    show_status("Wager mode: players see the old mode in the lobby");
+}
+#endif
+
 /** Both options are lobby only, so these show the picks for the next match. */
 static void map_value_text(char* out, int size) {
     const char* map =
@@ -545,6 +555,12 @@ int host_menu_ui_init() {
                    open_player_modal)  // names are drawn live
             ->visible = player_slot_visible;
     }
+
+#ifdef SILINIUM_DEBUG
+    init_tab(HOST_MENU_DEBUG, "DEBUG");
+    add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               test_status);
+#endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
     add_option(HOST_MENU_PLAYER, "Kick", HOST_MENU_TYPE_ACTION, 0, 0, 0, kick_selected);

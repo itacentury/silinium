@@ -14,8 +14,8 @@
 
 #define FONT "fonts/normalFont"
 /**
- * Small text (overlay bar, info line, footers): reads better on a 720p TV than normalFont
- * scaled down (font test on a console: smallfont is 27 high, normalFont 33).
+ * Small text (overlay bar, status, info line, footers): reads better on a 720p TV than
+ * normalFont scaled down (font test on a console: smallfont is 27 high, normalFont 33).
  */
 #define SMALL_FONT "fonts/smallfont"
 
@@ -71,12 +71,36 @@ static float tab_bar_width() {
     return width;
 }
 
+#define PANEL_TITLE "SILINIUM"
+
+#ifdef SILINIUM_DEBUG
+#define DEBUG_LABEL_GAP 6.0f  ///< between the title and the DEBUG label
+/**
+ * How far the DEBUG label goes above the title's baseline: smallfont sits lower than
+ * normalFont on one baseline. On a console 0 was too low and 1.0 still a little too high;
+ * the value between is unverified, tune it on a console.
+ */
+#define DEBUG_LABEL_RAISE 0.5f
+
+/** Marks a debug build behind the title, in small text bottom-aligned with it. */
+static void draw_debug_label(float titleX, float titleBaseline) {
+    // draw_spaced_text adds the spacing after every character, the last one included.
+    float titleWidth =
+        text_width(PANEL_TITLE, TITLE_SCALE) + (sizeof(PANEL_TITLE) - 2) * TITLE_SPACING;
+    draw_small_text("DEBUG", titleX + titleWidth + DEBUG_LABEL_GAP,
+                    titleBaseline - DEBUG_LABEL_RAISE, SMALL_TEXT_PX, selection);
+}
+#endif
+
 /** Title, info line and the tab bar with activeTab (index in tabs) highlighted. */
 static void draw_header(const PanelLayout* layout, const char* info, int activeTab) {
     float x = layout->left + PANEL_PADDING;
-    draw_spaced_text("SILINIUM", font, x,
-                     text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE), TITLE_SCALE,
-                     TITLE_SPACING, white);
+    float titleBaseline = text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE);
+    draw_spaced_text(PANEL_TITLE, font, x, titleBaseline, TITLE_SCALE, TITLE_SPACING,
+                     white);
+#ifdef SILINIUM_DEBUG
+    draw_debug_label(x, titleBaseline);
+#endif
 
     float infoY = small_baseline(layout->top + TITLE_HEIGHT, INFO_HEIGHT, SMALL_TEXT_PX);
     draw_small_text(info, x, infoY, SMALL_TEXT_PX, valueColor);
@@ -145,6 +169,9 @@ static void draw_footer(float left, float width, float footerTop, const char* co
 
 /** `\x05` is L1, `\x06` is R1. */
 #define TAB_HINT "\x05\x06 Tab"
+#define EXIT_HINT "\x02 Exit  " TAB_HINT
+/** The footer's controls on every tab but PLAYERS. */
+#define TAB_CONTROLS "\x14\x15\x16\x17 Scroll/Rotate  \x01 Select  " EXIT_HINT
 
 /** The footer's controls for menu m. */
 static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char* out,
@@ -153,13 +180,12 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
         snprintf(out, size, "\x14\x15 Scroll  \x01 Select  \x02 Back  " TAB_HINT);
         return;
     }
-    const char* exitHint = "\x02 Exit  " TAB_HINT;
     if (m != HOST_MENU_PLAYERS) {
-        snprintf(out, size, "\x14\x15\x16\x17 Scroll/Rotate  \x01 Select  %s", exitHint);
+        snprintf(out, size, "%s", TAB_CONTROLS);
         return;
     }
     if (notHost) {
-        snprintf(out, size, "%s", exitHint);
+        snprintf(out, size, "%s", EXIT_HINT);
         return;
     }
     const char* switchHint = can_switch_lists(m, inGame) ? "  \x04 Switch List" : "";
@@ -170,8 +196,8 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
         snprintf(unbanHint, sizeof(unbanHint), "  \x03 Unban All (%i)",
                  host_menu_ban_count());
     }
-    snprintf(out, size, "\x14\x15 Scroll%s%s%s  %s", viewOnly ? "" : "  \x01 Select",
-             switchHint, unbanHint, exitHint);
+    snprintf(out, size, "\x14\x15 Scroll%s%s%s  " EXIT_HINT,
+             viewOnly ? "" : "  \x01 Select", switchHint, unbanHint);
 }
 
 // The list page the panel shows (a tab or the Load Stats list), and how it came in:
@@ -276,6 +302,13 @@ static void draw_panel(float lineGrow, float expand) {
     float tabsWidth = tab_bar_width();
     if (tabsWidth > contentWidth) {
         contentWidth = tabsWidth;
+    }
+    // At least as wide as the other tabs' footer, so a short footer (PLAYERS) doesn't
+    // resize the panel on a tab switch; only its own content makes a page wider.
+    float tabFooterWidth = small_text_width(TAB_CONTROLS, SMALL_TEXT_PX) + PANEL_PADDING +
+                           small_text_width(POSITION_TEMPLATE, SMALL_TEXT_PX);
+    if (tabFooterWidth > contentWidth) {
+        contentWidth = tabFooterWidth;
     }
     int width = panel_width(contentWidth + PANEL_PADDING * 2);
 
@@ -443,9 +476,11 @@ void host_menu_ui_draw() {
             playerListWidth = 0;
         }
         // During the close window the buttons are still hidden and the combo does nothing
-        // yet.
+        // yet. The bar stays as the open menu showed it meanwhile and changes its groups
+        // in place afterwards, so a status below it doesn't jump up and back.
+        bool showPerformance = hostMenu.showPerformance || closing;
         bool showHint = hostMenu.showControls && !closing;
-        draw_status(draw_overlay_bar(hostMenu.showPerformance, showHint));
+        draw_status(draw_overlay_bar(showPerformance, showHint));
         return;
     }
     draw_status(draw_overlay_bar(true, false));

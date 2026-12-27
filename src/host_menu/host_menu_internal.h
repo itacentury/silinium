@@ -96,9 +96,13 @@ typedef struct Tween {
     bool linear;     ///< no easing at all
 } Tween;
 
-/** The tabs in the order of the tab bar, menus without a parent. */
-static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
-                                  HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
+/** The tabs in the order of the tab bar, menus without a parent. PLAYERS stays last. */
+static const HostMenuId tabs[] = {HOST_MENU_MAIN,    HOST_MENU_PATCHES,
+                                  HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
+#ifdef SILINIUM_DEBUG
+                                  HOST_MENU_DEBUG,
+#endif
+                                  HOST_MENU_PLAYERS};
 #define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
 
 /** Panel sections from top to bottom: title, info line, tabs, list, footer. */
@@ -155,7 +159,6 @@ static void draw_text(const char* text, float x, float y, float scale,
                       const float* color);
 static void draw_outline(float x, float y, float w, float h, float thickness,
                          const float* color);
-static void draw_text_box(const char* text, float x, float y, float scale);
 static float text_width_font(const char* text, void* textFont, float scale);
 static float text_width(const char* text, float scale);
 static float text_baseline(float top, float height, float scale);
