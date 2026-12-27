@@ -157,13 +157,21 @@ static void row_fades_hide_from(RowFade* fades, int position) {
     }
 }
 
-/** Row of the cursor among the visible options of menu m. */
+/**
+ * Row of the cursor among the visible options of menu m, 0 if there are none. The list
+ * can get shorter than the cursor's slot before the menu thread's next poll moves the
+ * cursor; until then this is the row move_cursor_off_hidden will move it to.
+ */
 static int cursor_row(int m, bool inGame) {
     int row = 0;
     for (int i = 0; i < hostMenu.cursor[m]; i++) {
         if (option_visible(&hostMenu.options[m][i], inGame)) {
             row++;
         }
+    }
+    int count = visible_option_count(m, inGame);
+    if (row >= count) {
+        row = count > 0 ? count - 1 : 0;
     }
     return row;
 }
