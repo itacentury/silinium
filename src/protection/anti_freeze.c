@@ -857,7 +857,9 @@ static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
     int total = (newMessage ? 0 : NETCHAN_INT(chan, T5_NetchanFragmentTotalOffset)) +
                 header->length;
     // The reassembly reads total bytes from the fragment buffer and writes the sequence
-    // and them to the message: 4 + total bytes, it only checks total <= maxsize.
+    // and them to the message: 4 + total bytes, it only checks total <= maxsize. The
+    // server's message has maxsize 0x10000 (MSG_Init at 0x39FB7C), so on the host the
+    // 0x800 buffer limits the total, the maxsize only matters on a client.
     if (total > bufferSize || 4 + total > MSG_INT(msg, T5_MsgMaxsizeOffset)) {
         *reason = "a reassembled message too large";
         return AF_FRAGMENT_BAD;
