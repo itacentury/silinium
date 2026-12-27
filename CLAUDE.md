@@ -133,7 +133,7 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
 - New hooks are declared with `t5nhd` in the module header, initialized with
   `t5nhi` / `t5nmhi` and installed with `cs_hook_install` in the module's init
   (`init_hooks()` or `host_menu_init()`).
-- Test-only code, such as host menu options to check a UI change, goes behind
+- Test-only code, such as host menu options to check a UI change (DEBUG tab), goes behind
   `#ifdef SILINIUM_DEBUG`, so release builds and their page budget stay unchanged.
 - Code patches always go through `InstructionPatch` / `apply_instruction_patch`,
   which checks the original instruction first.

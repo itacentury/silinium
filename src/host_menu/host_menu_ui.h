@@ -7,7 +7,11 @@
 #include "defines.h"
 #include "tools/stats_file.h"
 
+#ifdef SILINIUM_DEBUG
+#define HOST_MENU_MAX_MENUS 10
+#else
 #define HOST_MENU_MAX_MENUS 9
+#endif
 #define HOST_MENU_MAX_OPTIONS 30
 #define HOST_MENU_KICK_BAN \
     0x40  // or'd into kickClient and lobbyKickMember, above any client num or member
@@ -32,7 +36,11 @@ typedef enum HostMenuId {
     /** actions for the file selected in HOST_MENU_STATS_LIST, a modal */
     HOST_MENU_STATS_FILE = 6,
     HOST_MENU_SETTINGS = 7,  ///< menu display and the active mod
-    HOST_MENU_MOD_LIST = 8  ///< mod folders to switch to, a modal over HOST_MENU_SETTINGS
+    HOST_MENU_MOD_LIST =
+        8,  ///< mod folders to switch to, a modal over HOST_MENU_SETTINGS
+#ifdef SILINIUM_DEBUG
+    HOST_MENU_DEBUG = 9  ///< test options, debug builds only
+#endif
 } HostMenuId;
 
 typedef enum HostMenuStatsAction {

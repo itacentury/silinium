@@ -97,8 +97,13 @@ typedef struct Tween {
 } Tween;
 
 /** The tabs in the order of the tab bar, menus without a parent. */
-static const HostMenuId tabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
-                                  HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
+static const HostMenuId tabs[] = {HOST_MENU_MAIN,    HOST_MENU_PATCHES,
+                                  HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
+                                  HOST_MENU_PLAYERS,
+#ifdef SILINIUM_DEBUG
+                                  HOST_MENU_DEBUG
+#endif
+};
 #define TAB_COUNT ((int)(sizeof(tabs) / sizeof(*tabs)))
 
 /** Panel sections from top to bottom: title, info line, tabs, list, footer. */

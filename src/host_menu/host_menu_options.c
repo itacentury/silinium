@@ -541,10 +541,6 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_SETTINGS, "Change Mod", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                open_mod_modal)
         ->lobbyOnly = true;
-#ifdef SILINIUM_DEBUG
-    add_option(HOST_MENU_SETTINGS, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               test_status);
-#endif
 
     hostMenu.parent[HOST_MENU_MOD_LIST] = HOST_MENU_SETTINGS;  // filled by open_mod_modal
 
@@ -554,6 +550,12 @@ int host_menu_ui_init() {
                    open_player_modal)  // names are drawn live
             ->visible = player_slot_visible;
     }
+
+#ifdef SILINIUM_DEBUG
+    init_tab(HOST_MENU_DEBUG, "DEBUG");
+    add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               test_status);
+#endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
     add_option(HOST_MENU_PLAYER, "Kick", HOST_MENU_TYPE_ACTION, 0, 0, 0, kick_selected);
