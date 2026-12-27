@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define COUNT(array) (sizeof(array) / sizeof(*(array)))
+
 int jenkins_hash(const char* key) {
     uint32_t hash = 0;
     for (; *key; key++) {
@@ -19,6 +21,8 @@ int jenkins_hash(const char* key) {
 // Precomputed GSC opcode checksums of the unmodified scripts: a row per map, a column per
 // gametype, both found by the jenkins_hash of their name. Names were recovered by hashing
 // known map and gametype names; every entry resolved.
+// A map without a row fails the build. A gametype without its column does not, its
+// entries would silently be zero.
 // clang-format off
 static const int mapHashesSp[] = {
     (int)0x50E4D67A, // zombie_theater
@@ -38,7 +42,7 @@ static const int gametypeHashesSp[] = {
     (int)0x67EA3F3C, // zom
 };
 
-static const ChecksumEntry checksumsSp[11][1] = {
+static const ChecksumEntry checksumsSp[][COUNT(gametypeHashesSp)] = {
     { { 0x07112B77, 0x000AEC07 } }, // zombie_theater
     { { 0x4189326F, 0x000B8D53 } }, // zombie_pentagon
     { { 0xD11281E6, 0x00085DEF } }, // zombietron
@@ -51,6 +55,7 @@ static const ChecksumEntry checksumsSp[11][1] = {
     { { 0xD37A5899, 0x000D46BF } }, // zombie_temple
     { { 0xA5AB275F, 0x000C77D2 } }, // zombie_moon
 };
+typedef char ChecksumsSpRowCheck[COUNT(checksumsSp) == COUNT(mapHashesSp) ? 1 : -1];
 
 static const int mapHashesMp[] = {
     (int)0x15DCDABF, // mp_array
@@ -96,7 +101,7 @@ static const int gametypeHashesMp[] = {
     (int)0x7901E0EE, // shrp
 };
 
-static const ChecksumEntry checksumsMp[26][12] = {
+static const ChecksumEntry checksumsMp[][COUNT(gametypeHashesMp)] = {
     { // mp_array
         { 0x3005DF05, 0x0007E725 }, // tdm
         { 0x3E48D832, 0x0007E5F1 }, // dm
@@ -462,6 +467,7 @@ static const ChecksumEntry checksumsMp[26][12] = {
         { 0x61A1ADEA, 0x0007E3D4 }, // shrp
     },
 };
+typedef char ChecksumsMpRowCheck[COUNT(checksumsMp) == COUNT(mapHashesMp) ? 1 : -1];
 // clang-format on
 
 /** Index of name's hash in hashes, -1 if it is not in there. */
@@ -475,8 +481,7 @@ static int hash_index(const int* hashes, int count, const char* name) {
     return -1;
 }
 
-#define HASH_INDEX(hashes, name) \
-    hash_index(hashes, sizeof(hashes) / sizeof(*(hashes)), name)
+#define HASH_INDEX(hashes, name) hash_index(hashes, COUNT(hashes), name)
 
 const ChecksumEntry* checksum_lookup(bool multiplayer, const char* mapname,
                                      const char* gametype) {
