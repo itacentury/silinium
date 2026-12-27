@@ -40,10 +40,24 @@ static char statusText[64];
 static system_time_t statusTime;
 static sys_lwmutex_t statusMutex;
 
+/** Opacity of a status age microseconds after it was shown, 0 once it has expired. */
+static float status_alpha(system_time_t age) {
+    if (age < 0 || age > STATUS_DURATION_US) {
+        return 0;
+    }
+    float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
+    float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
+    return fadeIn < fadeOut ? fadeIn : fadeOut;
+}
+
 static void show_status(const char* text) {
     sys_lwmutex_lock(&statusMutex, 0);
     snprintf(statusText, sizeof(statusText), "%s", text);
-    statusTime = sys_time_get_system_time();
+    system_time_t now = sys_time_get_system_time();
+    // A new status replaces a visible one at the opacity on screen instead of fading in
+    // from 0 again, or holding Right on Max Players would blink it.
+    float alpha = statusTime ? status_alpha(now - statusTime) : 0;
+    statusTime = now - (system_time_t)(alpha * ANIM_STATUS_IN_US);
     sys_lwmutex_unlock(&statusMutex);
 }
 
@@ -90,9 +104,7 @@ static void draw_status(bool belowBar) {
     }
     // Not tween_follow: the frame the menu opens snaps, and the move up should ease.
     tween_to(&statusY, y, ANIM_PAGE_US);
-    float fadeIn = clamp01((float)age / ANIM_STATUS_IN_US);
-    float fadeOut = clamp01((float)(STATUS_DURATION_US - age) / ANIM_STATUS_OUT_US);
-    drawAlpha = fadeIn < fadeOut ? fadeIn : fadeOut;
+    drawAlpha = status_alpha(age);
     draw_status_box(text, tween_value(&statusY, ANIM_PAGE_US));
     drawAlpha = 1;
 }
