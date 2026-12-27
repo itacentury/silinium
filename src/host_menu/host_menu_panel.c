@@ -184,6 +184,7 @@ static system_time_t pageTime;
 static Tween panelWidth = {.easeInOut = true};
 static Tween panelRows = {.easeInOut = true};
 static Tween listBar;
+static Tween listScroll;
 
 /**
  * A list page as drawn, kept so the previous one can fade out after a switch. menu is -1
@@ -193,6 +194,7 @@ typedef struct ListPage {
     int menu;
     int party;
     bool notHost;
+    float scroll;  ///< the first row shown, fractional while it slides
     float barRow;
 } ListPage;
 static ListPage lastPage = {.menu = -1};
@@ -200,13 +202,22 @@ static ListPage leavingPage = {.menu = -1};
 
 static void draw_list(const PanelLayout* layout, const ListPage* page, float shift,
                       bool inGame, RowFade* fades) {
-    if (page->menu == HOST_MENU_PLAYERS) {
-        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->barRow,
-                         fades);
-        return;
+    // A row scrolling out is cut at the tab divider. Not at listTop: text is a bit taller
+    // than its row, so the first row would always be dimmed.
+    float outerTop = revealTop;
+    float listEdge = layout->listTop - LIST_PADDING;
+    if (listEdge > revealTop) {
+        revealTop = listEdge;
     }
-    draw_options(page->menu, inGame, layout->left, layout->width, shift, layout->listTop,
-                 0, page->barRow, layout->footerTop - LIST_PADDING, fades);
+    if (page->menu == HOST_MENU_PLAYERS) {
+        draw_player_list(layout, shift, page->party, inGame, page->notHost, page->scroll,
+                         page->barRow, fades);
+    } else {
+        draw_options(page->menu, inGame, layout->left, layout->width, shift,
+                     layout->listTop, page->scroll, page->barRow,
+                     layout->footerTop - LIST_PADDING, fades);
+    }
+    revealTop = outerTop;
 }
 
 static int page_direction(int from, int to) {
@@ -296,17 +307,23 @@ static void draw_panel(float lineGrow, float expand) {
         }
         shownPage = boxMenu;
         tween_snap(&listBar, cursor_row(boxMenu, inGame));
+        tween_snap(&listScroll, list_first_row(boxMenu, inGame));
         row_fades_reset();
     }
     int rows = visible_option_count(boxMenu, inGame);
     if (notHost || !rows) {
         rows = 1;  // "Not in a lobby" / "No players"
     }
+    if (rows > list_max_rows(boxMenu)) {
+        rows = list_max_rows(boxMenu);
+    }
     float barRow = tween_follow(&listBar, cursor_row(boxMenu, inGame), ANIM_SCROLL_US);
+    float scroll =
+        tween_follow(&listScroll, list_first_row(boxMenu, inGame), ANIM_SCROLL_US);
     PanelLayout layout = panel_layout(tween_follow(&panelWidth, width, ANIM_RESIZE_US),
                                       tween_follow(&panelRows, rows, ANIM_RESIZE_US));
     // Also while only the line shows, so a page switch then doesn't fade out a stale one.
-    lastPage = (ListPage){boxMenu, party, notHost, barRow};
+    lastPage = (ListPage){boxMenu, party, notHost, scroll, barRow};
 
     float centerY = (layout.top + layout.bottom) / 2;
     draw_open_line(centerY, layout.width, lineGrow, expand);

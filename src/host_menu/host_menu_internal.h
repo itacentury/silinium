@@ -111,11 +111,9 @@ typedef struct PanelLayout {
 } PanelLayout;
 
 /** Rows a list shows at most, a longer one scrolls. Odd, so there is a middle row. */
-#define LIST_VISIBLE_ROWS 11
-
-#define LIST_MAX_ROWS                                                      \
-    (HOST_MENU_MAX_OPTIONS > HOST_MENU_MAX_CLIENTS ? HOST_MENU_MAX_OPTIONS \
-                                                   : HOST_MENU_MAX_CLIENTS)
+#define LIST_VISIBLE_ROWS 9
+/** The same for the player list, so a full 12 player lobby fits without scrolling. */
+#define PLAYER_LIST_VISIBLE_ROWS 13
 
 typedef struct RowFade {
     bool shown;
@@ -197,7 +195,8 @@ static int playerListParty;
 static void strip_color_codes(const char* text, int size, char* out, int outSize);
 static int build_player_rows(int party, bool inGame);
 static void draw_player_list(const PanelLayout* layout, float shift, int party,
-                             bool inGame, bool notHost, float barRow, RowFade* fades);
+                             bool inGame, bool notHost, float scroll, float barRow,
+                             RowFade* fades);
 
 // host_menu_stats.c
 static void report_result(const char* text, bool success);
@@ -229,15 +228,16 @@ static bool row_hidden(float rowTop, float bottom);
 static bool row_above(float rowTop, float listTop);
 static float row_text_reveal(float y, float bottom);
 static float clip_reveal_bottom(float bottom);
-static RowFade rowFades[LIST_MAX_ROWS];
+static RowFade rowFades[PLAYER_LIST_VISIBLE_ROWS];
 static bool panelOpening;
 static void row_fades_reset();
-static float row_fade_in(RowFade* fades, int row);
-static void row_fades_hide_from(RowFade* fades, int row);
+static float row_fade_in(RowFade* fades, int m, int position);
+static void row_fades_hide_from(RowFade* fades, int position);
 static int cursor_row(int m, bool inGame);
 static void draw_options(int m, bool inGame, float left, float width, float shift,
                          float top, float scroll, float barRow, float bottom,
                          RowFade* fades);
+static int list_max_rows(int m);
 static int list_first_row(int m, bool inGame);
 
 // host_menu_modal.c

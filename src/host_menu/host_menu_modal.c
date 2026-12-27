@@ -51,8 +51,8 @@ static void draw_modal_footer(float left, float width, float footerTop) {
 static void draw_modal(float centerY, int modalMenu, const char* title, bool inGame,
                        float lineGrow, float expand, float barRow, float scroll) {
     int rows = visible_option_count(modalMenu, inGame);
-    if (rows > LIST_VISIBLE_ROWS) {
-        rows = LIST_VISIBLE_ROWS;
+    if (rows > list_max_rows(modalMenu)) {
+        rows = list_max_rows(modalMenu);
     }
     float listHeight = rows * ROW_HEIGHT + LIST_PADDING;
     float height = TOGGLE_BORDER + MODAL_TITLE_HEIGHT + listHeight + 1 + FOOTER_HEIGHT +

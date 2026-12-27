@@ -97,28 +97,33 @@ static float clip_reveal_bottom(float bottom) {
     return previous;
 }
 
-// When each row of the shown list page came into view. The rows in view right at a page
-// switch come in with the page; rows the growing panel uncovers later fade in on their
-// own, so they don't pop up at full opacity. Rows first drawn while the menu opens also
-// come in with the page: the switch frame of an open draws only the line, no rows.
-static RowFade rowFades[LIST_MAX_ROWS];
+// When each row position of the shown list page (0 is the first row on screen, whatever
+// the list is scrolled to) came into view. The rows in view right at a page switch come
+// in with the page; rows the growing panel uncovers later fade in on their own, so they
+// don't pop up at full opacity. Rows first drawn while the menu opens also come in with
+// the page: the switch frame of an open draws only the line, no rows.
+static RowFade rowFades[PLAYER_LIST_VISIBLE_ROWS];
 static system_time_t rowFadesPageTime;
 /** Set while the open animation runs. */
 static bool panelOpening;
 
 static void row_fades_reset() {
-    for (int i = 0; i < LIST_MAX_ROWS; i++) {
+    for (int i = 0; i < PLAYER_LIST_VISIBLE_ROWS; i++) {
         rowFades[i].shown = false;
     }
     rowFadesPageTime = frameTime;
 }
 
-/** Opacity of row as it fades in; 1 without fades (the page leaving after a switch). */
-static float row_fade_in(RowFade* fades, int row) {
-    if (!fades || row >= LIST_MAX_ROWS) {
+/**
+ * Opacity of the row at position in menu m's list as it fades in; 1 without fades (the
+ * page leaving after a switch) and for the extra row partly in view while the list
+ * scrolls.
+ */
+static float row_fade_in(RowFade* fades, int m, int position) {
+    if (!fades || position >= list_max_rows(m)) {
         return 1;
     }
-    RowFade* fade = &fades[row];
+    RowFade* fade = &fades[position];
     if (!fade->shown) {
         fade->shown = true;
         bool withPage = snapAnimations || panelOpening || frameTime == rowFadesPageTime;
@@ -128,12 +133,15 @@ static float row_fade_in(RowFade* fades, int row) {
     return ease_in_out(anim_progress(fade->since, ANIM_ROW_FADE_US));
 }
 
-/** Rows from row on are out of view, so they fade in again when they come back. */
-static void row_fades_hide_from(RowFade* fades, int row) {
+/**
+ * Positions from position on are out of view, so they fade in again when they come back.
+ * Negative when the list just got shorter than what it is still scrolled past.
+ */
+static void row_fades_hide_from(RowFade* fades, int position) {
     if (!fades) {
         return;
     }
-    for (int i = row; i < LIST_MAX_ROWS; i++) {
+    for (int i = position < 0 ? 0 : position; i < PLAYER_LIST_VISIBLE_ROWS; i++) {
         fades[i].shown = false;
     }
 }
@@ -149,13 +157,18 @@ static int cursor_row(int m, bool inGame) {
     return row;
 }
 
+/** Rows the list of menu m shows at most. */
+static int list_max_rows(int m) {
+    return m == HOST_MENU_PLAYERS ? PLAYER_LIST_VISIBLE_ROWS : LIST_VISIBLE_ROWS;
+}
+
 /**
  * The first row the list of menu m shows: the cursor stays on the middle row, except near
  * the start and the end of the list.
  */
 static int list_first_row(int m, bool inGame) {
-    int first = cursor_row(m, inGame) - LIST_VISIBLE_ROWS / 2;
-    int last = visible_option_count(m, inGame) - LIST_VISIBLE_ROWS;
+    int first = cursor_row(m, inGame) - list_max_rows(m) / 2;
+    int last = visible_option_count(m, inGame) - list_max_rows(m);
     if (first > last) {
         first = last;
     }
@@ -200,7 +213,8 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= row_text_reveal(y, bottom) * row_fade_in(fades, row);
+        drawAlpha *=
+            row_text_reveal(y, bottom) * row_fade_in(fades, m, row - (int)scroll);
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);
@@ -237,6 +251,6 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         drawAlpha = listAlpha;
         row++;
     }
-    row_fades_hide_from(fades, row);
+    row_fades_hide_from(fades, row - (int)scroll);
     revealBottom = bandBottom;
 }
