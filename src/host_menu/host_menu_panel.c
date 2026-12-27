@@ -461,9 +461,11 @@ void host_menu_ui_draw() {
             playerListWidth = 0;
         }
         // During the close window the buttons are still hidden and the combo does nothing
-        // yet.
+        // yet. The bar stays as the open menu showed it meanwhile and changes its groups
+        // in place afterwards, so a status below it doesn't jump up and back.
+        bool showPerformance = hostMenu.showPerformance || closing;
         bool showHint = hostMenu.showControls && !closing;
-        draw_status(draw_overlay_bar(hostMenu.showPerformance, showHint));
+        draw_status(draw_overlay_bar(showPerformance, showHint));
         return;
     }
     draw_status(draw_overlay_bar(true, false));
