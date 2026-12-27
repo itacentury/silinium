@@ -152,11 +152,10 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
-  `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
-  The text segment is almost full: with Disable Bomb the release build has 0x1FF00 of the
-  0x20000 bytes in its 2 pages (`segment 0`) and 0x210E4 bytes of data in 3 pages
-  (`segment 1`), so the next small feature may cost another 64 KB page. `build.py` doesn't
-  fail then (5 of 7 pages are used), so compare its `segment` lines before and after a
-  change. The linker keeps unused functions, and a libc function not used before gets
-  linked in (`strstr` added about 700 bytes).
+  3 pages, and No Forfeit the text segment, so about 116 kB should be free now (not
+  measured). `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
+  With No Forfeit the release build has 0x20680 bytes of text in 3 pages (`segment 0`,
+  0x680 past the second page) and 0x21204 bytes of data in 3 pages (`segment 1`), so
+  6 of 7 pages are used: one more page in either segment is the last that `build.py`
+  accepts. Compare its `segment` lines before and after a change. The linker keeps
+  unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
