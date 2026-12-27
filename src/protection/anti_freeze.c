@@ -30,6 +30,10 @@
  *   party member's name and clan tag on in the partystate message.
  * - "relay <n>" (out-of-band packet, any party member can send it to any console):
  *   0x1CB160 uses strtol(argv1) as party member index without a bound, e.g. -1234567.
+ * - Packet fragments (any player in the match to the host, the host to every client):
+ *   Netchan_Process (0x3C7C18) copies a fragment with the length from the packet, a
+ *   signed short, without a check. A negative length copies ~4 GB and crashes the console
+ *   (seen on a host: length about -9, the server thread faulted in memcpy).
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -717,6 +721,75 @@ int CL_RelayPacket_Hook(int localClientNum, void* msg) {
     return CL_RelayPacket_Trampoline(localClientNum, msg);
 }
 
+#define MSG_INT(msg, offset) (*(const int*)((msg) + (offset)))
+#define MSG_BYTES(msg, offset) ((const uint8_t*)*(const uint32_t*)((msg) + (offset)))
+#define NETCHAN_INT(chan, offset) (*(const int*)((chan) + (offset)))
+
+#define AF_FRAGMENT_BIT 0x80000000u
+#define AF_FRAGMENT_ACK_BIT 0x20000000u
+
+/** The byte at pos like MSG_ReadByte reads it, -1 past the end. */
+static int af_msg_byte(uint32_t msg, int pos) {
+    int cursize = MSG_INT(msg, T5_MsgCursizeOffset);
+    if (pos < cursize) {
+        return MSG_BYTES(msg, T5_MsgDataOffset)[pos];
+    }
+    if (pos < cursize + MSG_INT(msg, T5_MsgSplitSizeOffset)) {
+        return MSG_BYTES(msg, T5_MsgSplitDataOffset)[pos - cursize];
+    }
+    return -1;
+}
+
+/** Big-endian signed short at pos, -1 like MSG_ReadShort if it is cut off. */
+static int af_msg_short(uint32_t msg, int pos) {
+    int high = af_msg_byte(msg, pos);
+    int low = af_msg_byte(msg, pos + 1);
+    if (high < 0 || low < 0) {
+        return -1;
+    }
+    return (int16_t)(high << 8 | low);
+}
+
+/**
+ * Reads the header Netchan_Process reads, without moving the message's read position, and
+ * checks that a fragment's copy stays inside the fragment buffer and the message data.
+ */
+static bool af_fragment_ok(uint32_t chan, uint32_t msg) {
+    uint32_t sequence = 0;
+    for (int i = 0; i < 4; i++) {
+        int b = af_msg_byte(msg, i);
+        if (b < 0) {
+            return true;  // read as -1, the fragment ack path that copies nothing
+        }
+        sequence = sequence << 8 | (uint32_t)b;
+    }
+    if (!(sequence & AF_FRAGMENT_BIT) || (sequence & AF_FRAGMENT_ACK_BIT)) {
+        return true;
+    }
+
+    int pos = NETCHAN_INT(chan, T5_NetchanSockOffset) == T5_NetchanSockServer ? 6 : 4;
+    int index = af_msg_byte(msg, pos);
+    int fragmentSize = af_msg_short(msg, pos + 2);
+    int length = af_msg_short(msg, pos + 4);
+    int dataStart = pos + 6;
+    if (index < 0 || fragmentSize < 0 || length < 0) {
+        return false;
+    }
+    // index <= 0xFF and fragmentSize <= 0x7FFF, the product fits an int.
+    return index * fragmentSize + length <=
+               NETCHAN_INT(chan, T5_NetchanFragmentBufferSizeOffset) &&
+           dataStart + length <= MSG_INT(msg, T5_MsgMaxsizeOffset);
+}
+
+/** Runs on the server thread for client packets, on the main thread for the server's. */
+int Netchan_Process_Hook(void* chan, void* msg) {
+    if (!af_fragment_ok((uint32_t)chan, (uint32_t)msg)) {
+        af_report("a packet fragment with an invalid length");
+        return 0;
+    }
+    return Netchan_Process_Trampoline(chan, msg);
+}
+
 /**
  * af_sanitize_text with the caches when no zone is loading, text as is if the material
  * lookup is broken.
@@ -944,6 +1017,7 @@ int anti_freeze_init() {
     t5nmi(game_strtol);
     t5nmhi(CL_CGameNeedsServerCommand);
     t5nmhi(CL_RelayPacket);
+    t5nmhi(Netchan_Process);
     t5nmhi(AddBaseDrawTextCmd);
     t5nmhi(R_AddCmdDrawConsoleText);
     t5nmhi(SV_UserinfoChanged);
@@ -966,6 +1040,9 @@ int anti_freeze_init() {
         return res;
     }
     if ((res = cs_hook_install(CL_RelayPacket, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    if ((res = cs_hook_install(Netchan_Process, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     // The text filter reads material pointers with sys_dbg_process_read. Without it every

@@ -511,6 +511,22 @@
 // 0x2023500 + 0x3C0 + n * 0x38), "v" and "vt" check theirs (<= 0x11). Returns 1 if handled. Name and first parameter
 // inferred.
 #define T5_CL_RelayPacket 0x1CB160
+// (netchan_t* chan, msg_t* msg), Netchan_Process (name inferred from CoD4): the server (0x3EFA24) and the client
+// (0x1CD7B8) pass every sequenced packet through it, 0 drops the packet. It reads the sequence (4 bytes, the server's
+// netchan, sock 4, then a 2 byte qport). Bit 31 set and bit 29 clear is a fragment: index and count (bytes), fragment
+// size and length (signed shorts). 0x3C839C copies length bytes from msg data + readcount to
+// fragmentBuffer + index * fragment size without any check, a negative length copies ~4 GB and crashes the console.
+// Layouts inferred from Netchan_Setup (0x3C67D8) and the MSG_Read* functions (0x3AFEC8 reads a byte past cursize from
+// splitData, until cursize + splitSize). The server's fragment buffer has 0x800 bytes, the client's 0x10000.
+#define T5_Netchan_Process 0x3C7C18
+#define T5_NetchanSockOffset 0x04
+#define T5_NetchanSockServer 4
+#define T5_NetchanFragmentBufferSizeOffset 0x34
+#define T5_MsgDataOffset 0x08
+#define T5_MsgSplitDataOffset 0x0C
+#define T5_MsgMaxsizeOffset 0x10
+#define T5_MsgCursizeOffset 0x14
+#define T5_MsgSplitSizeOffset 0x18
 #define T5_BG_GetNumWeapons 0xC0A68 // *(int*)0xBD8778 + 1, BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked
 // The client side tokenizer. CL_CGameNeedsServerCommand tokenizes with Cmd_TokenizeString, "d" ends it and tokenizes
 // again with Cmd_TokenizeStringWithLimit(text, 3). CG_ExecuteNewServerCommands ends it only when 1 was returned.
