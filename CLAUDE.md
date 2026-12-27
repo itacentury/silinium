@@ -51,8 +51,9 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
 features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
 anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `gameplay/`
-(variable_zoom, last_kill_damage, disable_bomb, killcam_playercard), `system/` (voice_chat, video_record) and `tools/`
-(performance, stats_file). Includes across folders use the path relative to `src/`.
+(variable_zoom, last_kill_damage, disable_bomb, killcam_playercard, no_forfeit), `system/`
+(voice_chat, video_record) and `tools/` (performance, stats_file). Includes across folders
+use the path relative to `src/`.
 
 - `main.c`: module entry. The patched EBOOT starts the module right before the game's
   main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
@@ -100,12 +101,18 @@ anti_god_class, client_command), `party/` (party_map, friend_party, np_cache), `
 - `killcam_playercard.c`: shows the killer's own playercard in the killcam through the dvar
   `killcam_final` (MP only, driven from `Menu_PaintAll_Hook`); the host sends it to every
   client on the `begin` notify.
+- `no_forfeit.c`: keeps a match running without opponents. Answers the script notify
+  "forfeit in progress" with "abort forfeit" in the next `ClientEndFrame_Hook` and drops
+  the countdown's `announcement` (MP host only, driven from the host menu's hooks). Also
+  sets `level.maxPlayerCount` to 1, or One in the Chamber ends with one player alive.
 - `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
   also loads the raw stats dumps of the Inphect Package.
   `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
 - `offsets.h`: all game addresses (`T5_<Name>` / `T5_<Name>_ZM`).
 - `defines.h`: the `t5nd` / `t5nhd` / `t5ni` / `t5nmi` declaration macros and game
   structs.
+- `script_fields.c`: finds fields of server script objects by name. Their ids only exist
+  while the scripts compile, so it hooks `SL_TransferToCanonicalString` (MP only).
 - `cshook.c`: iMCSx's hook library. `utils.c`: `sys_dbg_process_write`,
   `apply_instruction_patch` and helpers. `printf.c`: own `printf`, the module is
   linked with `-nodefaultlibs`.
@@ -145,11 +152,10 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, so about 184 kB should be free now (not measured).
-  `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
-  The text segment is almost full: with Disable Bomb the release build has 0x1FF00 of the
-  0x20000 bytes in its 2 pages (`segment 0`) and 0x210E4 bytes of data in 3 pages
-  (`segment 1`), so the next small feature may cost another 64 KB page. `build.py` doesn't
-  fail then (5 of 7 pages are used), so compare its `segment` lines before and after a
-  change. The linker keeps unused functions, and a libc function not used before gets
-  linked in (`strstr` added about 700 bytes).
+  3 pages, and No Forfeit the text segment, so about 116 kB should be free now (not
+  measured). `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
+  With No Forfeit the release build has 0x20680 bytes of text in 3 pages (`segment 0`,
+  0x680 past the second page) and 0x21204 bytes of data in 3 pages (`segment 1`), so
+  6 of 7 pages are used: one more page in either segment is the last that `build.py`
+  accepts. Compare its `segment` lines before and after a change. The linker keeps
+  unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
