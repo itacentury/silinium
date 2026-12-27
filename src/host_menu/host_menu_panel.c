@@ -77,10 +77,10 @@ static float tab_bar_width() {
 #define DEBUG_LABEL_GAP 6.0f  ///< between the title and the DEBUG label
 /**
  * How far the DEBUG label goes above the title's baseline: smallfont sits lower than
- * normalFont on one baseline. On a console 0 was too low and centering it in the title
- * row (about 1.8) too high; the value between is unverified, tune it on a console.
+ * normalFont on one baseline. On a console 0 was too low and 1.0 still a little too high;
+ * the value between is unverified, tune it on a console.
  */
-#define DEBUG_LABEL_RAISE 1.0f
+#define DEBUG_LABEL_RAISE 0.5f
 
 /** Marks a debug build behind the title, in small text bottom-aligned with it. */
 static void draw_debug_label(float titleX, float titleBaseline) {
