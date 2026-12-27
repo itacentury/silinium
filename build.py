@@ -223,6 +223,7 @@ def write_compile_commands(sdk_root: Path, host_dir: Path) -> None:
         "--target=powerpc-unknown-unknown",
         "-nostdlibinc",
         *CFLAGS,
+        "-DSILINIUM_DEBUG",  # so clangd also checks the debug-only code
         "-D__PPU__",
         "-D__CELLOS_LV2__",
         "-isystem",
