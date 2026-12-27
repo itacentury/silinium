@@ -179,6 +179,10 @@
 // looks up entnum + 0x800000 in the class map at 0xB62DD0 and never allocates (unlike Scr_GetEntityId at 0x5C2B00).
 // MP-only (host menu), so no _ZM define; the ZM counterpart would be 0x5AFDA0 (bo1-re match, unverified).
 #define T5_FindEntityId 0x5C60B8
+// (clientNum, type, text): sends a server command to one client, or to all for clientNum -1. The GSC method
+// setclientdvar (0x2C8E50) sends v <name> "<value>" with type 1. The client's handler (0x166010) takes any dvar name and
+// creates a missing dvar (0x4CED78).
+#define T5_SV_GameSendServerCommand 0x3E95F0
 #define T5_ClServerId 0xD25EF0 // cl.serverId, UIScript_scriptmenuresponse (0x44BB18) sends it as "cmd mr %i %i %s"
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
@@ -216,6 +220,8 @@
 #define T5_GamerProfile_UpdateDvarsFromProfile 0x563080 // also sets clanName from the profile
 #define T5_GamerProfile_UpdateProfileFromDvars 0x562090
 #define T5_Dvar_GetString 0x4C7370
+// (name, value): an unknown name registers a new string dvar with the value (Dvar_RegisterNew 0x4C9B98, type 7, flags
+// 0x4000, at 0x4CF2D8).
 #define T5_Dvar_SetStringByName 0x4CF170
 #define T5_Dvar_SetInt 0x4CB970 // (dvar, value), formats "%i" and sets it; NetMsg_go sets playlist with it (0x1F5338)
 #define T5_KeyboardInvalidChars_Patch 0x3FF264 // character check passed, original: bne cr1 (0x40860048)
