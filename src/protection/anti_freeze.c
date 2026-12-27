@@ -904,6 +904,9 @@ int Netchan_Process_Hook(void* chan, void* msg) {
         return Netchan_Process_Trampoline(chan, msg);
     }
     if (verdict == AF_FRAGMENT_STALE) {
+#ifdef SILINIUM_DEBUG
+        printf(T5INFO "Anti-Freeze: skipped a fragment of an older message.");
+#endif
         return 0;
     }
 

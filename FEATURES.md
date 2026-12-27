@@ -138,4 +138,4 @@ In multiplayer the loader blocks what the "Freeze PS3" options of RTM tools send
 
 The protection targets what the known freeze options send (`C`, `d`, `relay`, packet fragments and text icons). Other commands or packets with an unchecked index aren't covered.
 
-Each block is logged as `Anti-Freeze: dropped …` in the console output.
+Each block is logged as `Anti-Freeze: dropped …` in the console output. Packet fragments of an older message, which a late resend also produces, are dropped without a report and only logged in debug builds.
