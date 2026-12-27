@@ -200,6 +200,14 @@
 // low. Party_StayHost (0x216260) runs on the host when it wins a host vote and ends the lobby with @MENU_NOGOODHOST
 // if it is false. Other callers: matchmaking (0x1F7228), the own nomination (0x218274, 0x218690), 0x1EAF08. The
 // patches skip the NAT and bandwidth checks only. Traced statically, names and meanings inferred.
+#define T5_Live_IsGoodHost 0x697B20
+// Party_StayHost passes (*(party + 0) + 0x7B0, *(party + 0) + 0x48 + *(party + 0) + 0x4C) to T5_Live_IsGoodHost
+// (0x2162A0); the own nomination adds the same two counts (0x218584). Probably the controller and the slot counts,
+// meanings unverified.
+#define T5_PartySettingsOffset 0x0 // pointer, name inferred
+#define T5_PartySettingsControllerOffset 0x7B0
+#define T5_PartySettingsSlotsOffset 0x48
+#define T5_PartySettingsExtraSlotsOffset 0x4C
 #define T5_GoodHost_NatPatch 0x697CC4 // NAT type 3 -> no good host, original: beq (0x4182FEBC)
 #define T5_GoodHost_BandwidthPatch 0x697C24 // too little bandwidth -> no good host, original: bgt cr1 (0x418500A8)
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)

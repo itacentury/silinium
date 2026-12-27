@@ -17,6 +17,8 @@ t5nhd(void, Party_StartHostMigration, (int party));
 t5nhd(void, Party_SendNomination,
       (int party, int localClientNum, int nominee, int preferred, int bandwidth,
        int natType, int flag));
+/** 0 if the game rates this console as no good host (see T5_Live_IsGoodHost). */
+t5nd(int, Live_IsGoodHost, (int controller, int slots));
 
 /** Installs the hooks. Returns the negative hook error. */
 int keep_host_init();
