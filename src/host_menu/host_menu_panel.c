@@ -277,6 +277,7 @@ static void draw_panel(float lineGrow, float expand) {
     }
     int width = panel_width(contentWidth + PANEL_PADDING * 2);
 
+    bool listChanged = boxMenu != shownPage;
     // The player list grows around the center, so the tabs and the modal stay centered.
     // It keeps its widest width until the list is left, so names don't shift sideways
     // when a long-named player leaves.
@@ -284,6 +285,7 @@ static void draw_panel(float lineGrow, float expand) {
         if (party != playerListParty) {
             playerListParty = party;
             playerListWidth = 0;  // fit the panel to the new list
+            listChanged = true;
         }
         int w = build_player_rows(party, inGame);
         if (w > playerListWidth) {
@@ -308,9 +310,13 @@ static void draw_panel(float lineGrow, float expand) {
             leavingPage.menu = -1;
         }
         shownPage = boxMenu;
+        row_fades_reset();
+    }
+    // Sliding there from the old list's position would start past the end of a shorter
+    // one.
+    if (listChanged) {
         tween_snap(&listBar, cursorRow);
         tween_snap(&listScroll, firstRow);
-        row_fades_reset();
     }
     if (notHost || !rows) {
         rows = 1;  // "Not in a lobby" / "No players"
