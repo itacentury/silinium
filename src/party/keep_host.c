@@ -13,6 +13,22 @@ static bool should_keep_host(int party) {
     return hostMenu.forceHost && host_menu_party_is_local_host(party);
 }
 
+/**
+ * The local player's member slot, read from the party's host index. That index is
+ * unverified and may be stale during a migration, so it only counts if it points at a
+ * used slot with a local xuid.
+ *
+ * @return the slot, or -1 if the index doesn't point at the local player
+ */
+static int local_host_member(int party) {
+    int member = PARTY_HOST_INDEX(party);
+    if (member < 0 || member >= T5_PartyMaxMembers || !PARTY_MEMBER_USED(party, member) ||
+        !Live_IsLocalXuid(PARTY_MEMBER_XUID(party, member))) {
+        return -1;
+    }
+    return member;
+}
+
 void Party_StartHostMigration_Hook(int party) {
     if (!should_keep_host(party)) {
         Party_StartHostMigration_Trampoline(party);
@@ -31,9 +47,16 @@ void Party_StartHostMigration_Hook(int party) {
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
     if (should_keep_host(party)) {
-        nominee = PARTY_HOST_INDEX(party);
-        preferred = 1;
-        printf(T5INFO "Keep Host: voting for the local player as host.");
+        int member = local_host_member(party);
+        if (member >= 0) {
+            nominee = member;
+            preferred = 1;
+            printf(T5INFO "Keep Host: voting for the local player as host.");
+        } else {
+            printf(T5WARNING
+                   "Keep Host: host index %d isn't the local player, vote unchanged.",
+                   PARTY_HOST_INDEX(party));
+        }
     }
     Party_SendNomination_Trampoline(party, localClientNum, nominee, preferred, bandwidth,
                                     natType, flag);
