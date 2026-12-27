@@ -68,10 +68,10 @@ static float bar_overlap(float barRow, int row) {
 }
 
 /**
- * Whether the row at rowTop starts at or below bottom, so it and every later row
- * are cut off while the panel grows or shrinks past them.
+ * Whether the row at rowTop starts at or below bottom, so it and every later row are out
+ * of view: past the scroll window, or cut off while the panel grows or shrinks past them.
  */
-static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom + 0.5f; }
+static bool row_hidden(float rowTop, float bottom) { return rowTop >= bottom - 0.5f; }
 
 /** Whether the row at rowTop ends at or above listTop, so it is scrolled out of view. */
 static bool row_above(float rowTop, float listTop) {
@@ -79,13 +79,17 @@ static bool row_above(float rowTop, float listTop) {
 }
 
 /**
- * Opacity of a row's text with its baseline at y: 1 while the row is above bottom, 0 once
- * the baseline reaches it, so text, which can't be clipped, never reaches the footer
- * divider LIST_PADDING below (that descenders fit in that gap is unverified).
+ * Opacity of the row at rowTop as it leaves the list between top and bottom: 1 while it
+ * is inside, 0 once its centered text reaches either edge. Text can't be clipped, so this
+ * keeps it off the tab bar or title above and the footer divider LIST_PADDING below (that
+ * descenders fit in that gap is unverified).
  */
-static float row_text_reveal(float y, float bottom) {
+static float row_text_reveal(float rowTop, float top, float bottom) {
     float fade = (ROW_HEIGHT - fontHeight * ROW_SCALE * TEXT_CAP_RATIO) / 2;
-    return fade > 0 ? clamp01((bottom + 0.5f - y) / fade) : 1;
+    float above = top - rowTop;
+    float below = rowTop + ROW_HEIGHT - bottom;
+    float overhang = above > below ? above : below;
+    return fade > 0 ? clamp01(1 - (overhang - 0.5f) / fade) : 1;
 }
 
 /** Ends the reveal band at bottom if it reaches further; returns its previous end. */
@@ -133,9 +137,10 @@ static float row_fade_in(RowFade* fades, int m, int position) {
     return ease_in_out(anim_progress(fade->since, ANIM_ROW_FADE_US));
 }
 
-/** Opacity of the row at position in menu m's list, its text baseline at y. */
-static float row_opacity(int m, int position, float y, float bottom, RowFade* fades) {
-    return row_text_reveal(y, bottom) * row_fade_in(fades, m, position);
+/** Opacity of the row at rowTop, at position in menu m's list between top and bottom. */
+static float row_opacity(int m, int position, float rowTop, float top, float bottom,
+                         RowFade* fades) {
+    return row_text_reveal(rowTop, top, bottom) * row_fade_in(fades, m, position);
 }
 
 /**
@@ -187,10 +192,10 @@ static int list_first_row(int m, int cursorRow, int count) {
 /**
  * The visible options of menu m as rows of a list spanning left..left + width, its first
  * shown row (scroll) at top. The selection bar sits at barRow (both fractional while they
- * slide). Rows above top are skipped, the caller clips one sliding out there. Rows
- * reaching below bottom (the panel is resizing) are clipped there, their text fades out
- * before it. The row content is moved sideways by shift, the selection bar is not, so it
- * never leaves the list. fades (0 for none) fades rows in as they come into view.
+ * slide). A row sliding out above top fades out before it, the caller clips the rest.
+ * Rows reaching below bottom (scrolling or a resizing panel) are clipped there and fade
+ * out before it. The row content is moved sideways by shift, the selection bar is not, so
+ * it never leaves the list. fades (0 for none) fades rows in as they come into view.
  */
 static void draw_options(int m, bool inGame, float left, float width, float shift,
                          float top, float scroll, float barRow, float bottom,
@@ -219,7 +224,7 @@ static void draw_options(int m, bool inGame, float left, float width, float shif
         }
         float y = text_baseline(rowTop, ROW_HEIGHT, ROW_SCALE);
         float listAlpha = drawAlpha;
-        drawAlpha *= row_opacity(m, row - (int)scroll, y, bottom, fades);
+        drawAlpha *= row_opacity(m, row - (int)scroll, rowTop, top, bottom, fades);
         bool selected = hostMenu.cursor[m] == i;
         // Text darkens as far as the bar slides under it, so it never goes dark on dark.
         float covered = bar_overlap(barRow, row);

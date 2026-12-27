@@ -93,9 +93,10 @@ static void draw_modal(float centerY, int modalMenu, const char* title, bool inG
     // Inside the border, so the selection bar doesn't cover it.
     float innerLeft = left + TOGGLE_BORDER;
     float innerWidth = width - TOGGLE_BORDER * 2;
-    // Rows scrolled above the list are cut at its top, the rest by draw_options.
-    if (listTop > revealTop) {
-        revealTop = listTop;
+    // Not at listTop: text is a bit taller than its row, so the first row would always be
+    // dimmed. draw_options fades a row out before it gets here.
+    if (listTop - LIST_PADDING > revealTop) {
+        revealTop = listTop - LIST_PADDING;
     }
     draw_options(modalMenu, inGame, innerLeft, innerWidth, 0, listTop, scroll, barRow,
                  footerTop - LIST_PADDING, 0);

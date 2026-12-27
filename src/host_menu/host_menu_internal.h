@@ -230,7 +230,8 @@ static float clip_reveal_bottom(float bottom);
 static RowFade rowFades[PLAYER_LIST_VISIBLE_ROWS];
 static bool panelOpening;
 static void row_fades_reset();
-static float row_opacity(int m, int position, float y, float bottom, RowFade* fades);
+static float row_opacity(int m, int position, float rowTop, float top, float bottom,
+                         RowFade* fades);
 static void row_fades_hide_from(RowFade* fades, int position);
 static int cursor_row(int m, bool inGame);
 static void draw_options(int m, bool inGame, float left, float width, float shift,
