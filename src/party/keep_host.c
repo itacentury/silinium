@@ -43,7 +43,9 @@ void Party_StartHostMigration_Hook(int party) {
 /**
  * Unmodded consoles compare preferred first as well, so they vote for this host too. The
  * game would still end the lobby after the won vote if it rates this console as a bad
- * host, T5_StayHost_Patch (applied with Force Host) prevents that.
+ * host. T5_GoodHost_NatPatch and T5_GoodHost_BandwidthPatch (applied with Force Host)
+ * prevent that for the NAT type and the bandwidth; the lobby still ends without a
+ * Demonware connection, after a server lag or with a bad host ratio.
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {

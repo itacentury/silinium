@@ -152,7 +152,8 @@ static void nothing() {}
 static void force_host() {
     static const InstructionPatch patches[] = {
         {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP},
-        {T5_StayHost_Patch, 0x40820064, PPC_B(T5_StayHost_Patch, T5_StayHost_Success)},
+        {T5_GoodHost_NatPatch, 0x4182FEBC, PPC_NOP},
+        {T5_GoodHost_BandwidthPatch, 0x418500A8, PPC_NOP},
     };
     if (hostMenu.forceHost) {
         host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);

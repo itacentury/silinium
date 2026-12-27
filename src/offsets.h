@@ -192,11 +192,16 @@
 #define T5_ClientEndFrame 0x2BE130
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
-// Party_StayHost (0x216260) runs on the host when it wins a host vote. It ends the lobby with @MENU_NOGOODHOST if
-// 0x697B20 rates the console as no good host (among others NAT type 3 or too little bandwidth for the slots). The
-// patch always takes the branch that keeps the lobby. Traced statically, names and meanings inferred.
-#define T5_StayHost_Patch 0x2162CC // original: bne T5_StayHost_Success (0x40820064)
-#define T5_StayHost_Success 0x216330
+// 0x697B20 (controller, slots) rates the console as a good host. It returns false if the Demonware NAT type is 3, if
+// the allow-host byte 0x1FE0908 is clear (set by the Live init, cleared for good by SV_ServerThread when the server
+// lags, which then runs hostmigration_start: 0x3F0530), if the host ratio from the stats fails (0x6ABF30, dvars
+// allowHost_matchesHostedRatio / disableHost_matchesPlayedRatio), if Demonware's network isn't running (bdNet object
+// [0x2762C28], state +0x9C != 2; restarting it after a sign-out sets 0) or if the bandwidth for the slots is too
+// low. Party_StayHost (0x216260) runs on the host when it wins a host vote and ends the lobby with @MENU_NOGOODHOST
+// if it is false. Other callers: matchmaking (0x1F7228), the own nomination (0x218274, 0x218690), 0x1EAF08. The
+// patches skip the NAT and bandwidth checks only. Traced statically, names and meanings inferred.
+#define T5_GoodHost_NatPatch 0x697CC4 // NAT type 3 -> no good host, original: beq (0x4182FEBC)
+#define T5_GoodHost_BandwidthPatch 0x697C24 // too little bandwidth -> no good host, original: bgt cr1 (0x418500A8)
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 

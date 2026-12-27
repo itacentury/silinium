@@ -92,8 +92,9 @@ folders use the path relative to `src/`.
 - `keep_host.c`: part of Force Host, keeps the local player host of the lobby. Skips the
   host's own search for a better host (`Party_StartHostMigration`) and votes for the local
   player when a member starts a migration (`Party_SendNomination`; MP only). `force_host()`
-  in `host_menu_options.c` patches `Party_StayHost`, which would otherwise end the lobby after
-  the won vote if the game rates the console as a bad host.
+  in `host_menu_options.c` skips the NAT type and bandwidth checks of the good-host check
+  (0x697B20), on which `Party_StayHost` would otherwise end the lobby after the won vote. Its
+  other checks, among them a running Demonware connection, stay.
 - `variable_zoom.c`: keeps each player's variable zoom level per weapon across
   respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
   `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).
@@ -161,8 +162,8 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
   3 pages, and No Forfeit the text segment, so about 116 kB should be free now (not
   measured). `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
-  With Keep Host the release build has 0x20F38 bytes of text in 3 pages (`segment 0`,
-  0xF38 past the second page) and 0x211B0 bytes of data in 3 pages (`segment 1`), so
+  With Keep Host the release build has 0x21028 bytes of text in 3 pages (`segment 0`,
+  0x1028 past the second page) and 0x211C0 bytes of data in 3 pages (`segment 1`), so
   6 of 7 pages are used: one more page in either segment is the last that `build.py`
   accepts. Compare its `segment` lines before and after a change. The linker keeps
   unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
