@@ -30,7 +30,6 @@
 #define GCLIENT_SESSION_STATE(gclient) (*(int*)((gclient) + T5_GClientSessionStateOffset))
 #define GCLIENT_TEAM(gclient) (*(int*)((gclient) + T5_GClientTeamOffset))
 #define GCLIENT_LAST_STAND(gclient) (*(int*)((gclient) + T5_GClientLastStandOffset))
-#define ENT_CLIENT(ent) (*(int*)((char*)(ent) + T5_GEntityClientOffset))
 #define ENT_HEALTH(ent) (*(int*)((char*)(ent) + T5_GEntityHealthOffset))
 #define TEAM_SCORE(team) (((int*)T5_LevelTeamScores)[team])
 

@@ -10,6 +10,7 @@
 #include <sys/timer.h>
 
 #include "cshook.h"
+#include "gameplay/disable_bomb.h"
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
@@ -1186,6 +1187,7 @@ static void init_host_menu_offsets() {
     t5nmi(R_TextHeight);
     t5nmi(R_TextWidth);
     t5nmi(SL_GetString);
+    t5nmi(SL_ConvertToString);
     t5nmi(R_RegisterFont);
     t5nmi(Party_KickMember);
     t5nmi(Live_IsLocalXuid);
@@ -1309,6 +1311,10 @@ int host_menu_init() {
         hostMenu.lastKillDamage = false;
         printf(T5ERROR "One-Shot Sniper Last Kill init failed (0x%08X), hid the option.",
                res);
+    }
+    // Optional, the menu works without it.
+    if ((res = disable_bomb_init()) < 0) {
+        printf(T5ERROR "Disable Bomb init failed (0x%08X), hid the option.", res);
     }
 
     sys_ppu_thread_t id;
