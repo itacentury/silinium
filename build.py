@@ -65,6 +65,10 @@ CFLAGS = (
 # Debug is -O1: -O0 took 4 code pages (0x30AC8 bytes) and with them all 7 the module may use;
 # -O1 stayed just under 2 code pages, less than -O2, which inlines more. GCC 4.1 has no -Og.
 CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
+# Release builds optimize these for size (the last -O wins): the host menu UI is the largest
+# object, -Os makes it about 3 KB smaller, which leaves room before the text segment takes
+# another page (see MAX_MODULE_PAGES). It runs once per frame, so its speed matters little.
+SIZE_OPTIMIZED = {"host_menu/host_menu_ui.c"}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
@@ -307,10 +311,11 @@ def build(config: str, hen: bool) -> None:
         obj_path = obj_dir / source.relative_to(SRC_DIR).with_suffix(".o")
         obj_path.parent.mkdir(parents=True, exist_ok=True)
         obj = relative(obj_path)
+        flags = [*CFLAGS, *CONFIG_CFLAGS[config]]
+        if config == "release" and source.relative_to(SRC_DIR).as_posix() in SIZE_OPTIMIZED:
+            flags.append("-Os")
         log(f"compiling {relative(source)}")
-        toolchain.run(
-            toolchain.cc, *CFLAGS, *CONFIG_CFLAGS[config], "-c", relative(source), "-o", obj
-        )
+        toolchain.run(toolchain.cc, *flags, "-c", relative(source), "-o", obj)
         objects.append(obj)
 
     prx = relative(out_dir / f"{NAME}.prx")
