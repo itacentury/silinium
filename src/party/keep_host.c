@@ -9,6 +9,11 @@
 
 #define PARTY_WANTS_MIGRATION(party) (*(uint8_t*)((party) + T5_PartyWantsMigrationOffset))
 #define PARTY_SETTINGS(party) (*(int*)((party) + T5_PartySettingsOffset))
+#define PARTY_SETTINGS_CONTROLLER(settings) \
+    (*(int*)((settings) + T5_PartySettingsControllerOffset))
+#define PARTY_SETTINGS_SLOTS(settings) (*(int*)((settings) + T5_PartySettingsSlotsOffset))
+#define PARTY_SETTINGS_EXTRA_SLOTS(settings) \
+    (*(int*)((settings) + T5_PartySettingsExtraSlotsOffset))
 
 static bool should_keep_host(int party) {
     return hostMenu.forceHost && host_menu_party_is_local_host(party);
@@ -50,9 +55,8 @@ static bool is_good_host(int party) {
     if (!settings) {
         return false;
     }
-    int slots = *(int*)(settings + T5_PartySettingsSlotsOffset) +
-                *(int*)(settings + T5_PartySettingsExtraSlotsOffset);
-    return Live_IsGoodHost(*(int*)(settings + T5_PartySettingsControllerOffset), slots);
+    int slots = PARTY_SETTINGS_SLOTS(settings) + PARTY_SETTINGS_EXTRA_SLOTS(settings);
+    return Live_IsGoodHost(PARTY_SETTINGS_CONTROLLER(settings), slots);
 }
 
 /**

@@ -202,9 +202,9 @@
 // patches skip the NAT, bandwidth and allow-host checks; the host ratio and the Demonware network stay. Traced
 // statically, names and meanings inferred.
 #define T5_Live_IsGoodHost 0x697B20
-// Party_StayHost passes (*(party + 0) + 0x7B0, *(party + 0) + 0x48 + *(party + 0) + 0x4C) to T5_Live_IsGoodHost
-// (0x2162A0); the own nomination adds the same two counts (0x218584). Probably the controller and the slot counts,
-// meanings unverified.
+// Party_StayHost passes (*(*(party + 0) + 0x7B0), *(*(party + 0) + 0x48) + *(*(party + 0) + 0x4C)) to
+// T5_Live_IsGoodHost (0x2162A0, all lwz); the own nomination adds the same two counts (0x218584). Probably the
+// controller and the slot counts, meanings unverified.
 #define T5_PartySettingsOffset 0x0 // pointer, name inferred
 #define T5_PartySettingsControllerOffset 0x7B0
 #define T5_PartySettingsSlotsOffset 0x48
