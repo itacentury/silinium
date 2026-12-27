@@ -766,6 +766,8 @@ typedef struct {
     int last;  ///< index of the last fragment (the game's "count" byte)
     int size;  ///< fragment size, the offset of a fragment is index * size
     int length;
+    int sequence;      ///< the fragment's message
+    int chanSequence;  ///< the message the chan reassembles
 } FragmentHeader;
 
 /** What Netchan_Process_Hook does with a packet. */
@@ -842,6 +844,8 @@ static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
 
     int fragmentSequence = (int)(sequence & T5_NetchanSequenceMask);
     int chanSequence = NETCHAN_INT(chan, T5_NetchanFragmentSequenceOffset);
+    header->sequence = fragmentSequence;
+    header->chanSequence = chanSequence;
     // The game doesn't skip a fragment of an older message: it copies it into the newer
     // one it reassembles (0x3C7E64 only resets for a newer sequence). The older message
     // can never complete, and a late resend is no attack.
@@ -895,6 +899,17 @@ static int af_netchan_client(uint32_t chan) {
     return clientNum < HOST_MENU_MAX_CLIENTS ? clientNum : -1;
 }
 
+/** Writes who sent a fragment on chan, for the log. */
+static void af_fragment_sender(uint32_t chan, int clientNum, char* buffer, size_t size) {
+    if (clientNum >= 0) {
+        snprintf(buffer, size, "client %i", clientNum);
+    } else if (NETCHAN_INT(chan, T5_NetchanSockOffset) == T5_NetchanSockServer) {
+        snprintf(buffer, size, "an unknown client");
+    } else {
+        snprintf(buffer, size, "the host");
+    }
+}
+
 /** Runs on the server thread for client packets, on the main thread for the server's. */
 int Netchan_Process_Hook(void* chan, void* msg) {
     FragmentHeader header;
@@ -906,7 +921,17 @@ int Netchan_Process_Hook(void* chan, void* msg) {
     }
     if (verdict == AF_FRAGMENT_STALE) {
 #ifdef SILINIUM_DEBUG
-        printf(T5INFO "Anti-Freeze: skipped a fragment of an older message.");
+        static uint32_t skippedFragments = 0;
+        uint32_t skipped = af_log_due(&skippedFragments);
+        if (skipped) {
+            char from[24];
+            af_fragment_sender((uint32_t)chan, af_netchan_client((uint32_t)chan), from,
+                               sizeof(from));
+            printf(T5INFO
+                   "Anti-Freeze: skipped a fragment of an older message from %s (%i, now "
+                   "at %i) (%u so far).",
+                   from, header.sequence, header.chanSequence, skipped);
+        }
 #endif
         return 0;
     }
@@ -917,14 +942,7 @@ int Netchan_Process_Hook(void* chan, void* msg) {
     uint32_t count = af_log_due(&droppedFragments);
     if (count) {
         char from[24];
-        if (clientNum >= 0) {
-            snprintf(from, sizeof(from), "client %i", clientNum);
-        } else if (NETCHAN_INT((uint32_t)chan, T5_NetchanSockOffset) ==
-                   T5_NetchanSockServer) {
-            snprintf(from, sizeof(from), "an unknown client");
-        } else {
-            snprintf(from, sizeof(from), "the host");
-        }
+        af_fragment_sender((uint32_t)chan, clientNum, from, sizeof(from));
         printf(T5WARNING
                "Anti-Freeze: dropped a packet fragment from %s (%s: index %i, "
                "last %i, size %i, length %i) (%u so far).",
