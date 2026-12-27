@@ -26,6 +26,7 @@
 #define CG_CLIENT_PRESTIGE(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientPrestigeOffset))
 #define PLAYLIST_ENTRY(i) (T5_PlaylistEntries + (i) * 0x98)
+#define PARTY_HOST_INDEX(party) (*(int*)((party) + T5_PartyHostIndexOffset))
 #define PARTY_MEMBER(party, i) \
     ((party) + T5_PartyMembersOffset + (i) * T5_PartyMemberSize)
 #define PARTY_MEMBER_USED(party, i) (*(unsigned char*)PARTY_MEMBER(party, i) > 2)

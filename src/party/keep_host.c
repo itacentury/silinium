@@ -31,7 +31,7 @@ void Party_StartHostMigration_Hook(int party) {
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {
     if (should_keep_host(party)) {
-        nominee = *(int*)(party + T5_PartyHostIndexOffset);
+        nominee = PARTY_HOST_INDEX(party);
         preferred = 1;
         printf(T5INFO "Keep Host: voting for the local player as host.");
     }
