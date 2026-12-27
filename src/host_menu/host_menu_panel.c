@@ -76,12 +76,16 @@ static float tab_bar_width() {
 #ifdef SILINIUM_DEBUG
 #define DEBUG_LABEL_GAP 6.0f  ///< between the title and the DEBUG label
 
-/** Marks a debug build behind the title, in small text on the title's baseline. */
-static void draw_debug_label(float titleX, float baseline) {
+/**
+ * Marks a debug build behind the title, in small text centered in the title row like the
+ * page label: on the title's baseline smallfont sat lower than normalFont.
+ */
+static void draw_debug_label(const PanelLayout* layout, float titleX) {
     // draw_spaced_text adds the spacing after every character, the last one included.
     float titleWidth =
         text_width(PANEL_TITLE, TITLE_SCALE) + (sizeof(PANEL_TITLE) - 2) * TITLE_SPACING;
-    draw_small_text("DEBUG", titleX + titleWidth + DEBUG_LABEL_GAP, baseline,
+    draw_small_text("DEBUG", titleX + titleWidth + DEBUG_LABEL_GAP,
+                    small_baseline(layout->top, TITLE_HEIGHT, SMALL_TEXT_PX),
                     SMALL_TEXT_PX, selection);
 }
 #endif
@@ -89,11 +93,11 @@ static void draw_debug_label(float titleX, float baseline) {
 /** Title, info line and the tab bar with activeTab (index in tabs) highlighted. */
 static void draw_header(const PanelLayout* layout, const char* info, int activeTab) {
     float x = layout->left + PANEL_PADDING;
-    float titleBaseline = text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE);
-    draw_spaced_text(PANEL_TITLE, font, x, titleBaseline, TITLE_SCALE, TITLE_SPACING,
-                     white);
+    draw_spaced_text(PANEL_TITLE, font, x,
+                     text_baseline(layout->top, TITLE_HEIGHT, TITLE_SCALE), TITLE_SCALE,
+                     TITLE_SPACING, white);
 #ifdef SILINIUM_DEBUG
-    draw_debug_label(x, titleBaseline);
+    draw_debug_label(layout, x);
 #endif
 
     float infoY = small_baseline(layout->top + TITLE_HEIGHT, INFO_HEIGHT, SMALL_TEXT_PX);
