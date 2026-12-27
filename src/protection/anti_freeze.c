@@ -851,6 +851,9 @@ static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
     if (!newMessage && af_fragment_received(chan, header->index)) {
         return AF_FRAGMENT_PASS;  // the game skips the copy and the total
     }
+    // Every reset of the mask also resets the total (new sequence 0x3C7E78, reassembly
+    // 0x3C81CC, a fragmented Netchan_Transmit 0x3C8928), an ack only sets mask bits: the
+    // total never counts a fragment twice, an honest sender can't exceed it.
     int total = (newMessage ? 0 : NETCHAN_INT(chan, T5_NetchanFragmentTotalOffset)) +
                 header->length;
     // The reassembly reads total bytes from the fragment buffer and writes the sequence
