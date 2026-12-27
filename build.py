@@ -65,10 +65,22 @@ CFLAGS = (
 # Debug is -O1: -O0 took 4 code pages (0x30AC8 bytes) and with them all 7 the module may use;
 # -O1 stayed just under 2 code pages, less than -O2, which inlines more. GCC 4.1 has no -Og.
 CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
-# Release builds optimize these for size (the last -O wins): the host menu UI is the largest
-# object, -Os makes it about 3 KB smaller, which leaves room before the text segment takes
-# another page (see MAX_MODULE_PAGES). It runs once per frame, so its speed matters little.
-SIZE_OPTIMIZED = {"host_menu/host_menu_ui.c"}
+# Release builds optimize these for size (the last -O wins), about 6 KB in total, half of it in
+# the host menu UI. That leaves room before the text segment takes another page (see
+# MAX_MODULE_PAGES). They run once, on user input or once per frame; the hooks on hot paths stay
+# at -O2.
+SIZE_OPTIMIZED = {
+    "host_menu/host_menu.c",
+    "host_menu/host_menu_ui.c",
+    "main.c",
+    "notify.c",
+    "party/party_map.c",
+    "scrfct.c",
+    "system/video_record.c",
+    "system/voice_chat.c",
+    "t5.c",
+    "tools/stats_file.c",
+}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
