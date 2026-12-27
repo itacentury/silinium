@@ -201,8 +201,8 @@ static ListPage leavingPage = {.menu = -1};
 
 static void draw_list(const PanelLayout* layout, const ListPage* page, float shift,
                       bool inGame, RowFade* fades) {
-    // A row scrolling out is cut at the tab divider. Not at listTop: text is a bit taller
-    // than its row, so the first row would always be dimmed.
+    // Not at listTop: text is a bit taller than its row, so the first row would always be
+    // dimmed. The list fades a row out before it gets here.
     float outerTop = revealTop;
     float listEdge = layout->listTop - LIST_PADDING;
     if (listEdge > revealTop) {
