@@ -90,8 +90,9 @@ static int badMaterialsNext = 0;
  * and check every icon again, every frame. Also makes the log count texts, not draws.
  *
  * Only the hash is kept, the texts would take 32 KB. A built collision can't let a bad
- * icon through, af_sanitize_text also checks the icons a cached text keeps. It can only
- * hide a valid one.
+ * icon through, af_sanitize_text also checks the icons a cached text keeps. It can hide a
+ * valid one, and the bad icons of the colliding text are neither recorded here nor
+ * logged: only badMaterials caches them, so each draw may check them again.
  */
 typedef struct {
     uint64_t hash;
