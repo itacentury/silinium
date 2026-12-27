@@ -62,7 +62,7 @@ CFLAGS = (
     "-Wno-shadow",
     "-Wno-unused-parameter",
 )
-CONFIG_CFLAGS = {"debug": ("-O0", "-g"), "release": ("-O2",)}
+CONFIG_CFLAGS = {"debug": ("-O0", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
 LDFLAGS = ("-mprx", "-zgenprx")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which

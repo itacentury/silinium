@@ -24,7 +24,7 @@ See @docs/code-style.md for code style and convention rules (applies on every ma
 `SCE_PS3_ROOT` must point to the PS3 SDK.
 
 ```bash
-uv run build.py [debug|release|clean]   # build; output bin/<config>/Silinium.sprx
+uv run build.py [debug|release|clean]   # build; output bin/<config>/Silinium.sprx (debug defines SILINIUM_DEBUG)
 uv run build.py release hen             # additionally sign Silinium_hen.sprx with scetool
 uv run build.py format                  # clang-format -i over src/ (requires version 20, CLANG_FORMAT overrides the command), plus ruff on Python via uvx
 uv run scripts/release.py <tag>         # build both SPRX of a tag + fetch the EBOOTs into dist/<tag>/ (see RELEASING.md)
@@ -133,6 +133,8 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
 - New hooks are declared with `t5nhd` in the module header, initialized with
   `t5nhi` / `t5nmhi` and installed with `cs_hook_install` in the module's init
   (`init_hooks()` or `host_menu_init()`).
+- Test-only code, such as host menu options to check a UI change, goes behind
+  `#ifdef SILINIUM_DEBUG`, so release builds and their page budget stay unchanged.
 - Code patches always go through `InstructionPatch` / `apply_instruction_patch`,
   which checks the original instruction first.
 - Folder and file names inside a mod must be lowercase (the game requests canonical
