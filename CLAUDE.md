@@ -169,14 +169,12 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   game then crashed in its voice code. `voice_chat.c` and `video_record.c` now skip both
   loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
-  0x44 and ZM were not measured). One-Shot Sniper Last Kill grew the data segment to
-  3 pages, and No Forfeit the text segment, so about 116 kB should be free now (not
-  measured). `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
-  With Keep Host, Force Host Migration and the Anti-Freeze fragment and string dvar checks
-  the release build has 0x22D28 bytes of text in 3 pages (`segment 0`, 0x2D28 past the
-  second page) and 0x21614 bytes of data in 3 pages (`segment 1`), so
-  6 of 7 pages are used: one more page in either segment is the last that `build.py`
-  accepts. Compare its `segment` lines before and after a change. The linker keeps
+  0x44 and ZM were not measured). The module takes 3 text + 2 data pages now, so about
+  184 kB should be free (not measured). `build.py` fails the build above
+  `MAX_MODULE_PAGES` (7) pages in total. The release build has 0x213F8 bytes of text in
+  3 pages (`segment 0`, 0x13F8 past the second page) and 0x19144 bytes of data in 2 pages
+  (`segment 1`), so 5 of 7 pages are used.
+  Compare its `segment` lines before and after a change. The linker keeps
   unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
   The debug build (`-O1 -g`) has just under 2 pages of text, less than release;
   `-O0` needed 4 code pages and hit the limit. `-g` adds no pages, debug info is not loaded.
