@@ -790,8 +790,9 @@ static bool af_fragment_received(uint32_t chan, int index) {
  *
  * Netchan_Process calls MSG_BeginReading before its first read (0x3C7CB0, 0x3C7D94,
  * confirmed in the disassembly), so the header starts at byte 0 whatever the read
- * position is. The chan's fragment state is only changed by Netchan_Process, on the
- * thread that runs this hook for it.
+ * position is. Netchan_Process and a fragmented Netchan_Transmit change the chan's
+ * fragment state. A reset between this check and the game's copy is harmless: it only
+ * lowers the total, the copy's bounds don't depend on it.
  */
 static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
                                          FragmentHeader* header, const char** reason) {

@@ -520,10 +520,11 @@
 // words) for any index 0..255, and 0x3C839C copies length bytes from msg data + readcount to fragmentBuffer +
 // index * fragment size (the fragment's own index and size) without any check, a negative length copies ~4 GB and
 // crashes the console.
-// The total (+0x2C, reset with the mask when the sequence is newer than +0x28) only grows for a fragment whose bit was
-// clear; a fragment older than +0x28 is copied into the newer message (no reset). The ack path (bit 29, 0x3C80F4)
-// ORs four mask words from the packet into +0xD0, no index. The reassembly (0x3C8188) checks total <= maxsize and
-// writes the sequence and total bytes, 4 + total bytes.
+// The total (+0x2C) only grows for a fragment whose bit was clear; a fragment older than +0x28 is copied into the newer
+// message (no reset). Total and mask are reset together: for a sequence newer than +0x28 (0x3C7E78), after the
+// reassembly (0x3C81CC) and by a fragmented Netchan_Transmit (0x3C8928), the mask also holds the acks of the own
+// fragments. The ack path (bit 29, 0x3C80F4) ORs four mask words from the packet into +0xD0, no index. The reassembly
+// (0x3C8188) checks total <= maxsize and writes the sequence and total bytes, 4 + total bytes.
 // The game's sender (0x3C69D8) uses fragments of 0x4CE bytes and an outgoing buffer as big as the receiver's
 // fragment buffer. Layouts inferred from Netchan_Setup (0x3C67D8) and the MSG_Read* functions (0x3AFEC8 reads a byte
 // past cursize from splitData, until cursize + splitSize). The server's fragment buffer has 0x800 bytes, the client's
