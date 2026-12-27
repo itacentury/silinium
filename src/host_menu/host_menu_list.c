@@ -181,14 +181,19 @@ static int list_max_rows(int m) {
     return m == HOST_MENU_PLAYERS ? PLAYER_LIST_VISIBLE_ROWS : LIST_VISIBLE_ROWS;
 }
 
+/** The first row shown when the list of menu m is scrolled to the end of count rows. */
+static int list_last_first_row(int m, int count) {
+    int last = count - list_max_rows(m);
+    return last > 0 ? last : 0;
+}
+
 /**
  * The first row the list of menu m shows of its count visible options: the cursor stays
  * on the middle row, except near the start and the end of the list.
  */
 static int list_first_row(int m, int cursorRow, int count) {
-    int maxRows = list_max_rows(m);
-    int first = cursorRow - maxRows / 2;
-    int last = count - maxRows;
+    int first = cursorRow - list_max_rows(m) / 2;
+    int last = list_last_first_row(m, count);
     if (first > last) {
         first = last;
     }

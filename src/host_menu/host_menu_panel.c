@@ -314,8 +314,14 @@ static void draw_panel(float lineGrow, float expand) {
         shownPage = boxMenu;
         row_fades_reset();
     }
-    // Sliding there from the old list's position would start past the end of a shorter
-    // one.
+    // More than a row past the end: several players left at once. The half row keeps a
+    // single one leaving, which still slides, clear of rounding.
+    if (tween_value(&listScroll, ANIM_SCROLL_US) >
+        list_last_first_row(boxMenu, rows) + 1.5f) {
+        listChanged = true;
+    }
+    // Sliding there from the old position would start past the end of a shorter list,
+    // with no row in view.
     if (listChanged) {
         tween_snap(&listBar, cursorRow);
         tween_snap(&listScroll, firstRow);
