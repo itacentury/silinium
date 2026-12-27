@@ -2,9 +2,10 @@
  * @file host_menu_list.c
  * @brief The rows of an option list.
  *
- * Text, value, toggle and submenu arrow, the selection bar, toggle animations and the
- * fade-in of rows the resizing panel uncovers. Shared by the tab pages, the Load Stats
- * list and the modals.
+ * Text, value, toggle and submenu arrow, the selection bar, toggle animations, the
+ * fade-in of rows the resizing panel uncovers and the scroll window that keeps the cursor
+ * on the middle row of a long list. Shared by the tab pages, the Load Stats list, the
+ * player list and the modals.
  */
 
 #include <stdio.h>
