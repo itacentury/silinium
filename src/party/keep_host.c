@@ -58,9 +58,10 @@ static bool is_good_host(int party) {
 /**
  * Unmodded consoles compare preferred first as well, so they vote for this host too. The
  * game ends the lobby after a won vote if it rates this console as a bad host. The
- * Force Host patches skip the NAT type and the bandwidth; if it still fails (bad host
- * ratio, no Demonware connection), the original vote goes out, so another player can
- * take the lobby over instead of it ending.
+ * Force Host patches skip the NAT type, the bandwidth and the allow-host byte a server
+ * lag clears (T5_GoodHost_*Patch); if it still fails (bad host ratio, no Demonware
+ * connection), the original vote goes out, so another player can take the lobby over
+ * instead of it ending.
  */
 void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int preferred,
                                int bandwidth, int natType, int flag) {

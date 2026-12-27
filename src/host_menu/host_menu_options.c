@@ -154,6 +154,9 @@ static void force_host() {
         {T5_ForceHost_Patch, 0x4182FD0C, PPC_NOP},
         {T5_GoodHost_NatPatch, 0x4182FEBC, PPC_NOP},
         {T5_GoodHost_BandwidthPatch, 0x418500A8, PPC_NOP},
+        {T5_GoodHost_AllowHostPatch, 0x40860034,
+         PPC_B(T5_GoodHost_AllowHostPatch, T5_GoodHost_AllowHostTarget)},
+        {T5_LagMigration_Patch, 0x41910118, PPC_NOP},
     };
     if (hostMenu.forceHost) {
         host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);

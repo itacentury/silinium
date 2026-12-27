@@ -199,7 +199,8 @@
 // [0x2762C28], state +0x9C != 2; restarting it after a sign-out sets 0) or if the bandwidth for the slots is too
 // low. Party_StayHost (0x216260) runs on the host when it wins a host vote and ends the lobby with @MENU_NOGOODHOST
 // if it is false. Other callers: matchmaking (0x1F7228), the own nomination (0x218274, 0x218690), 0x1EAF08. The
-// patches skip the NAT and bandwidth checks only. Traced statically, names and meanings inferred.
+// patches skip the NAT, bandwidth and allow-host checks; the host ratio and the Demonware network stay. Traced
+// statically, names and meanings inferred.
 #define T5_Live_IsGoodHost 0x697B20
 // Party_StayHost passes (*(party + 0) + 0x7B0, *(party + 0) + 0x48 + *(party + 0) + 0x4C) to T5_Live_IsGoodHost
 // (0x2162A0); the own nomination adds the same two counts (0x218584). Probably the controller and the slot counts,
@@ -210,6 +211,16 @@
 #define T5_PartySettingsExtraSlotsOffset 0x4C
 #define T5_GoodHost_NatPatch 0x697CC4 // NAT type 3 -> no good host, original: beq (0x4182FEBC)
 #define T5_GoodHost_BandwidthPatch 0x697C24 // too little bandwidth -> no good host, original: bgt cr1 (0x418500A8)
+// allow-host byte clear -> no good host, original: bne cr1 T5_GoodHost_AllowHostTarget (0x40860034)
+#define T5_GoodHost_AllowHostPatch 0x697B7C
+#define T5_GoodHost_AllowHostTarget 0x697BB0
+// SV_ServerThread, public online games with sv_endGameIfISuck (default 1) only: a ring of the last 200 server frames
+// (0x1703954) marks each frame with more than 2 clients where more of them are lagged out than not. Above 100 marked
+// frames it clears the allow-host byte (0x68C2B8) and runs hostmigration_start, whose server handler (0x3E02C8)
+// hands the match to another player in a public game (0x3F2AF8: drops the clients with EXE_MIGRATIONDROPPED, sends
+// mstart; up to a migration limit per match, more than 2 clients). The patch never takes that branch. Traced
+// statically.
+#define T5_LagMigration_Patch 0x3F0404 // original: bgt cr4 (0x41910118)
 #define T5_Bounce_Patch1 0x92838 // original: beq (0x41820084)
 #define T5_Bounce_Patch2 0x92844 // original: bne cr6 (0x409A0018)
 
