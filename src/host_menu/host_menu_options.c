@@ -362,8 +362,8 @@ static void reset_name() { hostMenu.resetNamePending = true; }
 
 #ifdef SILINIUM_DEBUG
 /**
- * Debug builds only: shows the longest status (party_map.c) to check its design and how
- * far it reaches.
+ * Debug builds only: shows a long status (party_map.c) to check its design and how far it
+ * reaches.
  */
 static void test_status() {
     show_status("Wager mode: players see the old mode in the lobby");
