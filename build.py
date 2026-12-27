@@ -312,6 +312,12 @@ def check_pages(prx: str) -> None:
 def build(config: str, hen: bool) -> None:
     # Check scetool before compiling, so a missing one fails fast.
     scetool = scetool_command() if hen else []
+    parts = unity_parts()
+    sources = [source for source in source_files("*.c") if source.resolve() not in parts]
+    # A moved or renamed file would silently go back to -O2.
+    compiled = {source.relative_to(SRC_DIR).as_posix() for source in sources}
+    if unknown := SIZE_OPTIMIZED - compiled:
+        raise BuildError(f"SIZE_OPTIMIZED lists files that are not compiled: {sorted(unknown)}")
     toolchain = Toolchain()
     write_compile_commands(toolchain.sdk_root, toolchain.host_dir)
     obj_dir = REPO_ROOT / "objs" / config
@@ -320,10 +326,7 @@ def build(config: str, hen: bool) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     objects = []
-    parts = unity_parts()
-    for source in source_files("*.c"):
-        if source.resolve() in parts:
-            continue
+    for source in sources:
         # Mirrors the folders of src/, so equal names in different folders don't collide.
         obj_path = obj_dir / source.relative_to(SRC_DIR).with_suffix(".o")
         obj_path.parent.mkdir(parents=True, exist_ok=True)
