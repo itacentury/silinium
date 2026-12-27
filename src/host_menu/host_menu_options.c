@@ -360,6 +360,11 @@ static void change_name() {
 
 static void reset_name() { hostMenu.resetNamePending = true; }
 
+#ifdef SILINIUM_DEBUG
+/** Debug builds only: shows a status message to check its design. */
+static void test_status() { show_status("Test status message"); }
+#endif
+
 /** Both options are lobby only, so these show the picks for the next match. */
 static void map_value_text(char* out, int size) {
     const char* map =
@@ -536,6 +541,10 @@ int host_menu_ui_init() {
     add_option(HOST_MENU_SETTINGS, "Change Mod", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                open_mod_modal)
         ->lobbyOnly = true;
+#ifdef SILINIUM_DEBUG
+    add_option(HOST_MENU_SETTINGS, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               test_status);
+#endif
 
     hostMenu.parent[HOST_MENU_MOD_LIST] = HOST_MENU_SETTINGS;  // filled by open_mod_modal
 
