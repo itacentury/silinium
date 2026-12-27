@@ -84,7 +84,9 @@ SIZE_OPTIMIZED = {
     "t5.c",
     "tools/stats_file.c",
 }
-LDFLAGS = ("-mprx", "-zgenprx")
+# The linker drops what nothing references, mostly the descriptors of functions whose address is
+# never taken.
+LDFLAGS = ("-mprx", "-zgenprx", "-Wl,--strip-unused-data")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
 # the game also loads system modules at runtime; one that doesn't fit fails with ENOMEM.
