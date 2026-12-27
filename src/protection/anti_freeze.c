@@ -30,6 +30,12 @@
  *   party member's name and clan tag on in the partystate message.
  * - "relay <n>" (out-of-band packet, any party member can send it to any console):
  *   0x1CB160 uses strtol(argv1) as party member index without a bound, e.g. -1234567.
+ * - Packet fragments (any player in the match to the host, the host to every client):
+ *   Netchan_Process (0x3C7C18) copies a fragment with the length from the packet, a
+ *   signed short, without a check. A negative length copies ~4 GB and crashes the console
+ *   (seen on a host: length about -9, the server thread faulted in memcpy). An index of
+ *   128..255 sets bits past the 128-bit received mask, and the reassembly writes 4 bytes
+ *   more than it checks against the message size.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -107,11 +113,19 @@ static LookupState lookupState = AF_LOOKUP_UNTESTED;
 static int lookupMisses = 0;
 static system_time_t lookupLastMiss = 0;
 
+/**
+ * Counts a drop, the new count if it should be logged, else 0. A tool can send thousands,
+ * so only the first 8 and then every 256th are logged. Called from the server and the
+ * main thread, the count is taken once so both see their own value.
+ */
+static uint32_t af_log_due(uint32_t* counter) {
+    uint32_t count = cellAtomicIncr32(counter) + 1;  // returns the old value
+    return count <= 8 || (count & 0xFF) == 0 ? count : 0;
+}
+
 static void af_report(const char* what) {
-    // A tool can send thousands, keep the log readable. Called from the server and the
-    // main thread, the count is taken once so both see their own value.
-    uint32_t count = cellAtomicIncr32(&droppedCount) + 1;  // returns the old value
-    if (count <= 8 || (count & 0xFF) == 0) {
+    uint32_t count = af_log_due(&droppedCount);
+    if (count) {
         printf(T5WARNING "Anti-Freeze: dropped %s (%u so far).", what, count);
     }
 }
@@ -717,6 +731,231 @@ int CL_RelayPacket_Hook(int localClientNum, void* msg) {
     return CL_RelayPacket_Trampoline(localClientNum, msg);
 }
 
+#define MSG_INT(msg, offset) (*(const int*)((msg) + (offset)))
+#define MSG_BYTES(msg, offset) ((const uint8_t*)*(const uint32_t*)((msg) + (offset)))
+#define NETCHAN_INT(chan, offset) (*(const int*)((chan) + (offset)))
+
+#define AF_FRAGMENT_BIT 0x80000000u
+#define AF_FRAGMENT_ACK_BIT 0x20000000u
+
+/** The byte at pos like MSG_ReadByte reads it, -1 past the end. */
+static int af_msg_byte(uint32_t msg, int pos) {
+    int cursize = MSG_INT(msg, T5_MsgCursizeOffset);
+    if (pos < cursize) {
+        return MSG_BYTES(msg, T5_MsgDataOffset)[pos];
+    }
+    if (pos < cursize + MSG_INT(msg, T5_MsgSplitSizeOffset)) {
+        return MSG_BYTES(msg, T5_MsgSplitDataOffset)[pos - cursize];
+    }
+    return -1;
+}
+
+/** Big-endian signed short at pos, -1 like MSG_ReadShort if it is cut off. */
+static int af_msg_short(uint32_t msg, int pos) {
+    int high = af_msg_byte(msg, pos);
+    int low = af_msg_byte(msg, pos + 1);
+    if (high < 0 || low < 0) {
+        return -1;
+    }
+    return (int16_t)(high << 8 | low);
+}
+
+/** The fragment header fields, for the log. */
+typedef struct {
+    int index;
+    int last;  ///< index of the last fragment (the game's "count" byte)
+    int size;  ///< fragment size, the offset of a fragment is index * size
+    int length;
+    int sequence;      ///< the fragment's message
+    int chanSequence;  ///< the message the chan reassembles
+} FragmentHeader;
+
+/** What Netchan_Process_Hook does with a packet. */
+typedef enum {
+    AF_FRAGMENT_PASS,   ///< not a fragment, or one the game handles safely
+    AF_FRAGMENT_STALE,  ///< a fragment of an older message, dropped without a report
+    AF_FRAGMENT_BAD,    ///< dropped and reported, the reason says why
+} FragmentVerdict;
+
+/** Whether the chan already holds fragment index of the message it is reassembling. */
+static bool af_fragment_received(uint32_t chan, int index) {
+    uint32_t word =
+        *(const uint32_t*)(chan + T5_NetchanFragmentMaskOffset + (index >> 5) * 4);
+    return (word >> (index & 31)) & 1;
+}
+
+/**
+ * Reads the header like Netchan_Process does and checks everything the game uses
+ * unchecked: the copy into the fragment buffer, the bit in the 128-bit received mask and
+ * the total that the reassembly copies into the message. Sets reason for
+ * AF_FRAGMENT_BAD.
+ *
+ * Netchan_Process calls MSG_BeginReading before its first read (0x3C7CB0, 0x3C7D94,
+ * confirmed in the disassembly), so the header starts at byte 0 whatever the read
+ * position is. Netchan_Process and a fragmented Netchan_Transmit change the chan's
+ * fragment state. A reset between this check and the game's copy is harmless: it only
+ * lowers the total, the copy's bounds don't depend on it.
+ */
+static FragmentVerdict af_fragment_check(uint32_t chan, uint32_t msg,
+                                         FragmentHeader* header, const char** reason) {
+    uint32_t sequence = 0;
+    for (int i = 0; i < 4; i++) {
+        int b = af_msg_byte(msg, i);
+        if (b < 0) {
+            return AF_FRAGMENT_PASS;  // read as -1, the fragment ack path
+        }
+        sequence = sequence << 8 | (uint32_t)b;
+    }
+    // Bit 30 (ack requested, set by the game's own sender) still copies. The ack path
+    // (bit 29, 0x3C80F4) ignores the header and ORs four whole words from the packet into
+    // the mask (0x3C8150), no index: nothing to check there.
+    if (!(sequence & AF_FRAGMENT_BIT) || (sequence & AF_FRAGMENT_ACK_BIT)) {
+        return AF_FRAGMENT_PASS;
+    }
+
+    int pos = NETCHAN_INT(chan, T5_NetchanSockOffset) == T5_NetchanSockServer ? 6 : 4;
+    header->index = af_msg_byte(msg, pos);
+    header->last = af_msg_byte(msg, pos + 1);
+    header->size = af_msg_short(msg, pos + 2);
+    header->length = af_msg_short(msg, pos + 4);
+    int dataStart = pos + 6;
+    int bufferSize = NETCHAN_INT(chan, T5_NetchanFragmentBufferSizeOffset);
+
+    if (header->index < 0 || header->last < 0 || header->size < 0 || header->length < 0) {
+        *reason = "a negative field";
+        return AF_FRAGMENT_BAD;
+    }
+    // last < 128 also keeps the completion loop (bits 0..last) inside the mask.
+    if (header->last >= T5_NetchanMaxFragments || header->index > header->last) {
+        *reason = "an index outside the fragments";
+        return AF_FRAGMENT_BAD;
+    }
+    // index <= 0x7F and size <= 0x7FFF, the product fits an int. Total: see below.
+    if (header->index * header->size + header->length > bufferSize) {
+        *reason = "a fragment outside the buffer";
+        return AF_FRAGMENT_BAD;
+    }
+    // The game copies from data + read position, bytes past cursize are left from earlier
+    // packets.
+    if (dataStart + header->length > MSG_INT(msg, T5_MsgCursizeOffset)) {
+        *reason = "a length past the packet";
+        return AF_FRAGMENT_BAD;
+    }
+
+    int fragmentSequence = (int)(sequence & T5_NetchanSequenceMask);
+    int chanSequence = NETCHAN_INT(chan, T5_NetchanFragmentSequenceOffset);
+    header->sequence = fragmentSequence;
+    header->chanSequence = chanSequence;
+    // The game doesn't skip a fragment of an older message: it copies it into the newer
+    // one it reassembles (0x3C7E64 only resets for a newer sequence). The older message
+    // can never complete, and a late resend is no attack.
+    if (fragmentSequence < chanSequence) {
+        return AF_FRAGMENT_STALE;
+    }
+    bool newMessage = chanSequence < fragmentSequence;
+    if (!newMessage && af_fragment_received(chan, header->index)) {
+        return AF_FRAGMENT_PASS;  // the game skips the copy and the total
+    }
+    // Every reset of the mask also resets the total (new sequence 0x3C7E78, reassembly
+    // 0x3C81CC, a fragmented Netchan_Transmit 0x3C8928), an ack only sets mask bits: the
+    // total never counts a fragment twice, an honest sender can't exceed it.
+    int total = (newMessage ? 0 : NETCHAN_INT(chan, T5_NetchanFragmentTotalOffset)) +
+                header->length;
+    // The reassembly reads total bytes from the fragment buffer and writes the sequence
+    // and them to the message: 4 + total bytes, it only checks total <= maxsize. The
+    // server's message has maxsize 0x10000 (MSG_Init at 0x39FB7C), so on the host the
+    // 0x800 buffer limits the total, the maxsize only matters on a client.
+    if (total > bufferSize || 4 + total > MSG_INT(msg, T5_MsgMaxsizeOffset)) {
+        *reason = "a reassembled message too large";
+        return AF_FRAGMENT_BAD;
+    }
+    return AF_FRAGMENT_PASS;
+}
+
+/**
+ * Reports a client to the host with the name from its userinfo: on connect the host's
+ * cgame client info doesn't hold this client yet, it's empty or still has the previous
+ * one's name.
+ */
+static void af_report_client(int clientNum, const char* userinfo) {
+    char name[64];
+    userinfo_name(userinfo, name, sizeof(name));
+    host_menu_report_client(clientNum, name, HOST_MENU_REPORT_FREEZE);
+}
+
+/**
+ * Client number of a server netchan, -1 for the client's own netchan or one outside the
+ * client slots.
+ */
+static int af_netchan_client(uint32_t chan) {
+    if (NETCHAN_INT(chan, T5_NetchanSockOffset) != T5_NetchanSockServer || !SV_CLIENTS) {
+        return -1;
+    }
+    int offset = (int)chan - T5_ClientNetchanOffset - SV_CLIENTS;
+    if (offset < 0 || offset % T5_ClientSize != 0) {
+        return -1;
+    }
+    int clientNum = offset / T5_ClientSize;
+    return clientNum < HOST_MENU_MAX_CLIENTS ? clientNum : -1;
+}
+
+/** Writes who sent a fragment on chan, for the log. */
+static void af_fragment_sender(uint32_t chan, int clientNum, char* buffer, size_t size) {
+    if (clientNum >= 0) {
+        snprintf(buffer, size, "client %i", clientNum);
+    } else if (NETCHAN_INT(chan, T5_NetchanSockOffset) == T5_NetchanSockServer) {
+        snprintf(buffer, size, "an unknown client");
+    } else {
+        snprintf(buffer, size, "the host");
+    }
+}
+
+/** Runs on the server thread for client packets, on the main thread for the server's. */
+int Netchan_Process_Hook(void* chan, void* msg) {
+    FragmentHeader header;
+    const char* reason = NULL;
+    FragmentVerdict verdict =
+        af_fragment_check((uint32_t)chan, (uint32_t)msg, &header, &reason);
+    if (verdict == AF_FRAGMENT_PASS) {
+        return Netchan_Process_Trampoline(chan, msg);
+    }
+    if (verdict == AF_FRAGMENT_STALE) {
+#ifdef SILINIUM_DEBUG
+        static uint32_t skippedFragments = 0;
+        uint32_t skipped = af_log_due(&skippedFragments);
+        if (skipped) {
+            char from[24];
+            af_fragment_sender((uint32_t)chan, af_netchan_client((uint32_t)chan), from,
+                               sizeof(from));
+            printf(T5INFO
+                   "Anti-Freeze: skipped a fragment of an older message from %s (%i, now "
+                   "at %i) (%u so far).",
+                   from, header.sequence, header.chanSequence, skipped);
+        }
+#endif
+        return 0;
+    }
+
+    // Own counter: easy to flood, and other drops must not hide it.
+    static uint32_t droppedFragments = 0;
+    int clientNum = af_netchan_client((uint32_t)chan);
+    uint32_t count = af_log_due(&droppedFragments);
+    if (count) {
+        char from[24];
+        af_fragment_sender((uint32_t)chan, clientNum, from, sizeof(from));
+        printf(T5WARNING
+               "Anti-Freeze: dropped a packet fragment from %s (%s: index %i, "
+               "last %i, size %i, length %i) (%u so far).",
+               from, reason, header.index, header.last, header.size, header.length,
+               count);
+    }
+    if (clientNum >= 0) {
+        af_report_client(clientNum,
+                         (const char*)SV_CLIENT(clientNum) + T5_ClientUserinfoOffset);
+    }
+    return 0;
+}
+
 /**
  * af_sanitize_text with the caches when no zone is loading, text as is if the material
  * lookup is broken.
@@ -852,16 +1091,10 @@ bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     return true;
 }
 
-/**
- * Reported with the name from the userinfo: on connect the host's cgame client info
- * doesn't hold this client yet, it's empty or still has the previous one's name.
- */
 static void af_report_name(int clientNum, const char* userinfo) {
     af_report("a text icon in a player name");
     printf(T5WARNING "Anti-Freeze: the name came from client %i.", clientNum);
-    char name[64];
-    userinfo_name(userinfo, name, sizeof(name));
-    host_menu_report_client(clientNum, name, HOST_MENU_REPORT_FREEZE);
+    af_report_client(clientNum, userinfo);
 }
 
 /**
@@ -944,6 +1177,7 @@ int anti_freeze_init() {
     t5nmi(game_strtol);
     t5nmhi(CL_CGameNeedsServerCommand);
     t5nmhi(CL_RelayPacket);
+    t5nmhi(Netchan_Process);
     t5nmhi(AddBaseDrawTextCmd);
     t5nmhi(R_AddCmdDrawConsoleText);
     t5nmhi(SV_UserinfoChanged);
@@ -966,6 +1200,9 @@ int anti_freeze_init() {
         return res;
     }
     if ((res = cs_hook_install(CL_RelayPacket, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    if ((res = cs_hook_install(Netchan_Process, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     // The text filter reads material pointers with sys_dbg_process_read. Without it every

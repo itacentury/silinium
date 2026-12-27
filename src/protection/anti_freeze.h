@@ -3,8 +3,8 @@
 
 /**
  * @file anti_freeze.h
- * @brief Drops server commands and text from other consoles that freeze the game (the
- *        "Freeze PS3" options of RTM tools). MP only.
+ * @brief Drops server commands, packets and text from other consoles that freeze or crash
+ *        the game (the "Freeze PS3" options of RTM tools). MP only.
  */
 
 #include <stdbool.h>
@@ -22,6 +22,7 @@ t5nd(long, game_strtol, (const char* s, char** end, int base));
 
 t5nhd(int, CL_CGameNeedsServerCommand, (int localClientNum, int serverCommandNumber));
 t5nhd(int, CL_RelayPacket, (int localClientNum, void* msg));
+t5nhd(int, Netchan_Process, (void* chan, void* msg));
 t5nhd(void*, AddBaseDrawTextCmd,
       (const char* text, int maxChars, void* font, float x, float y, float w,
        float xScale, float yScale, float rotation, const float* color, int style,

@@ -511,6 +511,39 @@
 // 0x2023500 + 0x3C0 + n * 0x38), "v" and "vt" check theirs (<= 0x11). Returns 1 if handled. Name and first parameter
 // inferred.
 #define T5_CL_RelayPacket 0x1CB160
+// (netchan_t* chan, msg_t* msg), Netchan_Process (name inferred from CoD4): the server (0x3EFA24) and the client
+// (0x1CD7B8) pass every sequenced packet through it, 0 drops the packet. It reads the sequence (4 bytes, the server's
+// netchan, sock 4, then a 2 byte qport), from byte 0: MSG_BeginReading runs first (0x3C7CB0 / 0x3C7D94, confirmed).
+// Bit 31 set and bit 29 (ack) clear is a fragment, bit 30 asks for an ack and still copies; the low 29 bits are the
+// sequence. Then the index and the index of the last fragment (bytes, the completion loop at 0x3C7ED0 needs bits
+// 0..last), fragment size and length (signed shorts). The bit for index is set in a 128-bit received mask (+0xD0, 4
+// words) for any index 0..255, and 0x3C839C copies length bytes from msg data + readcount to fragmentBuffer +
+// index * fragment size (the fragment's own index and size) without any check, a negative length copies ~4 GB and
+// crashes the console.
+// The total (+0x2C) only grows for a fragment whose bit was clear; a fragment older than +0x28 is copied into the newer
+// message (no reset). Total and mask are reset together: for a sequence newer than +0x28 (0x3C7E78), after the
+// reassembly (0x3C81CC) and by a fragmented Netchan_Transmit (0x3C8928), the mask also holds the acks of the own
+// fragments. The ack path (bit 29, 0x3C80F4) ORs four mask words from the packet into +0xD0, no index. The reassembly
+// (0x3C8188) checks total <= maxsize and writes the sequence and total bytes, 4 + total bytes.
+// The game's sender (0x3C69D8) uses fragments of 0x4CE bytes and an outgoing buffer as big as the receiver's
+// fragment buffer. Layouts inferred from Netchan_Setup (0x3C67D8) and the MSG_Read* functions (0x3AFEC8 reads a byte
+// past cursize from splitData, until cursize + splitSize). The server's fragment buffer has 0x800 bytes, the client's
+// 0x10000. The server's netchan is at +0x10 of its client_t (0x3EFA18).
+#define T5_Netchan_Process 0x3C7C18
+#define T5_NetchanSockOffset 0x04
+#define T5_NetchanSockServer 4
+#define T5_NetchanSequenceMask 0x1FFFFFFF
+#define T5_NetchanFragmentSequenceOffset 0x28
+#define T5_NetchanFragmentTotalOffset 0x2C
+#define T5_NetchanFragmentBufferSizeOffset 0x34
+#define T5_NetchanFragmentMaskOffset 0xD0
+#define T5_NetchanMaxFragments 128
+#define T5_ClientNetchanOffset 0x10
+#define T5_MsgDataOffset 0x08
+#define T5_MsgSplitDataOffset 0x0C
+#define T5_MsgMaxsizeOffset 0x10
+#define T5_MsgCursizeOffset 0x14
+#define T5_MsgSplitSizeOffset 0x18
 #define T5_BG_GetNumWeapons 0xC0A68 // *(int*)0xBD8778 + 1, BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked
 // The client side tokenizer. CL_CGameNeedsServerCommand tokenizes with Cmd_TokenizeString, "d" ends it and tokenizes
 // again with Cmd_TokenizeStringWithLimit(text, 3). CG_ExecuteNewServerCommands ends it only when 1 was returned.
