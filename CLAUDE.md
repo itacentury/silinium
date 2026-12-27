@@ -161,5 +161,5 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   6 of 7 pages are used: one more page in either segment is the last that `build.py`
   accepts. Compare its `segment` lines before and after a change. The linker keeps
   unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
-  The debug build (`-O1 -g`) is smaller than release (0x1FDD0 bytes of text, 2 pages);
+  The debug build (`-O1 -g`) has just under 2 pages of text, less than release;
   `-O0` needed 4 code pages and hit the limit. `-g` adds no pages, debug info is not loaded.
