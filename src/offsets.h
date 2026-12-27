@@ -517,8 +517,9 @@
 // Bit 31 set and bit 29 (ack) clear is a fragment, bit 30 asks for an ack and still copies; the low 29 bits are the
 // sequence. Then the index and the index of the last fragment (bytes, the completion loop at 0x3C7ED0 needs bits
 // 0..last), fragment size and length (signed shorts). The bit for index is set in a 128-bit received mask (+0xD0, 4
-// words) for any index 0..255, and 0x3C839C copies length bytes from msg data + readcount to
-// fragmentBuffer + index * fragment size without any check, a negative length copies ~4 GB and crashes the console.
+// words) for any index 0..255, and 0x3C839C copies length bytes from msg data + readcount to fragmentBuffer +
+// index * fragment size (the fragment's own index and size) without any check, a negative length copies ~4 GB and
+// crashes the console.
 // The total (+0x2C, reset with the mask when the sequence is newer than +0x28) only grows for a fragment whose bit was
 // clear. The reassembly (0x3C8188) checks total <= maxsize and writes the sequence and total bytes, 4 + total bytes.
 // The game's sender (0x3C69D8) uses fragments of 0x4CE bytes and an outgoing buffer as big as the receiver's

@@ -812,11 +812,12 @@ static const char* af_fragment_check(uint32_t chan, uint32_t msg,
     if (header->index < 0 || header->last < 0 || header->size < 0 || header->length < 0) {
         return "a negative field";
     }
-    if (header->index >= T5_NetchanMaxFragments || header->index > header->last) {
+    // last < 128 also keeps the completion loop (bits 0..last) inside the mask.
+    if (header->last >= T5_NetchanMaxFragments || header->index > header->last) {
         return "an index outside the fragments";
     }
-    // last <= 0xFF and size <= 0x7FFF, the product fits an int. Covers index * size.
-    if (header->last * header->size + header->length > bufferSize) {
+    // index <= 0x7F and size <= 0x7FFF, the product fits an int. Total: see below.
+    if (header->index * header->size + header->length > bufferSize) {
         return "a fragment outside the buffer";
     }
     // The game copies from data + read position, bytes past cursize are left from earlier
