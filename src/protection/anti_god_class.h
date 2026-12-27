@@ -16,7 +16,6 @@ t5nd(void, player_die,
      (void* self, void* inflictor, void* attacker, int damage, int meansOfDeath,
       int weapon, const float* dir, int hitLoc, int psTimeOffset));
 t5nd(void*, Com_GetServerDObj, (int entnum));
-t5nd(void, RemoveVariable, (unsigned int inst, unsigned int parentId, unsigned int name));
 
 /**
  * Installs the stats hook that fixes godmode/invisible custom classes of clients (MP

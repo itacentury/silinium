@@ -332,7 +332,6 @@ bool anti_god_class_available() { return installed; }
 int anti_god_class_init() {
     t5nmi(player_die);
     t5nmi(Com_GetServerDObj);
-    t5nmi(RemoveVariable);
     t5nmhi(SV_ReceiveStats);
     int err = cs_hook_install(SV_ReceiveStats, CS_HOOK_TYPE_CTR);
     if (err) {

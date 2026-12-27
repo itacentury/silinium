@@ -57,6 +57,7 @@ void script_fields_on_server_scripts_loaded() {
 
 int script_fields_init() {
     t5nmi(FindVariable);
+    t5nmi(RemoveVariable);
     t5nmhi(SL_TransferToCanonicalString);
     return cs_hook_install(SL_TransferToCanonicalString, CS_HOOK_TYPE_CTR);
 }

@@ -34,6 +34,7 @@ typedef enum {
 
 t5nd(unsigned int, FindVariable,
      (unsigned int inst, unsigned int parentId, unsigned int name));
+t5nd(void, RemoveVariable, (unsigned int inst, unsigned int parentId, unsigned int name));
 t5nhd(unsigned int, SL_TransferToCanonicalString,
       (unsigned int inst, unsigned int stringValue));
 
