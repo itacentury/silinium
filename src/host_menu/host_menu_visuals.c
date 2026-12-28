@@ -46,9 +46,9 @@
 // World units.
 #define NEAR_DISTANCE 1.0f
 #define NAME_HEIGHT 70.0f
-#define PLAYER_HEIGHT 70.0f
 #define HEAD_TOP_OFFSET 5.0f  ///< j_head to the top of the box
-#define WEAPON_DROP 15.0f     ///< weapon icon below the origin
+#define BOX_HALF_WIDTH 15.5f
+#define WEAPON_DROP 15.0f  ///< weapon icon below the origin
 #define VIEW_LINE_LENGTH 100.0f
 /** Standing eye height above the origin, from the IW engines (unverified). */
 #define EYE_HEIGHT 60.0f
@@ -56,7 +56,6 @@
 #define DECIMETERS_PER_UNIT 0.254f
 
 // Layout units.
-#define BOX_HEIGHT_PER_HALF_WIDTH 4.5f
 #define NAME_PADDING 2.0f
 #define WEAPON_ICON_WIDTH 45.0f
 #define WEAPON_ICON_HEIGHT 25.0f
@@ -238,8 +237,20 @@ static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {
     }
 }
 
-static void draw_visual_box(ScreenPoint top, ScreenPoint bottom, const float* color) {
-    float halfWidth = (bottom.y - top.y) / BOX_HEIGHT_PER_HALF_WIDTH;
+/**
+ * Upright from the origin to the top of the head. The width doesn't depend on the height,
+ * so the box of a prone player gets low but not narrow.
+ */
+static void draw_visual_box(const float* origin, float headZ, const float* color) {
+    float view[3];
+    world_to_view(origin, view);
+    ScreenPoint top;
+    ScreenPoint bottom;
+    if (!view_to_screen(view, &bottom) ||
+        !world_to_screen_above(origin, headZ + HEAD_TOP_OFFSET - origin[2], &top)) {
+        return;
+    }
+    float halfWidth = BOX_HALF_WIDTH / (CG_TAN_HALF_FOV_X * view[0]) * LAYOUT_WIDTH / 2;
     ScreenPoint topLeft = {top.x - halfWidth, top.y};
     ScreenPoint topRight = {top.x + halfWidth, top.y};
     ScreenPoint bottomLeft = {bottom.x - halfWidth, bottom.y};
@@ -248,6 +259,15 @@ static void draw_visual_box(ScreenPoint top, ScreenPoint bottom, const float* co
     draw_line(bottomLeft, bottomRight, color);
     draw_line(topLeft, bottomLeft, color);
     draw_line(topRight, bottomRight, color);
+}
+
+/** From the bottom center of the screen to the player's feet. */
+static void draw_visual_snap_line(const float* origin, const float* color) {
+    ScreenPoint feet;
+    if (world_to_screen(origin, &feet)) {
+        ScreenPoint screenBottom = {LAYOUT_WIDTH / 2, LAYOUT_HEIGHT};
+        draw_line(screenBottom, feet, color);
+    }
 }
 
 /** From the head along the player's view, with a dot at the far end. */
@@ -282,17 +302,8 @@ static void draw_visual_model(int clientNum, int cent, const unsigned int* tags,
     if (!CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head)) {
         return;
     }
-    ScreenPoint top;
-    ScreenPoint feet;
-    bool feetVisible =
-        world_to_screen_above(head, HEAD_TOP_OFFSET - PLAYER_HEIGHT, &feet);
-    if (visuals->boxes && feetVisible &&
-        world_to_screen_above(head, HEAD_TOP_OFFSET, &top)) {
-        draw_visual_box(top, feet, color);
-    }
-    if (visuals->snapLines && feetVisible) {
-        ScreenPoint screenBottom = {LAYOUT_WIDTH / 2, LAYOUT_HEIGHT};
-        draw_line(screenBottom, feet, color);
+    if (visuals->boxes) {
+        draw_visual_box(CENTITY_ORIGIN(cent), head[2], color);
     }
     if (visuals->viewAngles) {
         draw_visual_view(clientNum, head, color);
@@ -310,8 +321,12 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     if (friendly ? !visuals->friends : !visuals->enemies) {
         return;
     }
+    const float* color = friendly ? friendColor : enemyColor;
     if (tags) {
-        draw_visual_model(clientNum, cent, tags, friendly ? friendColor : enemyColor);
+        draw_visual_model(clientNum, cent, tags, color);
+    }
+    if (visuals->snapLines) {
+        draw_visual_snap_line(CENTITY_ORIGIN(cent), color);
     }
     if (visuals->weapons) {
         draw_visual_weapon(cent);
@@ -339,8 +354,7 @@ static void draw_visuals() {
     // Looked up every frame, a string id may change with the match. That doesn't leak:
     // SL_GetString adds no reference for a user that already holds one (0x5B8448).
     unsigned int tags[BONE_COUNT];
-    bool needsModel =
-        visuals->bones || visuals->boxes || visuals->snapLines || visuals->viewAngles;
+    bool needsModel = visuals->bones || visuals->boxes || visuals->viewAngles;
     for (int i = 0; needsModel && i < BONE_COUNT; i++) {
         tags[i] = SL_GetString(boneTags[i], 0, SCRIPTINSTANCE_SERVER);
     }
