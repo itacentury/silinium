@@ -1,10 +1,13 @@
 #ifndef STATS_FILE_H
 #define STATS_FILE_H
 
+/**
+ * @file stats_file.h
+ * @brief Saved stats in SCRIPTS_PATH "/stats/<name>.bin" (MP only, local stats buffer).
+ */
+
 #include <stdbool.h>
 #include <stdint.h>
-
-// Saved stats in SCRIPTS_PATH "/stats/<name>.bin" (MP only, local stats buffer).
 
 #define STATS_FILE_NAME_MAX 24
 #define STATS_FILE_CLAN_MAX 32           ///< clan tag buffer, NUL included

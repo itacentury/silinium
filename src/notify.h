@@ -1,6 +1,12 @@
 #ifndef NOTIFY_H
 #define NOTIFY_H
 
+/**
+ * @file notify.h
+ * @brief PS3 notifications through webMAN MOD, sent over the game's sys_net imports
+ *        (MP only).
+ */
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
