@@ -60,6 +60,20 @@ typedef struct HostMenuOption {
     void (*valueText)(char* out, int size);  ///< text shown on the right, 0 = none
 } HostMenuOption;
 
+#ifdef SILINIUM_DEBUG
+/** What draw_visuals shows, nothing without a team filter and something to draw. */
+typedef struct HostMenuVisuals {
+    bool enemies;
+    bool friends;
+    bool names;
+    bool bones;
+    bool weapons;
+    bool boxes;
+    bool snapLines;
+    bool viewAngles;
+} HostMenuVisuals;
+#endif
+
 typedef struct HostMenu {
     int current;
     int cursor[HOST_MENU_MAX_MENUS];
@@ -147,6 +161,10 @@ typedef struct HostMenu {
 
     // Host performance.
     bool showPerformance;  ///< performance overlay, see performance.h
+
+#ifdef SILINIUM_DEBUG
+    HostMenuVisuals visuals;
+#endif
 } HostMenu;
 
 extern HostMenu hostMenu;

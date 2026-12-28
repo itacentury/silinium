@@ -501,6 +501,9 @@ int host_menu_ui_init() {
     hostMenu.friendsAsParty = true;
     hostMenu.playersToStart = 4;
     hostMenu.maxPlayers = 12;
+#ifdef SILINIUM_DEBUG
+    init_visuals();
+#endif
 
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,

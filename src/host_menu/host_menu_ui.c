@@ -20,3 +20,4 @@
 #include "host_menu_panel.c"    // panel layout and host_menu_ui_draw (Menu_PaintAll hook)
 #include "host_menu_players.c"  // player list, player modal and kicks
 #include "host_menu_stats.c"    // Save / Load / Delete Stats
+#include "host_menu_visuals.c"  // player visuals of the DEBUG tab, debug builds only

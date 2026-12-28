@@ -263,4 +263,10 @@ static void show_status(const char* text);
 static void draw_status(bool belowBar);
 static bool draw_overlay_bar(bool showPerformance, bool showControls);
 
+#ifdef SILINIUM_DEBUG
+// host_menu_visuals.c
+static void init_visuals();
+static void draw_visuals();
+#endif
+
 #endif /* HOST_MENU_INTERNAL_H */
