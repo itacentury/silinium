@@ -54,6 +54,18 @@ static void set_local_user_name(int controller, const char* name, bool guest) {
     snprintf(LOCAL_USER_NAME(controller), T5_LocalUserNameSize, "%s", name);
 }
 
+/**
+ * The overlay bar shows party_hostname. The game only takes it from the host's member
+ * slot on party events (0x20114C), not during a match. In someone else's lobby it holds
+ * that host's name and stays.
+ */
+static void update_host_name(const char* oldName, const char* name) {
+    const char* hostName = Dvar_GetString("party_hostname");
+    if (hostName && (Dvar_GetBool("sv_running") || strcmp(hostName, oldName) == 0)) {
+        Dvar_SetStringByName("party_hostname", name);
+    }
+}
+
 /** Every signed in player gets the name, or without one their original name back. */
 static void rename_local_users(const char* newName) {
     bool lobbyChanged = false;
@@ -78,6 +90,9 @@ static void rename_local_users(const char* newName) {
                 strcpy(originalNames[i], oldName);
             }
             set_local_user_name(i, name, guest);
+            if (!guest) {
+                update_host_name(oldName, name);
+            }
             lobbyChanged |=
                 rename_local_party_member(T5_LobbyParty, oldName, name, guest);
             gameChanged |= rename_local_party_member(T5_GameParty, oldName, name, guest);
