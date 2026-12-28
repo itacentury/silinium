@@ -1,12 +1,14 @@
 /**
  * @file host_menu_visuals.c
- * @brief Player visuals of the DEBUG tab: names, bones, boxes, weapons and lines.
+ * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons, lines and direction
+ *        arrows of players, equipment and deployed killstreaks.
  *
- * Debug builds only. Draws the players of the current snapshot over the game, from the
+ * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
- * it is client side and reads only what the server sent. Sizes and colors follow the
- * "Visuals Menu" of another menu.
+ * it is client side and reads only what the server sent, except for the killstreaks at
+ * the names: they come from the host's script variables (tools/killstreaks.h). Sizes and
+ * colors follow the "Visuals Menu" of another menu.
  *
  * In split screen the game calls it once per local player. 2D positions then count from
  * the corner of that player's part of the screen, and the renderer's viewport cuts off
@@ -14,17 +16,22 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p.
+ * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed
+ * killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches clients
+ * other than the host, the eye height without a model, that tomahawks on the ground are
+ * left out, and which killstreak a delivery belongs to (with DELIVERY_RADIUS a guess).
  */
 
 #ifdef SILINIUM_DEBUG
 
 #include <ppu_intrinsics.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "host_menu_internal.h"
 #include "party/friend_party.h"
-#include "protection/anti_freeze.h"
+#include "tools/killstreaks.h"
+#include "weapon_defs.h"
 
 #define LOCAL_ENTITIES(localClientNum) (((int*)T5_CgEntities)[localClientNum])
 #define LOCAL_VIEW_SIZE(localClientNum)                                               \
@@ -32,12 +39,16 @@
                     T5_ScreenPlacementViewSizeOffset))
 // Of the local player the visuals are drawn for.
 #define VIEWER_CLIENTNUM (*(int*)(viewer.cg + T5_CgClientNumOffset))
+/** 0 in modes without teams. */
+#define VIEWER_TEAM CG_CLIENT_TEAM(viewer.cg, VIEWER_CLIENTNUM)
 #define VIEWER_CLIENT_NAME(i) ((const char*)(viewer.cg + (i) * 0x5D0 + 0x5DB04))
 #define VIEWER_NEXT_SNAP (*(int*)(viewer.cg + T5_CgNextSnapOffset))
 #define VIEWER_HEALTH (*(int*)(viewer.cg + T5_CgHealthOffset))
 #define VIEWER_TAN_HALF_FOV_X (*(float*)(viewer.cg + T5_CgTanHalfFovXOffset))
 #define VIEWER_TAN_HALF_FOV_Y (*(float*)(viewer.cg + T5_CgTanHalfFovYOffset))
 #define VIEWER_VIEW_ORIGIN ((const float*)(viewer.cg + T5_CgViewOriginOffset))
+#define VIEWER_PLAYER_ORIGIN ((const float*)(viewer.cg + T5_CgPlayerOriginOffset))
+#define VIEWER_PLAYER_VIEW_HEIGHT (*(float*)(viewer.cg + T5_CgPlayerViewHeightOffset))
 #define VIEWER_VIEW_AXIS(i) \
     ((const float*)(viewer.cg + T5_CgViewAxisOffset + (i) * 3 * sizeof(float)))
 #define VIEWER_CLIENT_SKIP(i) (*(int*)(viewer.cg + (i) * 0x5D0 + T5_CgClientSkipOffset))
@@ -45,14 +56,72 @@
     ((const float*)(viewer.cg + (i) * 0x5D0 + T5_CgClientViewAnglesOffset))
 #define VIEWER_ENTITY(i) (viewer.entities + (i) * T5_CEntitySize)
 #define CENTITY_ORIGIN(cent) ((const float*)((cent) + T5_CEntityOriginOffset))
+#define CENTITY_ANGLES(cent) ((const float*)((cent) + T5_CEntityAnglesOffset))
 #define CENTITY_TYPE(cent) (*(uint16_t*)((cent) + T5_CEntityTypeOffset))
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
+#define CENTITY_FLAGS(cent) (*(int*)((cent) + T5_CEntityFlagsOffset))
+#define CENTITY_CLIENT_FLAGS(cent) (*(int*)((cent) + T5_CEntityClientFlagsOffset))
+#define CENTITY_TRAJECTORY_TYPE(cent) \
+    (*(uint8_t*)((cent) + T5_CEntityTrajectoryTypeOffset))
+/** 0 without owner and team, which is also client 0 without a team. */
+#define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
+#define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
+#define CENTITY_TEAM(cent) (CENTITY_OWNER_TEAM(cent) & 3)
+#define CENTITY_VEHICLE(cent) (*(uint8_t*)((cent) + T5_CEntityVehicleOffset))
+#define VEHICLE_DEF_COUNT (*(int*)T5_VehicleDefCount)
+#define VEHICLE_DEF(i) (T5_VehicleDefs + (i) * T5_VehicleDefSize)
+#define VEHICLE_NAME(vehicleDef) ((const char*)((vehicleDef) + T5_VehicleDefNameOffset))
+#define VEHICLE_COMPASS_ICON(vehicleDef) \
+    (*(void**)((vehicleDef) + T5_VehicleDefCompassIconOffset))
+#define CENTITY_MODEL(cent) (*(uint16_t*)((cent) + T5_CEntityModelOffset))
+#define VIEWER_MODEL(i)                                                \
+    (*(int*)(*(int*)T5_CgsArray + viewer.localClientNum * T5_CgsSize + \
+             T5_CgsModelsOffset + (i) * sizeof(int)))
+#define XMODEL_NAME(model) (*(const char**)((model) + T5_XModelNameOffset))
 #define SNAP_NUM_ENTITIES(snap) (*(int*)((snap) + T5_SnapNumEntitiesOffset))
 #define SNAP_ENTITY_NUMBER(snap, i) \
     (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
 #define WEAPON_KILL_ICON(weaponDef) (*(void**)((weaponDef) + T5_WeaponDefKillIconOffset))
 #define WEAPON_KILL_ICON_RATIO(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
+#define WEAPON_HUD_ICON(weaponDef) (*(void**)((weaponDef) + T5_WeaponDefHudIconOffset))
+#define WEAPON_HUD_ICON_RATIO(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefHudIconRatioOffset))
+
+#define WEAPON_EXPLOSION_RADIUS(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefExplosionRadiusOffset))
+#define WEAPON_EXPLOSION_DAMAGE(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefExplosionDamageOffset))
+
+#define WEAPON_EXPLOSION_OUTER_DAMAGE(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefExplosionOuterDamageOffset))
+#define WEAPON_DAMAGE_CONE_ANGLE(weaponDef) \
+    (*(float*)((weaponDef) + T5_WeaponDefDamageConeAngleOffset))
+
+/** The d-pad icon: the kill icon of a killstreak often shows something else. */
+#define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
+#define VARIANT_DPAD_ICON_RATIO(variant) \
+    (*(int*)((variant) + T5_WeaponVariantDpadIconRatioOffset))
+
+/** How the crate models start: _ally, _axis and _boobytrapped in the PC _supplydrop.gsc.
+ */
+#define CARE_PACKAGE_MODEL "mp_supplydrop"
+
+// The planes, from the PC _spyplane.gsc, _airstrike.gsc and _napalm.gsc. The SR-71 has no
+// model of its own.
+#define SPY_PLANE_MODEL "t5_veh_jet_u2"
+#define ROLLING_THUNDER_MODEL "t5_veh_air_b52"
+#define NAPALM_STRIKE_MODEL "t5_veh_jet_f4_gearup"
+
+#define CLAYMORE_WEAPON "claymore_mp"
+#define C4_WEAPON "satchel_charge_mp"
+#define VALKYRIE_WEAPON "m220_tow_mp"
+#define HATCHET_WEAPON "hatchet_mp"
+#define DELIVERY_HELICOPTER "heli_supplydrop_mp"
+// What sets off a claymore: scr_weaponobject_radius and scr_weaponobject_coneangle in the
+// PC _weaponobjects.gsc. The host can change them.
+#define CLAYMORE_RADIUS 192.0f
+#define CLAYMORE_HALF_ANGLE 70.0f
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -65,6 +134,21 @@
 #define BOX_HALF_WIDTH 15.5f
 #define WEAPON_DROP 15.0f  ///< weapon icon below the origin
 #define VIEW_LINE_LENGTH 100.0f
+#define RANGE_SHOW_DISTANCE 800.0f  ///< up to which the range of explosives is drawn
+#define RANGE_HEIGHT 2.0f           ///< above the origin of the explosive
+#define RANGE_STEP_DEGREES 15.0f
+#define DELIVERY_RADIUS 300.0f  ///< a crate lands at most this far from its marker
+#define FULL_HEALTH 100         ///< what the lethal range is for
+// How far a player may look past the viewer and still aim at them: a fixed part for the
+// body and a share of the distance.
+#define AIM_TOLERANCE 40.0f
+#define AIM_TOLERANCE_SHARE 0.05f
+#define AIM_BELOW_EYES 20.0f
+/**
+ * Cosine of 40 degrees, about half of the horizontal view at 16:9 with the default cg_fov
+ * of 65. Zoom and a changed field of view don't count.
+ */
+#define SIGHT_HALF_ANGLE_COS 0.766f
 /**
  * Standing eye height above the origin, from the IW engines (unverified). Without a
  * model.
@@ -77,10 +161,39 @@
 #define NAME_PADDING 2.0f
 #define WEAPON_ICON_WIDTH 45.0f   ///< of a 2:1 or 4:1 icon
 #define WEAPON_ICON_HEIGHT 22.5f  ///< of a 1:1 or 2:1 icon
+#define KILLSTREAK_ICON_HEIGHT 18.0f
 #define VIEW_DOT_SIZE 6.0f
+#define POINTER_SIZE 12.0f
+#define THREAT_SCALE 2.0f  ///< of the icon, label and arrow of a threat
+/**
+ * Leaves out smoke grenades with 20 and flash, concussion and gas grenades with at
+ * most 1. The weakest real explosive is the explosive bolt with 50 (all from the PC
+ * weapon files).
+ */
+#define THREAT_MIN_DAMAGE 25
+#define THREAT_BLINK_US (167 * 1000)
+/** Of the half view, where the arrows to what is outside of it are. */
+#define ARROW_DISTANCE 0.8f
+/** Of the way from an arrow to the center of the view, where its label is. */
+#define ARROW_LABEL_SHIFT 0.08f
+
+#define MAX_DELIVERIES 8
+/** Until the crate is gone: it stays for 90 seconds (PC _supplydrop.gsc). */
+#define DELIVERY_LIFETIME_US (150 * 1000 * 1000)
+/** An entity that was gone for longer may be another one with the same number. */
+#define ENTITY_GAP_US (1000 * 1000)
+/**
+ * Up to which a helicopter without a marker counts as the same one: a killcam shows older
+ * snapshots, which it may be missing from.
+ */
+#define HELICOPTER_GAP_US (30 * 1000 * 1000)
 
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
+static const float warningColor[4] = {1, 1, 0, 1};
+static const float sightColor[4] = {1, 1, 0, 1};
+static const float aimColor[4] = {1, 0.5f, 0, 1};
+static const float warningTextColor[4] = {0, 0, 0, 1};
 static const float boneColor[4] = {1, 1, 1, 0.75f};
 static const float nameBackground[4] = {0, 0, 0, 0.5f};
 
@@ -91,7 +204,19 @@ static struct {
     int entities;  ///< the player's centity_t array
     float width;   ///< of the player's part of the screen, in layout units
     float height;
+    /**
+     * Of the player's body. The view is somewhere else while they steer a rocket or an
+     * RC-XD.
+     */
+    float eyes[3];
 } viewer;
+
+/** Whose an entity is, as seen by the viewer. */
+typedef enum EntitySide {
+    SIDE_FRIENDLY,  ///< the viewer's or their team's
+    SIDE_ENEMY,
+    SIDE_UNKNOWN,
+} EntitySide;
 
 typedef enum VisualBone {
     BONE_HEAD,
@@ -132,11 +257,100 @@ static const uint8_t boneLines[][2] = {
     {BONE_KNEE_RIGHT, BONE_ANKLE_RIGHT},
 };
 
+/** The weapons whose d-pad icon shows what an entity is, unlike its own kill icon. */
+typedef enum DpadIcon {
+    DPAD_ICON_CARE_PACKAGE,
+    DPAD_ICON_ATTACK_HELICOPTER,
+    DPAD_ICON_CHOPPER_GUNNER,
+    DPAD_ICON_GUNSHIP,
+    DPAD_ICON_RC_XD,
+    DPAD_ICON_DOGS,
+    DPAD_ICON_TACTICAL_INSERTION,
+    DPAD_ICON_SPY_PLANE,
+    DPAD_ICON_COUNTER_SPY_PLANE,
+    DPAD_ICON_ROLLING_THUNDER,
+    DPAD_ICON_NAPALM_STRIKE,
+    DPAD_ICON_SENTRY_GUN,
+    DPAD_ICON_SAM_TURRET,
+    DPAD_ICON_COUNT  ///< number of icons, keep last
+} DpadIcon;
+
+/** In the order of DpadIcon. */
+static struct {
+    const char* name;
+    int weapon;  ///< last index found, may be from the previous map
+} dpadIconWeapons[DPAD_ICON_COUNT] = {
+    {"supplydrop_mp"},
+    {"helicopter_comlink_mp"},
+    {"helicopter_gunner_mp"},
+    {"helicopter_player_firstperson_mp"},
+    {"rcbomb_mp"},
+    {"dogs_mp"},
+    {"tactical_insertion_mp"},
+    {"radar_mp"},
+    {"counteruav_mp"},
+    {"airstrike_mp"},
+    {"napalm_mp"},
+    {"autoturret_mp"},
+    {"auto_tow_mp"},
+};
+
+/** The thrown markers, whose weapon is all that tells the deliveries apart. */
+static const struct {
+    const char* weapon;
+    DpadIcon icon;
+} deliveryMarkers[] = {
+    {"supplydrop_mp", DPAD_ICON_CARE_PACKAGE},
+    {"turret_drop_mp", DPAD_ICON_SENTRY_GUN},
+    {"tow_turret_drop_mp", DPAD_ICON_SAM_TURRET},
+};
+
+/**
+ * A delivery whose marker was seen. The helicopter and the crate are the same for all
+ * killstreaks, and the marker is gone a few seconds after the helicopter started.
+ */
+typedef struct Delivery {
+    DpadIcon icon;
+    int marker;     ///< entity number
+    bool assigned;  ///< to a helicopter
+    float position[3];
+    system_time_t thrown;
+    system_time_t seen;  ///< the marker's last frame, 0 for an unused entry
+} Delivery;
+
+typedef struct DeliveryHelicopter {
+    int number;  ///< entity number
+    DpadIcon icon;
+    system_time_t seen;  ///< its last frame, 0 for an unused entry
+} DeliveryHelicopter;
+
+// Per local player, as each has their own snapshots.
+static Delivery deliveries[MAX_LOCAL_CLIENTS][MAX_DELIVERIES];
+static DeliveryHelicopter deliveryHelicopters[MAX_LOCAL_CLIENTS][MAX_DELIVERIES];
+
+/**
+ * The vehicles of the killstreaks. Their weapon doesn't tell them apart: in the PC
+ * vehicle files the helicopter with the care package and the attack helicopter have
+ * cobra_20mm_mp, whose kill icon is that of the chopper gunner.
+ */
+static const struct {
+    const char* vehicle;
+    DpadIcon icon;
+} vehicleIcons[] = {
+    {DELIVERY_HELICOPTER, DPAD_ICON_CARE_PACKAGE},
+    {"heli_ai_mp", DPAD_ICON_ATTACK_HELICOPTER},
+    {"heli_gunner_mp", DPAD_ICON_CHOPPER_GUNNER},
+    {"heli_player_controlled_mp", DPAD_ICON_GUNSHIP},
+    {"heli_player_controlled_firstperson_mp", DPAD_ICON_GUNSHIP},
+    {"rc_car_medium_mp", DPAD_ICON_RC_XD},
+};
+
 static void init_visuals() {
     t5nmi(Com_GetClientDObj);
     t5nmi(CG_DObjGetWorldTagPos);
     t5nmi(R_AddCmdDrawStretchPicRotateXY);
     t5nmi(BG_GetWeaponDef);
+    t5nmi(CG_LocationalTrace);
     t5nmi(AngleVectors);
 }
 
@@ -178,6 +392,37 @@ static bool world_to_screen_above(const float* position, float height, ScreenPoi
     return world_to_screen(raised, out);
 }
 
+static bool is_in_view(const float* position) {
+    ScreenPoint point;
+    return world_to_screen(position, &point) && point.x >= 0 && point.x <= viewer.width &&
+           point.y >= 0 && point.y <= viewer.height;
+}
+
+/**
+ * An arrow near the edge of the view, seen from above: up is ahead, down is behind.
+ *
+ * @return its inner end, for a label
+ */
+static ScreenPoint draw_direction_arrow(const float* position, float size,
+                                        const float* color) {
+    float view[3];
+    world_to_view(position, view);
+    float x = -view[1];
+    float y = -view[0];
+    float length = __fsqrts(x * x + y * y);
+    // Right above or below there is no direction.
+    x = length > 0 ? x / length : 0;
+    y = length > 0 ? y / length : 1;
+    ScreenPoint tip = {(1 + x * ARROW_DISTANCE) * viewer.width / 2,
+                       (1 + y * ARROW_DISTANCE) * viewer.height / 2};
+    ScreenPoint end = {tip.x - x * size, tip.y - y * size};
+    ScreenPoint left = {end.x + y * size / 2, end.y - x * size / 2};
+    ScreenPoint right = {end.x - y * size / 2, end.y + x * size / 2};
+    draw_line(left, tip, color);
+    draw_line(right, tip, color);
+    return end;
+}
+
 /** Moves a point behind the near plane along the line to `other`, onto the plane. */
 static void clip_to_near(float* view, const float* other) {
     if (view[0] >= NEAR_DISTANCE) {
@@ -213,6 +458,81 @@ static void draw_world_line(const float* from, const float* to, const float* col
     draw_view_line(fromView, toView, color);
 }
 
+static float view_distance(const float* target) {
+    const float* view = VIEWER_VIEW_ORIGIN;
+    float offset[3] = {target[0] - view[0], target[1] - view[1], target[2] - view[2]};
+    return __fsqrts(dot_product(offset, offset));
+}
+
+/** A distance in world units as text, like "12.3m". */
+static void format_distance(float distance, char* out, int size) {
+    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
+    snprintf(out, size, "%d.%dm", decimeters / 10, decimeters % 10);
+}
+
+static void draw_label(const char* text, float centerX, float top, float px,
+                       const float* color, const float* background) {
+    float width = small_text_width(text, px);
+    float left = centerX - width / 2;
+    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, px, background,
+                whiteMaterial);
+    draw_small_text(text, left, small_baseline(top, px, px), px, color);
+}
+
+/** Small text on a dark background, one SMALL_TEXT_PX high. */
+static void draw_visual_label(const char* text, float centerX, float top,
+                              const float* color) {
+    draw_label(text, centerX, top, SMALL_TEXT_PX, color, nameBackground);
+}
+
+static float killstreak_icon_width(int variant) {
+    switch (VARIANT_DPAD_ICON_RATIO(variant)) {
+        case T5_WeaponIconRatio2To1:
+            return 2 * KILLSTREAK_ICON_HEIGHT;
+        case T5_WeaponIconRatio4To1:
+            return 4 * KILLSTREAK_ICON_HEIGHT;
+        default:
+            return KILLSTREAK_ICON_HEIGHT;
+    }
+}
+
+/**
+ * The earned killstreaks in a row above bottom, the next one to use on the left. Those
+ * that aren't drawn as an icon are counted behind them ("+2").
+ */
+static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float centerX,
+                                    float bottom) {
+    int variants[KILLSTREAKS_EARNED_MAX];
+    int count = 0;
+    float rowWidth = 0;
+    for (int i = 0; i < killstreaks->earnedCount && i < KILLSTREAKS_EARNED_MAX; i++) {
+        // The copy may be from the previous map, whose weapons had other indices.
+        int variant = weapon_variant(killstreaks->earned[i]);
+        if (variant && VARIANT_DPAD_ICON(variant)) {
+            variants[count++] = variant;
+            rowWidth += killstreak_icon_width(variant);
+        }
+    }
+    int others = killstreaks->earnedCount - count;
+    char othersText[8] = "";
+    float othersWidth = 0;
+    if (others > 0) {
+        snprintf(othersText, sizeof(othersText), "+%d", others);
+        othersWidth = small_text_width(othersText, SMALL_TEXT_PX) + 2 * NAME_PADDING;
+    }
+    float left = centerX - (rowWidth + othersWidth) / 2;
+    for (int i = 0; i < count; i++) {
+        float width = killstreak_icon_width(variants[i]);
+        draw_shader(left, bottom - KILLSTREAK_ICON_HEIGHT, width, KILLSTREAK_ICON_HEIGHT,
+                    white, VARIANT_DPAD_ICON(variants[i]));
+        left += width;
+    }
+    if (others > 0) {
+        float top = bottom - (KILLSTREAK_ICON_HEIGHT + SMALL_TEXT_PX) / 2;
+        draw_visual_label(othersText, left + othersWidth / 2, top, white);
+    }
+}
+
 /**
  * On top of the box, so it follows a crouching or prone player.
  *
@@ -220,52 +540,91 @@ static void draw_world_line(const float* from, const float* to, const float* col
  */
 static void draw_visual_name(int clientNum, const float* origin, const float* head) {
     float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
-    float eyeZ = head ? head[2] : origin[2] + EYE_HEIGHT;
     ScreenPoint point;
     if (!world_to_screen_above(origin, height, &point)) {
         return;
     }
-    const float* view = VIEWER_VIEW_ORIGIN;
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
-    const float* target = head ? head : origin;
-    float offset[3] = {target[0] - view[0], target[1] - view[1], eyeZ - view[2]};
-    float distance = __fsqrts(dot_product(offset, offset));
-    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
+    float eyes[3] = {origin[0], origin[1], origin[2] + EYE_HEIGHT};
+    char distance[16];
+    format_distance(view_distance(head ? head : eyes), distance, sizeof(distance));
 
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
                       sizeof(name));
-    char text[CLIENT_NAME_SIZE + 20];
-    snprintf(text, sizeof(text), "%s [%d.%dm]", name, decimeters / 10, decimeters % 10);
-
-    float width = small_text_width(text, SMALL_TEXT_PX);
-    float left = point.x - width / 2;
+    const PlayerKillstreaks* killstreaks = killstreaks_of(clientNum);
+    char text[CLIENT_NAME_SIZE + 24];
+    snprintf(text, sizeof(text), "%s [%s]", name, distance);
     float top = point.y - SMALL_TEXT_PX;
-    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, SMALL_TEXT_PX,
-                nameBackground, whiteMaterial);
-    draw_small_text(text, left, small_baseline(top, SMALL_TEXT_PX, SMALL_TEXT_PX),
-                    SMALL_TEXT_PX, white);
+    draw_visual_label(text, point.x, top, white);
+    if (killstreaks) {
+        draw_earned_killstreaks(killstreaks, point.x, top);
+    }
 }
 
-static void draw_visual_weapon(int cent) {
-    int weapon = CENTITY_WEAPON(cent);
-    ScreenPoint point;
-    if (!weapon || weapon >= BG_GetNumWeapons() ||
-        !world_to_screen_above(CENTITY_ORIGIN(cent), -WEAPON_DROP, &point)) {
-        return;
-    }
-    int weaponDef = BG_GetWeaponDef(weapon);
-    void* icon = weaponDef ? WEAPON_KILL_ICON(weaponDef) : 0;
+/** @return the WeaponDef, 0 for an invalid weapon */
+static int weapon_def(int weapon) {
+    // BG_GetWeaponDef reads through the variant without a check.
+    return weapon_variant(weapon) ? BG_GetWeaponDef(weapon) : 0;
+}
+
+/**
+ * An icon centered below the point.
+ *
+ * @param icon may be NULL
+ * @param ratio T5_WeaponIconRatio*
+ * @return its height, 0 without an icon
+ */
+static float draw_ratio_icon(void* icon, int ratio, ScreenPoint top, float scale) {
     if (!icon) {
-        return;
+        return 0;
     }
     // The sizes relate like those of the kill feed.
-    int ratio = WEAPON_KILL_ICON_RATIO(weaponDef);
     float width =
         ratio == T5_WeaponIconRatio1To1 ? WEAPON_ICON_HEIGHT : WEAPON_ICON_WIDTH;
     float height =
         ratio == T5_WeaponIconRatio4To1 ? WEAPON_ICON_WIDTH / 4 : WEAPON_ICON_HEIGHT;
-    draw_shader(point.x - width / 2, point.y, width, height, white, icon);
+    width *= scale;
+    height *= scale;
+    draw_shader(top.x - width / 2, top.y, width, height, white, icon);
+    return height;
+}
+
+/** draw_ratio_icon with the kill icon of a weapon, which may be invalid. */
+static float draw_weapon_icon(int weapon, ScreenPoint top, float scale) {
+    int weaponDef = weapon_def(weapon);
+    return weaponDef ? draw_ratio_icon(WEAPON_KILL_ICON(weaponDef),
+                                       WEAPON_KILL_ICON_RATIO(weaponDef), top, scale)
+                     : 0;
+}
+
+/** draw_ratio_icon with the HUD icon of a weapon, which may be invalid. */
+static float draw_weapon_hud_icon(int weapon, ScreenPoint top, float scale) {
+    int weaponDef = weapon_def(weapon);
+    return weaponDef ? draw_ratio_icon(WEAPON_HUD_ICON(weaponDef),
+                                       WEAPON_HUD_ICON_RATIO(weaponDef), top, scale)
+                     : 0;
+}
+
+/** draw_ratio_icon with the d-pad icon of a weapon, which may be invalid. */
+static float draw_weapon_dpad_icon(int weapon, ScreenPoint top, float scale) {
+    int variant = weapon_variant(weapon);
+    return variant ? draw_ratio_icon(VARIANT_DPAD_ICON(variant),
+                                     VARIANT_DPAD_ICON_RATIO(variant), top, scale)
+                   : 0;
+}
+
+static float draw_dpad_icon(DpadIcon icon, ScreenPoint top) {
+    int weapon = find_weapon(dpadIconWeapons[icon].name, dpadIconWeapons[icon].weapon);
+    dpadIconWeapons[icon].weapon = weapon;
+    return draw_weapon_dpad_icon(weapon, top, 1);
+}
+
+static void draw_visual_weapon(int cent) {
+    ScreenPoint point;
+    if (world_to_screen_above(CENTITY_ORIGIN(cent), -WEAPON_DROP, &point)) {
+        draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
+    }
 }
 
 static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {
@@ -333,6 +692,62 @@ static void draw_visual_view(int clientNum, const float* head, const float* colo
     }
 }
 
+/** Whether nothing solid is between two points. Players don't block it. */
+static bool has_line_of_sight(const float* from, const float* to) {
+    uint8_t results[T5_TraceResultsSize] __attribute__((aligned(16))) = {0};
+    CG_LocationalTrace(results, from, to, T5_EntityNumNone, T5_TraceSightMask, 0, 0);
+    return *(float*)(results + T5_TraceFractionOffset) >= 1;
+}
+
+/** Whether a player looks in the direction of the viewer, also through walls. */
+static bool is_aiming_at_viewer(int clientNum, const float* head) {
+    const float* eyes = viewer.eyes;
+    float offset[3] = {eyes[0] - head[0], eyes[1] - head[1],
+                       eyes[2] - AIM_BELOW_EYES - head[2]};
+    float forward[3];
+    AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
+    float along = dot_product(offset, forward);
+    if (along <= 0) {
+        return false;
+    }
+    float distanceSquared = dot_product(offset, offset);
+    float tolerance = AIM_TOLERANCE + AIM_TOLERANCE_SHARE * __fsqrts(distanceSquared);
+    return distanceSquared - along * along < tolerance * tolerance;
+}
+
+/** Whether the viewer is in a player's field of view, also through walls. */
+static bool is_facing_viewer(int clientNum, const float* head) {
+    const float* eyes = viewer.eyes;
+    float offset[3] = {eyes[0] - head[0], eyes[1] - head[1], eyes[2] - head[2]};
+    float forward[3];
+    AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
+    return dot_product(offset, forward) >=
+           SIGHT_HALF_ANGLE_COS * __fsqrts(dot_product(offset, offset));
+}
+
+/**
+ * Orange for an enemy who aims at the viewer, yellow if one of the two sees the other.
+ * The angles are checked first, they are cheaper than a trace.
+ *
+ * @param chest NULL if the model has no such bone
+ */
+static const float* enemy_sight_color(int clientNum, const float* head,
+                                      const float* chest) {
+    bool aiming = is_aiming_at_viewer(clientNum, head);
+    if ((aiming || is_facing_viewer(clientNum, head)) &&
+        has_line_of_sight(head, viewer.eyes)) {
+        return aiming ? aimColor : sightColor;
+    }
+    if (is_in_view(head) && has_line_of_sight(VIEWER_VIEW_ORIGIN, head)) {
+        return sightColor;
+    }
+    // The viewer may see the body of an enemy whose head is covered.
+    if (chest && is_in_view(chest) && has_line_of_sight(VIEWER_VIEW_ORIGIN, chest)) {
+        return sightColor;
+    }
+    return enemyColor;
+}
+
 static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     int cent = VIEWER_ENTITY(clientNum);
@@ -349,6 +764,11 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
+    if (!teammate && hasHead) {
+        float chest[3];
+        bool hasChest = CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_SPINE], chest);
+        color = enemy_sight_color(clientNum, head, hasChest ? chest : 0);
+    }
     if (dobj) {
         draw_visual_bones(cent, dobj, tags);
     }
@@ -356,9 +776,584 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
         draw_visual_box(origin, head[2], color);
         draw_visual_view(clientNum, head, color);
     }
+    float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
+    if (!is_in_view(body)) {
+        draw_direction_arrow(body, POINTER_SIZE, color);
+    }
     draw_visual_snap_line(origin, color);
     draw_visual_weapon(cent);
     draw_visual_name(clientNum, origin, hasHead ? head : 0);
+}
+
+/**
+ * Whether nobody is known to own the entity. Only with teams: without them 0 is what
+ * client 0 owns. The scripts set a team there as well, so a missile that no player fired
+ * can't be told from one of client 0.
+ *
+ * Flash, concussion, smoke and gas grenades never have an owner or a team, whoever threw
+ * them: the game doesn't set them for thrown grenades (0x2F5518) and the PC _weapons.gsc
+ * only for frags and semtex. Without teams they look like those of client 0.
+ */
+static bool is_ownerless(int cent) { return VIEWER_TEAM && !CENTITY_OWNER_TEAM(cent); }
+
+/** Whether the entity has a team that says more than its owner. */
+static bool has_team(int cent) { return VIEWER_TEAM && CENTITY_TEAM(cent); }
+
+/** Owner 0 with another team is not client 0 but no player at all. */
+static bool is_own_entity(int cent) {
+    return !is_ownerless(cent) && CENTITY_OWNER(cent) == VIEWER_CLIENTNUM &&
+           (!has_team(cent) || CENTITY_TEAM(cent) == VIEWER_TEAM);
+}
+
+/**
+ * The team decides if it is set: a missile that no player fired and an entity after
+ * clearentityowner (0x613478) have one, but the owner reads as client 0. The owner is for
+ * entities without a team, setowner doesn't set it.
+ */
+static EntitySide entity_side(int cent) {
+    if (is_ownerless(cent)) {
+        return SIDE_UNKNOWN;
+    }
+    if (has_team(cent)) {
+        return CENTITY_TEAM(cent) == VIEWER_TEAM ? SIDE_FRIENDLY : SIDE_ENEMY;
+    }
+    int owner = CENTITY_OWNER(cent);
+    bool friendly = is_own_entity(cent) || (owner < HOST_MENU_MAX_CLIENTS &&
+                                            friend_party_is_teammate(viewer.cg, owner));
+    return friendly ? SIDE_FRIENDLY : SIDE_ENEMY;
+}
+
+/** The distance from a point to the viewer's body, the line from the eyes to the feet. */
+static float body_distance(const float* position) {
+    const float* eyes = viewer.eyes;
+    float feet = VIEWER_PLAYER_ORIGIN[2];
+    // At the height of the body only the horizontal distance counts.
+    float height = 0;
+    if (position[2] > eyes[2]) {
+        height = position[2] - eyes[2];
+    } else if (position[2] < feet) {
+        height = feet - position[2];
+    }
+    float offset[3] = {position[0] - eyes[0], position[1] - eyes[1], height};
+    return __fsqrts(dot_product(offset, offset));
+}
+
+/**
+ * Whether explosives of teammates hurt the viewer. ui_friendlyfire is scr_team_fftype for
+ * the clients (PC _serversettings.gsc, unverified that it reaches them): 1 is on, 2 hurts
+ * only the attacker, 3 hurts both.
+ */
+static bool is_friendly_fire_on() {
+    const char* type = Dvar_GetString("ui_friendlyfire");
+    return type && (*type == '1' || *type == '3');
+}
+
+/**
+ * Whether the viewer is in the range of an explosive that can hurt them: their own ones
+ * can as well, those of their team only with friendly fire. Claymores and C4 of their
+ * side don't count, next to them the warning would never end.
+ */
+static bool is_threat(int cent) {
+    if (CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
+        return false;
+    }
+    int weapon = CENTITY_WEAPON(cent);
+    if (entity_side(cent) == SIDE_FRIENDLY) {
+        bool planted = is_weapon_named(weapon, CLAYMORE_WEAPON) ||
+                       is_weapon_named(weapon, C4_WEAPON);
+        if (planted || (!is_own_entity(cent) && !is_friendly_fire_on())) {
+            return false;
+        }
+    }
+    int weaponDef = weapon_def(weapon);
+    return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) >= THREAT_MIN_DAMAGE &&
+           body_distance(CENTITY_ORIGIN(cent)) <= WEAPON_EXPLOSION_RADIUS(weaponDef);
+}
+
+/** To the viewer's body for a threat, which may be far from a remote view. */
+static float entity_distance(int cent) {
+    const float* origin = CENTITY_ORIGIN(cent);
+    return is_threat(cent) ? body_distance(origin) : view_distance(origin);
+}
+
+static const float* entity_color(int cent) {
+    switch (entity_side(cent)) {
+        case SIDE_FRIENDLY:
+            return teammateColor;
+        case SIDE_ENEMY:
+            return enemyColor;
+        default:
+            return white;
+    }
+}
+
+/**
+ * An unknown side is shown with either option, so nothing is missing unnoticed, and so is
+ * a threat.
+ */
+static bool is_entity_shown(int cent) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    if (is_threat(cent)) {
+        return true;
+    }
+    switch (entity_side(cent)) {
+        case SIDE_FRIENDLY:
+            return visuals->teammates;
+        case SIDE_ENEMY:
+            return visuals->enemies;
+        default:
+            return visuals->teammates || visuals->enemies;
+    }
+}
+
+/** Switches the colors of the threats, all at the same time. */
+static bool is_blink_on() { return frameTime / THREAT_BLINK_US % 2 == 0; }
+
+/** A label in the color of the entity's side, or a large blinking one for a threat. */
+static void draw_entity_label(int cent, const char* text, float centerX, float top) {
+    if (!is_threat(cent)) {
+        draw_visual_label(text, centerX, top, entity_color(cent));
+        return;
+    }
+    char warning[72];
+    snprintf(warning, sizeof(warning), "! %s", text);
+    bool on = is_blink_on();
+    draw_label(warning, centerX, top, THREAT_SCALE * SMALL_TEXT_PX,
+               on ? warningTextColor : warningColor, on ? warningColor : nameBackground);
+}
+
+/** The distance to the entity below its icon. */
+static void draw_icon_distance(int cent, ScreenPoint point, float iconHeight) {
+    char distance[16];
+    format_distance(entity_distance(cent), distance, sizeof(distance));
+    draw_entity_label(cent, distance, point.x, point.y + iconHeight);
+}
+
+/** For a threat outside the view, which has no icon to highlight. */
+static void draw_threat_arrow(int cent) {
+    ScreenPoint end =
+        draw_direction_arrow(CENTITY_ORIGIN(cent), THREAT_SCALE * POINTER_SIZE,
+                             is_blink_on() ? warningColor : white);
+    // Toward the center of the view, so the label doesn't cover the arrow.
+    end.x += (viewer.width / 2 - end.x) * ARROW_LABEL_SHIFT;
+    end.y += (viewer.height / 2 - end.y) * ARROW_LABEL_SHIFT;
+    draw_icon_distance(cent, end, -THREAT_SCALE * SMALL_TEXT_PX / 2);
+}
+
+/** For entities without an icon: "name [12.3m]". */
+static void draw_named_entity(int cent, const char* name) {
+    ScreenPoint point;
+    if (!name || !*name || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
+    char distance[16];
+    format_distance(entity_distance(cent), distance, sizeof(distance));
+    char text[64];
+    snprintf(text, sizeof(text), "%s [%s]", name, distance);
+    draw_entity_label(cent, text, point.x, point.y);
+}
+
+/** For entities without a weapon: the icon, or the name if it is missing. */
+static void draw_dpad_entity(int cent, DpadIcon icon, const char* name) {
+    ScreenPoint point;
+    if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
+    float iconHeight = draw_dpad_icon(icon, point);
+    if (iconHeight > 0) {
+        draw_icon_distance(cent, point, iconHeight);
+    } else {
+        draw_named_entity(cent, name);
+    }
+}
+
+/**
+ * The kill icon of the entity's weapon, else its HUD icon (the flash grenade), else the
+ * weapon's internal name. A Valkyrie rocket has its d-pad icon, like the other
+ * killstreaks.
+ */
+static void draw_weapon_entity(int cent) {
+    ScreenPoint point;
+    if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
+    int weapon = CENTITY_WEAPON(cent);
+    float scale = is_threat(cent) ? THREAT_SCALE : 1;
+    float iconHeight = is_weapon_named(weapon, VALKYRIE_WEAPON)
+                           ? draw_weapon_dpad_icon(weapon, point, scale)
+                           : 0;
+    if (iconHeight <= 0) {
+        iconHeight = draw_weapon_icon(weapon, point, scale);
+    }
+    if (iconHeight <= 0) {
+        iconHeight = draw_weapon_hud_icon(weapon, point, scale);
+    }
+    if (iconHeight > 0) {
+        draw_icon_distance(cent, point, iconHeight);
+        return;
+    }
+    int variant = weapon_variant(weapon);
+    draw_named_entity(cent, variant ? WEAPON_VARIANT_NAME(variant) : 0);
+}
+
+/** The icon of a killstreak's vehicle, DPAD_ICON_COUNT for another one. */
+static DpadIcon vehicle_icon(int vehicleDef) {
+    for (int i = 0; i < sizeof(vehicleIcons) / sizeof(*vehicleIcons); i++) {
+        if (strcmp(VEHICLE_NAME(vehicleDef), vehicleIcons[i].vehicle) == 0) {
+            return vehicleIcons[i].icon;
+        }
+    }
+    return DPAD_ICON_COUNT;
+}
+
+/** 0 without one. */
+static int entity_vehicle_def(int cent) {
+    int index = CENTITY_VEHICLE(cent);
+    return index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
+}
+
+static bool is_delivery_helicopter(int cent) {
+    int vehicleDef =
+        CENTITY_TYPE(cent) == T5_EntityTypeHelicopter ? entity_vehicle_def(cent) : 0;
+    return vehicleDef && strcmp(VEHICLE_NAME(vehicleDef), DELIVERY_HELICOPTER) == 0;
+}
+
+/** The icon of a marker's killstreak, DPAD_ICON_COUNT for anything else. */
+static DpadIcon marker_icon(int cent) {
+    if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        for (int i = 0; i < sizeof(deliveryMarkers) / sizeof(*deliveryMarkers); i++) {
+            if (is_weapon_named(CENTITY_WEAPON(cent), deliveryMarkers[i].weapon)) {
+                return deliveryMarkers[i].icon;
+            }
+        }
+    }
+    return DPAD_ICON_COUNT;
+}
+
+/** The entry of a marker, or the longest unseen one, reset for it. */
+static Delivery* marker_delivery(int number, DpadIcon icon) {
+    Delivery* list = deliveries[viewer.localClientNum];
+    Delivery* oldest = list;
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        Delivery* delivery = &list[i];
+        if (delivery->seen && delivery->marker == number && delivery->icon == icon &&
+            frameTime - delivery->seen < ENTITY_GAP_US) {
+            return delivery;
+        }
+        if (delivery->seen < oldest->seen) {
+            oldest = delivery;
+        }
+    }
+    memset(oldest, 0, sizeof(*oldest));
+    oldest->icon = icon;
+    oldest->marker = number;
+    oldest->thrown = frameTime;
+    return oldest;
+}
+
+/** The entry of a delivery's helicopter, NULL if it wasn't seen yet. */
+static DeliveryHelicopter* known_helicopter(int number) {
+    DeliveryHelicopter* list = deliveryHelicopters[viewer.localClientNum];
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (list[i].seen && list[i].number == number) {
+            return &list[i];
+        }
+    }
+    return 0;
+}
+
+/** The first thrown marker that is there and has no helicopter, NULL without one. */
+static Delivery* waiting_delivery() {
+    Delivery* list = deliveries[viewer.localClientNum];
+    Delivery* first = 0;
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (list[i].seen == frameTime && !list[i].assigned &&
+            (!first || list[i].thrown < first->thrown)) {
+            first = &list[i];
+        }
+    }
+    return first;
+}
+
+/**
+ * The helicopter starts once its marker lies still, so a new one belongs to the marker
+ * that waits for one. Without one it keeps the icon of the care package, so it doesn't
+ * take a marker thrown later.
+ */
+static void track_helicopter(int number) {
+    DeliveryHelicopter* list = deliveryHelicopters[viewer.localClientNum];
+    DeliveryHelicopter* helicopter = known_helicopter(number);
+    system_time_t gap = helicopter ? frameTime - helicopter->seen : 0;
+    if (!helicopter) {
+        helicopter = list;
+        for (int i = 1; i < MAX_DELIVERIES; i++) {
+            if (list[i].seen < helicopter->seen) {
+                helicopter = &list[i];
+            }
+        }
+    }
+    bool isNew = helicopter->number != number || gap > HELICOPTER_GAP_US;
+    helicopter->number = number;
+    helicopter->seen = frameTime;
+    if (!isNew && gap <= ENTITY_GAP_US) {
+        return;
+    }
+    Delivery* delivery = waiting_delivery();
+    if (delivery) {
+        delivery->assigned = true;
+        helicopter->icon = delivery->icon;
+    } else if (isNew) {
+        helicopter->icon = DPAD_ICON_CARE_PACKAGE;
+    }
+}
+
+/** The icon for the helicopter of a delivery. */
+static DpadIcon helicopter_icon(int cent) {
+    const DeliveryHelicopter* helicopter =
+        known_helicopter((cent - viewer.entities) / T5_CEntitySize);
+    return helicopter ? helicopter->icon : DPAD_ICON_CARE_PACKAGE;
+}
+
+/** The icon for a crate: that of the closest marker, whatever its height. */
+static DpadIcon crate_icon(int cent) {
+    const float* origin = CENTITY_ORIGIN(cent);
+    const Delivery* list = deliveries[viewer.localClientNum];
+    DpadIcon icon = DPAD_ICON_CARE_PACKAGE;
+    float closest = DELIVERY_RADIUS * DELIVERY_RADIUS;
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (!list[i].seen || frameTime - list[i].seen > DELIVERY_LIFETIME_US) {
+            continue;
+        }
+        float offset[3] = {origin[0] - list[i].position[0],
+                           origin[1] - list[i].position[1], 0};
+        float distance = dot_product(offset, offset);
+        if (distance < closest) {
+            closest = distance;
+            icon = list[i].icon;
+        }
+    }
+    return icon;
+}
+
+/** Whether no player steers the vehicle or sits in it. */
+static bool flies_on_its_own(DpadIcon vehicleIcon) {
+    return vehicleIcon == DPAD_ICON_ATTACK_HELICOPTER ||
+           vehicleIcon == DPAD_ICON_CARE_PACKAGE;
+}
+
+/**
+ * The d-pad icon of the vehicle's killstreak. For other vehicles the kill icon of its
+ * weapon, else its compass icon, else its internal name.
+ * Own vehicles that don't fly on their own are left out: the icon would cover the view
+ * while steering one.
+ */
+static void draw_vehicle(int cent) {
+    int vehicleDef = entity_vehicle_def(cent);
+    DpadIcon dpadIcon = vehicleDef ? vehicle_icon(vehicleDef) : DPAD_ICON_COUNT;
+    ScreenPoint point;
+    if ((is_own_entity(cent) && !flies_on_its_own(dpadIcon)) ||
+        !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
+    if (is_delivery_helicopter(cent)) {
+        dpadIcon = helicopter_icon(cent);
+    }
+    float iconHeight = dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point) : 0;
+    if (iconHeight <= 0) {
+        iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
+    }
+    if (iconHeight <= 0 && vehicleDef) {
+        void* icon = VEHICLE_COMPASS_ICON(vehicleDef);
+        if (!icon) {
+            draw_named_entity(cent, VEHICLE_NAME(vehicleDef));
+            return;
+        }
+        iconHeight = WEAPON_ICON_HEIGHT;
+        draw_shader(point.x - iconHeight / 2, point.y, iconHeight, iconHeight, white,
+                    icon);
+    }
+    if (iconHeight > 0) {
+        draw_icon_distance(cent, point, iconHeight);
+    }
+}
+
+/**
+ * The scripts replace the thrown tactical insertion with a script_model, which has no
+ * weapon. Vehicles use the same client flag for something else, but have another type.
+ */
+static bool is_tactical_insertion(int cent) {
+    return CENTITY_TYPE(cent) == T5_EntityTypeScriptMover && CENTITY_OWNER_TEAM(cent) &&
+           (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagTacticalInsertion));
+}
+
+/** The point at an angle on a flat circle around the center. */
+static void circle_point(const float* center, float yaw, float radius, float* out) {
+    // Saves linking sin and cos.
+    float angles[3] = {0, yaw, 0};
+    float forward[3];
+    AngleVectors(angles, forward, 0, 0);
+    out[0] = center[0] + forward[0] * radius;
+    out[1] = center[1] + forward[1] * radius;
+    out[2] = center[2];
+}
+
+/** A flat circle in the world, or a sector of it if halfAngle is less than 180. */
+static void draw_range(const float* center, float yaw, float halfAngle, float radius,
+                       const float* color) {
+    int steps = (int)(2 * halfAngle / RANGE_STEP_DEGREES + 0.5f);
+    float previous[3];
+    circle_point(center, yaw - halfAngle, radius, previous);
+    if (halfAngle < 180) {
+        draw_world_line(center, previous, color);
+    }
+    for (int i = 1; i <= steps; i++) {
+        float next[3];
+        circle_point(center, yaw - halfAngle + 2 * halfAngle * i / steps, radius, next);
+        draw_world_line(previous, next, color);
+        memcpy(previous, next, sizeof(previous));
+    }
+    if (halfAngle < 180) {
+        draw_world_line(previous, center, color);
+    }
+}
+
+/**
+ * Up to where an explosion kills a player with full health, 0 if it never does. Too small
+ * for Hardcore, where players have 30 health.
+ */
+static float lethal_radius(int weaponDef) {
+    float radius = WEAPON_EXPLOSION_RADIUS(weaponDef);
+    int inner = WEAPON_EXPLOSION_DAMAGE(weaponDef);
+    int outer = WEAPON_EXPLOSION_OUTER_DAMAGE(weaponDef);
+    if (inner < FULL_HEALTH) {
+        return 0;
+    }
+    return outer >= FULL_HEALTH ? radius
+                                : radius * (inner - FULL_HEALTH) / (inner - outer);
+}
+
+/**
+ * In the color of the side where a claymore is set off, or where C4 does damage: only its
+ * owner sets it off. In yellow where they kill.
+ */
+static void draw_explosive_range(int cent) {
+    int weapon = CENTITY_WEAPON(cent);
+    bool claymore = is_weapon_named(weapon, CLAYMORE_WEAPON);
+    int weaponDef = weapon_def(weapon);
+    const float* origin = CENTITY_ORIGIN(cent);
+    if ((!claymore && !is_weapon_named(weapon, C4_WEAPON)) || !weaponDef ||
+        view_distance(origin) > RANGE_SHOW_DISTANCE) {
+        return;
+    }
+    float center[3] = {origin[0], origin[1], origin[2] + RANGE_HEIGHT};
+    float yaw = CENTITY_ANGLES(cent)[1];
+    draw_range(center, yaw, claymore ? CLAYMORE_HALF_ANGLE : 180,
+               claymore ? CLAYMORE_RADIUS : WEAPON_EXPLOSION_RADIUS(weaponDef),
+               entity_color(cent));
+    float lethal = lethal_radius(weaponDef);
+    float cone = WEAPON_DAMAGE_CONE_ANGLE(weaponDef);
+    if (lethal > 0 && cone > 0) {
+        draw_range(center, yaw, cone < 180 ? cone : 180, lethal, warningColor);
+    }
+}
+
+static void draw_equipment(int cent) {
+    if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        draw_explosive_range(cent);
+        if (is_threat(cent) && !is_in_view(CENTITY_ORIGIN(cent))) {
+            draw_threat_arrow(cent);
+            return;
+        }
+        draw_weapon_entity(cent);
+    } else if (is_tactical_insertion(cent)) {
+        draw_dpad_entity(cent, DPAD_ICON_TACTICAL_INSERTION, "Tac Insert");
+    }
+}
+
+/** The name of the entity's model, "" without one. Only for a script_model or a plane. */
+static const char* entity_model_name(int cent) {
+    int index = CENTITY_MODEL(cent);
+    if (index <= 0 || index >= T5_CgsModelCount || !*(int*)T5_CgsArray) {
+        return "";
+    }
+    int model = VIEWER_MODEL(index);
+    const char* name = model ? XMODEL_NAME(model) : 0;
+    return name ? name : "";
+}
+
+/**
+ * The crate and the spy planes, which only their model tells from any other script_model.
+ * In team modes the scripts show a spy plane only to the other team.
+ */
+static void draw_model_killstreak(int cent) {
+    const char* model = entity_model_name(cent);
+    if (strncmp(model, CARE_PACKAGE_MODEL, sizeof(CARE_PACKAGE_MODEL) - 1) == 0) {
+        draw_dpad_entity(cent, crate_icon(cent), "Care Package");
+    } else if (strcmp(model, SPY_PLANE_MODEL) == 0) {
+        if (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagCounterUav)) {
+            draw_dpad_entity(cent, DPAD_ICON_COUNTER_SPY_PLANE, "Counter-Spy Plane");
+        } else {
+            draw_dpad_entity(cent, DPAD_ICON_SPY_PLANE, "Spy Plane");
+        }
+    }
+}
+
+static void draw_bomber(int cent) {
+    const char* model = entity_model_name(cent);
+    if (strcmp(model, ROLLING_THUNDER_MODEL) == 0) {
+        draw_dpad_entity(cent, DPAD_ICON_ROLLING_THUNDER, "Rolling Thunder");
+    } else if (strcmp(model, NAPALM_STRIKE_MODEL) == 0) {
+        draw_dpad_entity(cent, DPAD_ICON_NAPALM_STRIKE, "Napalm Strike");
+    }
+}
+
+static void draw_deployed_killstreak(int cent) {
+    switch (CENTITY_TYPE(cent)) {
+        case T5_EntityTypeTurret:
+            // Their kill icon is the d-pad icon of the killstreak (PC weapon files).
+            draw_weapon_entity(cent);
+            break;
+        case T5_EntityTypeHelicopter:
+        case T5_EntityTypeVehicle:
+            draw_vehicle(cent);
+            break;
+        case T5_EntityTypeActor:
+            // The only actors in multiplayer.
+            draw_dpad_entity(cent, DPAD_ICON_DOGS, "Dog");
+            break;
+        case T5_EntityTypeScriptMover:
+            draw_model_killstreak(cent);
+            break;
+        case T5_EntityTypePlane:
+            draw_bomber(cent);
+            break;
+    }
+}
+
+/**
+ * The player steers it with the view linked to it (PC _tvguidedmissile.gsc), so its icon
+ * would cover the view like that of an own vehicle.
+ */
+static bool is_own_valkyrie(int cent) {
+    return CENTITY_TYPE(cent) == T5_EntityTypeMissile && is_own_entity(cent) &&
+           is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON);
+}
+
+/** It lies there until someone picks it up, so its icon would never go away. */
+static bool is_landed_tomahawk(int cent) {
+    return CENTITY_TYPE(cent) == T5_EntityTypeMissile &&
+           CENTITY_TRAJECTORY_TYPE(cent) == T5_TrajectoryStationary &&
+           is_weapon_named(CENTITY_WEAPON(cent), HATCHET_WEAPON);
+}
+
+/** For everything in the snapshot that isn't a player. */
+static void draw_entity_visuals(int cent) {
+    if ((CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) || !is_entity_shown(cent) ||
+        is_own_valkyrie(cent) || is_landed_tomahawk(cent)) {
+        return;
+    }
+    draw_equipment(cent);
+    draw_deployed_killstreak(cent);
 }
 
 /** False while the player has no match to draw. */
@@ -375,13 +1370,56 @@ static bool set_viewer(int localClientNum) {
     viewer.entities = LOCAL_ENTITIES(localClientNum);
     viewer.width = viewSize[0] / displayScaleX;
     viewer.height = viewSize[1] / displayScaleY;
-    return VIEWER_NEXT_SNAP && VIEWER_HEALTH > 0 && VIEWER_CLIENTNUM >= 0 &&
+    memcpy(viewer.eyes, VIEWER_PLAYER_ORIGIN, sizeof(viewer.eyes));
+    viewer.eyes[2] += VIEWER_PLAYER_VIEW_HEIGHT;
+    return VIEWER_NEXT_SNAP && VIEWER_CLIENTNUM >= 0 &&
            VIEWER_CLIENTNUM < HOST_MENU_MAX_CLIENTS;
+}
+
+static int snapshot_entity_count() {
+    int count = SNAP_NUM_ENTITIES(VIEWER_NEXT_SNAP);
+    return count < SNAP_MAX_ENTITIES ? count : SNAP_MAX_ENTITIES;
+}
+
+/** The number of the snapshot's entity at an index, -1 if it is invalid. */
+static int snapshot_entity(int index) {
+    int number = SNAP_ENTITY_NUMBER(VIEWER_NEXT_SNAP, index);
+    return number >= 0 && number < T5_EntityNumNone ? number : -1;
+}
+
+/** Remembers the markers in the snapshot and assigns the helicopters to them. */
+static void track_deliveries() {
+    int count = snapshot_entity_count();
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number < HOST_MENU_MAX_CLIENTS) {
+            continue;
+        }
+        int cent = VIEWER_ENTITY(number);
+        DpadIcon icon = marker_icon(cent);
+        if (icon != DPAD_ICON_COUNT) {
+            Delivery* delivery = marker_delivery(number, icon);
+            memcpy(delivery->position, CENTITY_ORIGIN(cent), sizeof(delivery->position));
+            delivery->seen = frameTime;
+        }
+    }
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number >= HOST_MENU_MAX_CLIENTS &&
+            is_delivery_helicopter(VIEWER_ENTITY(number))) {
+            track_helicopter(number);
+        }
+    }
 }
 
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
+        return;
+    }
+    // Also while the player is dead, a marker is only there for a few seconds.
+    track_deliveries();
+    if (VIEWER_HEALTH <= 0) {
         return;
     }
 
@@ -394,12 +1432,16 @@ static void draw_visuals(int localClientNum) {
     }
 
     // Only the snapshot's entities: the others keep the position they were last seen at.
-    int snap = VIEWER_NEXT_SNAP;
-    int count = SNAP_NUM_ENTITIES(snap);
-    for (int i = 0; i < count && i < SNAP_MAX_ENTITIES; i++) {
-        int number = SNAP_ENTITY_NUMBER(snap, i);
-        if (number >= 0 && number < HOST_MENU_MAX_CLIENTS) {
+    int count = snapshot_entity_count();
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number < 0) {
+            continue;
+        }
+        if (number < HOST_MENU_MAX_CLIENTS) {
             draw_player_visuals(number, tags);
+        } else {
+            draw_entity_visuals(VIEWER_ENTITY(number));
         }
     }
 }

@@ -24,6 +24,7 @@
 #include "protection/client_command.h"
 #include "script_fields.h"
 #include "t5.h"
+#include "tools/killstreaks.h"
 #include "tools/performance.h"
 #include "tools/player_stats.h"
 #include "utils.h"
@@ -891,6 +892,9 @@ void host_menu_on_server_scripts_loaded() {
     party_map_on_server_scripts_loaded();
     killcam_playercard_on_server_scripts_loaded();
     no_forfeit_on_server_scripts_loaded();
+#ifdef SILINIUM_DEBUG
+    killstreaks_on_server_scripts_loaded();
+#endif
     spawnedPlayerString = SL_GetString("spawned_player", 1, SCRIPTINSTANCE_SERVER);
     keyboardInputString = SL_GetString("keyboard_input", 1, SCRIPTINSTANCE_SERVER);
 }
@@ -1007,6 +1011,9 @@ void ClientEndFrame_Hook(void* ent, void* a2) {
     drop_keyboard_of_left_client();
     send_keyboard_input(ent);
     anti_god_class_client_frame(ent);
+#ifdef SILINIUM_DEBUG
+    killstreaks_client_frame(ent);
+#endif
     ClientEndFrame_Trampoline(ent, a2);
 }
 

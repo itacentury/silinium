@@ -61,10 +61,10 @@ typedef struct HostMenuOption {
 } HostMenuOption;
 
 #ifdef SILINIUM_DEBUG
-/** Whose visuals draw_visuals shows. */
+/** Whose players, equipment and killstreaks draw_visuals shows. */
 typedef struct HostMenuVisuals {
     bool enemies;
-    bool teammates;
+    bool teammates;  ///< and what the local player placed or threw
 } HostMenuVisuals;
 #endif
 

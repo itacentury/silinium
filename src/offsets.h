@@ -902,9 +902,25 @@
 #define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
                                          // variant def (0xE4 bytes) in front of it
 #define T5_WeaponDefKillIconRatioOffset 0x57C // int, killIconRatio, read by the kill feed at 0x109B88
+// hudIcon and hudIconRatio, 0x404 and 0x408 in the weapon field table (unverified on the console).
+#define T5_WeaponDefHudIconOffset 0x320 // Material*
+#define T5_WeaponDefHudIconRatioOffset 0x324 // int
+// Of the explosion, 0x694 and 0x6A0 in the weapon field table.
+#define T5_WeaponDefExplosionRadiusOffset 0x5B0 // int, world units
+// The damage falls linearly from the inner one at the center to the outer one at the radius (0x2DA7C4).
+#define T5_WeaponDefExplosionDamageOffset 0x5BC // int, explosionInnerDamage
+#define T5_WeaponDefExplosionOuterDamageOffset 0x5C0 // int
+#define T5_WeaponDefDamageConeAngleOffset 0x5C4 // float, degrees to each side (0x2F88C4), 180 = all around
 #define T5_WeaponIconRatio1To1 0
 #define T5_WeaponIconRatio2To1 1
 #define T5_WeaponIconRatio4To1 2
+// (results, start, end, passEntityNum, contentMask, 0, 0), name from the IW engines. The game's overhead names check the
+// line of sight with it while they are drawn (0xF5E78), with the mask 0x280B001. The bits 0x2008000 are the players, which
+// the script's bullettrace adds to hit characters (0x1565A8).
+#define T5_CG_LocationalTrace 0x1A1C98
+#define T5_TraceSightMask 0x803001
+#define T5_TraceResultsSize 0x48 // at most, by the stack of 0x156530; aligned to 16 bytes
+#define T5_TraceFractionOffset 0x10 // float, 1 if nothing was hit
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
 // Split screen: the cg_t of all local clients lie behind each other, and T5_CgEntities holds one pointer per local client.
 #define T5_CgSize 0x6B100 // stride of the cg_t at *T5_CgClientInfoBase
@@ -917,9 +933,57 @@
 #define T5_ScreenPlacementViewSizeOffset 0x40 // float[2], width and height in pixels of the buffer
 #define T5_CEntitySize 0x31C
 #define T5_CEntityOriginOffset 0x30  // vec3, the interpolated position
+#define T5_CEntityAnglesOffset 0x3C  // vec3, 0x100104 turns it into the axis of the model
 #define T5_CEntityTypeOffset 0x29A   // uint16_t eType
 #define T5_CEntityWeaponOffset 0x2A6 // uint16_t weapon index
 #define T5_EntityTypePlayer 1
+// Equipment and killstreaks of the visuals. Traced statically, then confirmed on a console by what they draw. The
+// entityState lies at centity + 0x1DC and has the layout of the start of gentity_t (eType +0xBE, weapon +0xCA), so the
+// server's writes give the meaning of its fields. The entity types are the cases of the switch at 0x101A34.
+#define T5_EntityTypeMissile 4     // thrown grenades, projectiles and planted equipment
+#define T5_EntityTypeScriptMover 6 // script_model (0x33771C)
+#define T5_EntityTypeTurret 11     // G_SpawnTurret (0x380498)
+#define T5_EntityTypeHelicopter 12 // spawnhelicopter (0x307EB8), a vehicle otherwise
+#define T5_EntityTypePlane 13      // spawnplane (0x318074), the bombers (unverified on the console)
+#define T5_EntityTypeVehicle 14    // 0x3401C4, 16 is a wreck
+#define T5_EntityTypeActor 17      // 0x5FB234, 19 is a corpse
+#define T5_CEntityFlagsOffset 0x1E0       // int eFlags
+#define T5_EntityFlagNoDraw 0x20          // missiles with it aren't drawn (0x10216C)
+#define T5_CEntityClientFlagsOffset 0x1E4 // int, bits 0 - 15 are the script's setclientflag (0x31F008)
+#define T5_CEntityTrajectoryTypeOffset 0x1E8 // uint8_t pos.trType, how it moves (unverified on the console)
+#define T5_TrajectoryStationary 0         // G_SetOrigin (0x36F4E8), also for a landed missile (0x2F708C)
+#define T5_CEntityOwnerTeamOffset 0x2B3   // uint8_t, owner's client number << 2 | team: setowner (0x322300), setteam
+                                          // (0x321F34) and the launch of a missile (0x2F9000), which sets owner 0 with the
+                                          // team if no player fired it. setowner keeps the team bits as they are.
+#define T5_CEntityVehicleOffset 0x264     // uint8_t index of the vehicle def (0x340218), the compass reads it at 0xE5614
+#define T5_ClientFlagTacticalInsertion 2  // level.const_flag_tactical_insertion in the PC _clientflags.gsc
+#define T5_ClientFlagCounterUav 11        // level.const_flag_counteruav there (unverified on the console)
+// WeaponVariantDef (T5_BgWeaponDefs), 0xE4 bytes: the name like "radar_mp" (0xA8FA0) and the icon of the d-pad slot
+// (weapon field table).
+#define T5_WeaponVariantNameOffset 0x0      // const char*
+#define T5_WeaponVariantDpadIconOffset 0x94 // Material*
+// int, dpadIconRatio: T5_WeaponIconRatio*, all icon ratios share the names at 0xB59E9C (1:1, 2:1, 4:1)
+#define T5_WeaponVariantDpadIconRatioOffset 0x98
+// Vehicle defs by index (0x3380D0), filled on every console. The compass icon is registered at 0x111B28.
+#define T5_VehicleDefs 0x13D0DE4
+#define T5_VehicleDefSize 0x1DD8
+#define T5_VehicleDefCount 0x140C8E4 // int
+#define T5_VehicleDefNameOffset 0x0           // char[64], the vehicle file (0x111434)
+#define T5_VehicleDefCompassIconOffset 0x1C60 // Material*
+// XModel* of a script_model: *T5_CgsArray + localClientNum * T5_CgsSize + T5_CgsModelsOffset + index * 4 (0x100D40). The
+// index comes from G_ModelIndex, which knows 512 models (0x37011C).
+#define T5_CEntityModelOffset 0x29E // uint16_t, the model for the enemies follows at 0x2A4 (setenemymodel)
+#define T5_CgsArray 0xC3DFBC
+#define T5_CgsSize 0x32D0
+#define T5_CgsModelsOffset 0x2AC
+#define T5_CgsModelCount 512
+#define T5_XModelNameOffset 0x0 // const char*, as in the IW engines
+// self.pers is no script variable of the player object: the client field table (0xB32AB0) has it as an object field in
+// the gclient, uint16_t id of the array, 0 if there is none (getter at 0x356378). ClientConnect (0x2C3094) sets it.
+#define T5_GClientPersOffset 0x270C
+// Array elements are variables of the array object: a string key is its string id, an integer key i is
+// (i + 0x800000) & 0xFFFFFF (0x5BD37C).
+#define T5_ArrayIndexBase 0x800000
 #define T5_CgNextSnapOffset 0x2C // pointer, see T5_CgSnapOffset
 // Entities of a snapshot: count and array, each starts with its entity number (loop at 0xF5684).
 #define T5_SnapNumEntitiesOffset 0x2704
@@ -930,6 +994,10 @@
 #define T5_CgTanHalfFovXOffset 0x41A24
 #define T5_CgTanHalfFovYOffset 0x41A28
 #define T5_CgViewOriginOffset 0x41A30 // vec3
+// Predicted playerState of the local player (cg_t + 0x3EF9C, copied from snap + 0x10 at 0x136268). The normal view origin
+// is its origin plus the view height (0x179800), a steered rocket or vehicle moves only the view.
+#define T5_CgPlayerOriginOffset 0x3EFC0     // vec3, ps + 0x24
+#define T5_CgPlayerViewHeightOffset 0x3F12C // float, ps + 0x190
 #define T5_CgViewAxisOffset 0x41A40   // vec3[3]: forward, left, up
 #define T5_CgClientSkipOffset 0x5DB88 // int, clientinfo + 0x90, not 0 for a dead player, other cases unknown
 #define T5_CgClientViewAnglesOffset 0x5DF48 // vec3, clientinfo + 0x450, passed to AngleVectors at 0x190ECC
