@@ -126,6 +126,13 @@ static struct {
     float height;
 } viewer;
 
+/** Whose an entity is, as seen by the viewer. */
+typedef enum EntitySide {
+    SIDE_FRIENDLY,  ///< the viewer's or their team's
+    SIDE_ENEMY,
+    SIDE_UNKNOWN,
+} EntitySide;
+
 typedef enum VisualBone {
     BONE_HEAD,
     BONE_NECK,
@@ -321,14 +328,14 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
                       sizeof(name));
     const PlayerKillstreaks* killstreaks = killstreaks_of(clientNum);
     char kills[16] = "";
-    if (hostMenu.visuals.killstreak && killstreaks && killstreaks->kills > 0) {
+    if (killstreaks && killstreaks->kills > 0) {
         snprintf(kills, sizeof(kills), " x%d", killstreaks->kills);
     }
     char text[CLIENT_NAME_SIZE + 40];
     snprintf(text, sizeof(text), "%s [%s]%s", name, distance, kills);
     float top = point.y - SMALL_TEXT_PX;
     draw_visual_label(text, point.x, top, white);
-    if (hostMenu.visuals.earnedKillstreaks && killstreaks) {
+    if (killstreaks) {
         draw_earned_killstreaks(killstreaks, point.x, top);
     }
 }
@@ -482,29 +489,52 @@ static bool is_own_entity(int cent) {
 }
 
 /**
- * Green for what belongs to the viewer or their team, red for all other, white for what
- * is_ownerless. The team decides if it is set: a missile that no player fired and an
- * entity after clearentityowner (0x613478) have one, but the owner reads as client 0. The
- * owner is for entities without a team, setowner doesn't set it.
+ * The team decides if it is set: a missile that no player fired and an entity after
+ * clearentityowner (0x613478) have one, but the owner reads as client 0. The owner is for
+ * entities without a team, setowner doesn't set it.
  */
-static const float* equipment_color(int cent) {
+static EntitySide entity_side(int cent) {
     if (is_ownerless(cent)) {
-        return white;
+        return SIDE_UNKNOWN;
     }
     if (has_team(cent)) {
-        return CENTITY_TEAM(cent) == VIEWER_TEAM ? teammateColor : enemyColor;
+        return CENTITY_TEAM(cent) == VIEWER_TEAM ? SIDE_FRIENDLY : SIDE_ENEMY;
     }
     int owner = CENTITY_OWNER(cent);
     bool friendly = is_own_entity(cent) || (owner < HOST_MENU_MAX_CLIENTS &&
                                             friend_party_is_teammate(viewer.cg, owner));
-    return friendly ? teammateColor : enemyColor;
+    return friendly ? SIDE_FRIENDLY : SIDE_ENEMY;
+}
+
+static const float* entity_color(int cent) {
+    switch (entity_side(cent)) {
+        case SIDE_FRIENDLY:
+            return teammateColor;
+        case SIDE_ENEMY:
+            return enemyColor;
+        default:
+            return white;
+    }
+}
+
+/** An unknown side is shown with either option, so nothing is missing unnoticed. */
+static bool is_entity_shown(int cent) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    switch (entity_side(cent)) {
+        case SIDE_FRIENDLY:
+            return visuals->teammates;
+        case SIDE_ENEMY:
+            return visuals->enemies;
+        default:
+            return visuals->teammates || visuals->enemies;
+    }
 }
 
 /** The distance to the entity below its icon. */
 static void draw_icon_distance(int cent, ScreenPoint point, float iconHeight) {
     char distance[16];
     format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
-    draw_visual_label(distance, point.x, point.y + iconHeight, equipment_color(cent));
+    draw_visual_label(distance, point.x, point.y + iconHeight, entity_color(cent));
 }
 
 /** For entities without an icon: "name [12.3m]". */
@@ -517,7 +547,7 @@ static void draw_named_entity(int cent, const char* name) {
     format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
     char text[64];
     snprintf(text, sizeof(text), "%s [%s]", name, distance);
-    draw_visual_label(text, point.x, point.y, equipment_color(cent));
+    draw_visual_label(text, point.x, point.y, entity_color(cent));
 }
 
 /** The kill icon of the entity's weapon, or the weapon's internal name without one. */
@@ -615,15 +645,11 @@ static void draw_deployed_killstreak(int cent) {
 
 /** For everything in the snapshot that isn't a player. */
 static void draw_entity_visuals(int cent) {
-    if (CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) {
+    if ((CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) || !is_entity_shown(cent)) {
         return;
     }
-    if (hostMenu.visuals.equipment) {
-        draw_equipment(cent);
-    }
-    if (hostMenu.visuals.deployedKillstreaks) {
-        draw_deployed_killstreak(cent);
-    }
+    draw_equipment(cent);
+    draw_deployed_killstreak(cent);
 }
 
 /** False while the player has no match to draw. */
@@ -646,9 +672,7 @@ static bool set_viewer(int localClientNum) {
 
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    bool players = visuals->enemies || visuals->teammates;
-    bool entities = visuals->equipment || visuals->deployedKillstreaks;
-    if ((!players && !entities) || !set_viewer(localClientNum)) {
+    if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
         return;
     }
 
@@ -670,7 +694,7 @@ static void draw_visuals(int localClientNum) {
         }
         if (number < HOST_MENU_MAX_CLIENTS) {
             draw_player_visuals(number, tags);
-        } else if (entities) {
+        } else {
             draw_entity_visuals(VIEWER_ENTITY(number));
         }
     }

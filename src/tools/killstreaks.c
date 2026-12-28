@@ -143,8 +143,8 @@ void killstreaks_client_frame(void* ent) {
         return;
     }
     PlayerKillstreaks* player = &killstreaks[clientNum];
-    // Without a display the copy is emptied, so turning one on shows nothing old.
-    bool shown = hostMenu.visuals.killstreak || hostMenu.visuals.earnedKillstreaks;
+    // Without visuals the copy is emptied, so turning them on shows nothing old.
+    bool shown = hostMenu.visuals.enemies || hostMenu.visuals.teammates;
     unsigned int pers = shown ? pers_array(ent) : 0;
     if (!pers) {
         player->kills = 0;
