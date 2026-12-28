@@ -52,6 +52,10 @@
 #define HEAD_TOP_OFFSET 5.0f  ///< j_head to the top of the box
 #define WEAPON_DROP 15.0f     ///< weapon icon below the origin
 #define VIEW_LINE_LENGTH 100.0f
+/** Standing eye height above the origin, from the IW engines (unverified). */
+#define EYE_HEIGHT 60.0f
+/** A unit is an inch, going by the game's dvar descriptions (bg_gravity, r_dof_*). */
+#define DECIMETERS_PER_UNIT 0.254f
 
 // Layout units.
 #define LINE_THICKNESS 1.5f
@@ -206,9 +210,11 @@ static void draw_visual_name(int clientNum, const float* origin) {
         return;
     }
     const float* view = CG_VIEW_ORIGIN;
-    float offset[3] = {origin[0] - view[0], origin[1] - view[1], origin[2] - view[2]};
-    // 10 units count as a meter, so whole units are its tenths.
-    int decimeters = (int)__fsqrts(dot_product(offset, offset));
+    // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
+    float offset[3] = {origin[0] - view[0], origin[1] - view[1],
+                       origin[2] + EYE_HEIGHT - view[2]};
+    float distance = __fsqrts(dot_product(offset, offset));
+    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
 
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(CG_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name, sizeof(name));
