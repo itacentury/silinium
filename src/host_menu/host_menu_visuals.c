@@ -18,8 +18,8 @@
  * the team colors, and that nothing is drawn for dead players or while the local player
  * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed
  * killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches clients
- * other than the host, the eye height without a model, and that tomahawks on the ground
- * are left out.
+ * other than the host, the eye height without a model, that tomahawks on the ground are
+ * left out, and which killstreak a delivery belongs to (with DELIVERY_RADIUS a guess).
  */
 
 #ifdef SILINIUM_DEBUG
@@ -117,6 +117,7 @@
 #define C4_WEAPON "satchel_charge_mp"
 #define VALKYRIE_WEAPON "m220_tow_mp"
 #define HATCHET_WEAPON "hatchet_mp"
+#define DELIVERY_HELICOPTER "heli_supplydrop_mp"
 // What sets off a claymore: scr_weaponobject_radius and scr_weaponobject_coneangle in the
 // PC _weaponobjects.gsc. The host can change them.
 #define CLAYMORE_RADIUS 192.0f
@@ -136,7 +137,8 @@
 #define RANGE_SHOW_DISTANCE 800.0f  ///< up to which the range of explosives is drawn
 #define RANGE_HEIGHT 2.0f           ///< above the origin of the explosive
 #define RANGE_STEP_DEGREES 15.0f
-#define FULL_HEALTH 100  ///< what the lethal range is for
+#define DELIVERY_RADIUS 300.0f  ///< a crate lands at most this far from its marker
+#define FULL_HEALTH 100         ///< what the lethal range is for
 // How far a player may look past the viewer and still aim at them: a fixed part for the
 // body and a share of the distance.
 #define AIM_TOLERANCE 40.0f
@@ -174,6 +176,12 @@
 #define ARROW_DISTANCE 0.8f
 /** Of the way from an arrow to the center of the view, where its label is. */
 #define ARROW_LABEL_SHIFT 0.08f
+
+#define MAX_DELIVERIES 8
+/** Until the crate is gone: it stays for 90 seconds (PC _supplydrop.gsc). */
+#define DELIVERY_LIFETIME_US (150 * 1000 * 1000)
+/** A marker that was gone for longer is another one with the same entity number. */
+#define MARKER_GAP_US (1000 * 1000)
 
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
@@ -257,6 +265,8 @@ typedef enum DpadIcon {
     DPAD_ICON_COUNTER_SPY_PLANE,
     DPAD_ICON_ROLLING_THUNDER,
     DPAD_ICON_NAPALM_STRIKE,
+    DPAD_ICON_SENTRY_GUN,
+    DPAD_ICON_SAM_TURRET,
     DPAD_ICON_COUNT  ///< number of icons, keep last
 } DpadIcon;
 
@@ -276,7 +286,35 @@ static struct {
     {"counteruav_mp"},
     {"airstrike_mp"},
     {"napalm_mp"},
+    {"autoturret_mp"},
+    {"auto_tow_mp"},
 };
+
+/** The thrown markers, whose weapon is all that tells the deliveries apart. */
+static const struct {
+    const char* weapon;
+    DpadIcon icon;
+} deliveryMarkers[] = {
+    {"supplydrop_mp", DPAD_ICON_CARE_PACKAGE},
+    {"turret_drop_mp", DPAD_ICON_SENTRY_GUN},
+    {"tow_turret_drop_mp", DPAD_ICON_SAM_TURRET},
+};
+
+/**
+ * A delivery whose marker was seen. The helicopter and the crate are the same for all
+ * killstreaks, and the marker is gone a few seconds after the helicopter started.
+ */
+typedef struct Delivery {
+    DpadIcon icon;
+    int marker;      ///< entity number
+    int helicopter;  ///< entity number, 0 without one in the snapshot
+    float position[3];
+    system_time_t thrown;
+    system_time_t seen;  ///< the marker's last frame, 0 for an unused entry
+} Delivery;
+
+/** Per local player, as each has their own snapshots. */
+static Delivery deliveries[MAX_LOCAL_CLIENTS][MAX_DELIVERIES];
 
 /**
  * The vehicles of the killstreaks. Their weapon doesn't tell them apart: in the PC
@@ -287,7 +325,7 @@ static const struct {
     const char* vehicle;
     DpadIcon icon;
 } vehicleIcons[] = {
-    {"heli_supplydrop_mp", DPAD_ICON_CARE_PACKAGE},
+    {DELIVERY_HELICOPTER, DPAD_ICON_CARE_PACKAGE},
     {"heli_ai_mp", DPAD_ICON_ATTACK_HELICOPTER},
     {"heli_gunner_mp", DPAD_ICON_CHOPPER_GUNNER},
     {"heli_player_controlled_mp", DPAD_ICON_GUNSHIP},
@@ -956,6 +994,111 @@ static DpadIcon vehicle_icon(int vehicleDef) {
     return DPAD_ICON_COUNT;
 }
 
+/** 0 without one. */
+static int entity_vehicle_def(int cent) {
+    int index = CENTITY_VEHICLE(cent);
+    return index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
+}
+
+static bool is_delivery_helicopter(int cent) {
+    int vehicleDef =
+        CENTITY_TYPE(cent) == T5_EntityTypeHelicopter ? entity_vehicle_def(cent) : 0;
+    return vehicleDef && strcmp(VEHICLE_NAME(vehicleDef), DELIVERY_HELICOPTER) == 0;
+}
+
+/** The icon of a marker's killstreak, DPAD_ICON_COUNT for anything else. */
+static DpadIcon marker_icon(int cent) {
+    if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        for (int i = 0; i < sizeof(deliveryMarkers) / sizeof(*deliveryMarkers); i++) {
+            if (is_weapon_named(CENTITY_WEAPON(cent), deliveryMarkers[i].weapon)) {
+                return deliveryMarkers[i].icon;
+            }
+        }
+    }
+    return DPAD_ICON_COUNT;
+}
+
+/** The entry of a marker, or the longest unseen one, reset for it. */
+static Delivery* marker_delivery(int number, DpadIcon icon) {
+    Delivery* list = deliveries[viewer.localClientNum];
+    Delivery* oldest = list;
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        Delivery* delivery = &list[i];
+        if (delivery->seen && delivery->marker == number && delivery->icon == icon &&
+            frameTime - delivery->seen < MARKER_GAP_US) {
+            return delivery;
+        }
+        if (delivery->seen < oldest->seen) {
+            oldest = delivery;
+        }
+    }
+    memset(oldest, 0, sizeof(*oldest));
+    oldest->icon = icon;
+    oldest->marker = number;
+    oldest->thrown = frameTime;
+    return oldest;
+}
+
+/** The delivery the helicopter belongs to, NULL if its marker wasn't seen. */
+static const Delivery* helicopter_delivery(int number) {
+    const Delivery* list = deliveries[viewer.localClientNum];
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (list[i].seen && list[i].helicopter == number) {
+            return &list[i];
+        }
+    }
+    return 0;
+}
+
+/**
+ * The helicopter starts once its marker lies still, so a new one belongs to the first
+ * thrown marker that is still there and has none.
+ */
+static void assign_helicopter(int number) {
+    if (helicopter_delivery(number)) {
+        return;
+    }
+    Delivery* list = deliveries[viewer.localClientNum];
+    Delivery* first = 0;
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (list[i].seen == frameTime && !list[i].helicopter &&
+            (!first || list[i].thrown < first->thrown)) {
+            first = &list[i];
+        }
+    }
+    if (first) {
+        first->helicopter = number;
+    }
+}
+
+/** The icon for the helicopter of a delivery. */
+static DpadIcon helicopter_icon(int cent) {
+    const Delivery* delivery =
+        helicopter_delivery((cent - viewer.entities) / T5_CEntitySize);
+    return delivery ? delivery->icon : DPAD_ICON_CARE_PACKAGE;
+}
+
+/** The icon for a crate: that of the closest marker, whatever its height. */
+static DpadIcon crate_icon(int cent) {
+    const float* origin = CENTITY_ORIGIN(cent);
+    const Delivery* list = deliveries[viewer.localClientNum];
+    DpadIcon icon = DPAD_ICON_CARE_PACKAGE;
+    float closest = DELIVERY_RADIUS * DELIVERY_RADIUS;
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (!list[i].seen || frameTime - list[i].seen > DELIVERY_LIFETIME_US) {
+            continue;
+        }
+        float offset[3] = {origin[0] - list[i].position[0],
+                           origin[1] - list[i].position[1], 0};
+        float distance = dot_product(offset, offset);
+        if (distance < closest) {
+            closest = distance;
+            icon = list[i].icon;
+        }
+    }
+    return icon;
+}
+
 /**
  * The d-pad icon of the vehicle's killstreak. For other vehicles the kill icon of its
  * weapon, else its compass icon, else its internal name.
@@ -966,9 +1109,11 @@ static void draw_vehicle(int cent) {
     if (is_own_entity(cent) || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
-    int index = CENTITY_VEHICLE(cent);
-    int vehicleDef = index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
+    int vehicleDef = entity_vehicle_def(cent);
     DpadIcon dpadIcon = vehicleDef ? vehicle_icon(vehicleDef) : DPAD_ICON_COUNT;
+    if (is_delivery_helicopter(cent)) {
+        dpadIcon = helicopter_icon(cent);
+    }
     float iconHeight = dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point) : 0;
     if (iconHeight <= 0) {
         iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
@@ -1099,7 +1244,7 @@ static const char* entity_model_name(int cent) {
 static void draw_model_killstreak(int cent) {
     const char* model = entity_model_name(cent);
     if (strncmp(model, CARE_PACKAGE_MODEL, sizeof(CARE_PACKAGE_MODEL) - 1) == 0) {
-        draw_dpad_entity(cent, DPAD_ICON_CARE_PACKAGE, "Care Package");
+        draw_dpad_entity(cent, crate_icon(cent), "Care Package");
     } else if (strcmp(model, SPY_PLANE_MODEL) == 0) {
         if (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagCounterUav)) {
             draw_dpad_entity(cent, DPAD_ICON_COUNTER_SPY_PLANE, "Counter-Spy Plane");
@@ -1183,13 +1328,74 @@ static bool set_viewer(int localClientNum) {
     viewer.height = viewSize[1] / displayScaleY;
     memcpy(viewer.eyes, VIEWER_PLAYER_ORIGIN, sizeof(viewer.eyes));
     viewer.eyes[2] += VIEWER_PLAYER_VIEW_HEIGHT;
-    return VIEWER_NEXT_SNAP && VIEWER_HEALTH > 0 && VIEWER_CLIENTNUM >= 0 &&
+    return VIEWER_NEXT_SNAP && VIEWER_CLIENTNUM >= 0 &&
            VIEWER_CLIENTNUM < HOST_MENU_MAX_CLIENTS;
+}
+
+static int snapshot_entity_count() {
+    int count = SNAP_NUM_ENTITIES(VIEWER_NEXT_SNAP);
+    return count < SNAP_MAX_ENTITIES ? count : SNAP_MAX_ENTITIES;
+}
+
+/** The number of the snapshot's entity at an index, -1 if it is invalid. */
+static int snapshot_entity(int index) {
+    int number = SNAP_ENTITY_NUMBER(VIEWER_NEXT_SNAP, index);
+    return number >= 0 && number < T5_EntityNumNone ? number : -1;
+}
+
+/** Remembers the markers in the snapshot and assigns the helicopters to them. */
+static void track_deliveries() {
+    int count = snapshot_entity_count();
+    bool present[MAX_DELIVERIES] = {false};
+    Delivery* list = deliveries[viewer.localClientNum];
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number < HOST_MENU_MAX_CLIENTS) {
+            continue;
+        }
+        int cent = VIEWER_ENTITY(number);
+        for (int j = 0; j < MAX_DELIVERIES; j++) {
+            if (list[j].helicopter == number && is_delivery_helicopter(cent)) {
+                present[j] = true;
+            }
+        }
+    }
+    // The game reuses the numbers of entities.
+    for (int i = 0; i < MAX_DELIVERIES; i++) {
+        if (!present[i]) {
+            list[i].helicopter = 0;
+        }
+    }
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number < HOST_MENU_MAX_CLIENTS) {
+            continue;
+        }
+        int cent = VIEWER_ENTITY(number);
+        DpadIcon icon = marker_icon(cent);
+        if (icon != DPAD_ICON_COUNT) {
+            Delivery* delivery = marker_delivery(number, icon);
+            memcpy(delivery->position, CENTITY_ORIGIN(cent), sizeof(delivery->position));
+            delivery->seen = frameTime;
+        }
+    }
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number >= HOST_MENU_MAX_CLIENTS &&
+            is_delivery_helicopter(VIEWER_ENTITY(number))) {
+            assign_helicopter(number);
+        }
+    }
 }
 
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
+        return;
+    }
+    // Also while the player is dead, a marker is only there for a few seconds.
+    track_deliveries();
+    if (VIEWER_HEALTH <= 0) {
         return;
     }
 
@@ -1202,11 +1408,10 @@ static void draw_visuals(int localClientNum) {
     }
 
     // Only the snapshot's entities: the others keep the position they were last seen at.
-    int snap = VIEWER_NEXT_SNAP;
-    int count = SNAP_NUM_ENTITIES(snap);
-    for (int i = 0; i < count && i < SNAP_MAX_ENTITIES; i++) {
-        int number = SNAP_ENTITY_NUMBER(snap, i);
-        if (number < 0 || number >= T5_EntityNumNone) {
+    int count = snapshot_entity_count();
+    for (int i = 0; i < count; i++) {
+        int number = snapshot_entity(i);
+        if (number < 0) {
             continue;
         }
         if (number < HOST_MENU_MAX_CLIENTS) {
