@@ -439,12 +439,6 @@ static int weapon_def(int weapon) {
     return weapon_variant(weapon) ? BG_GetWeaponDef(weapon) : 0;
 }
 
-static bool is_weapon_named(int weapon, const char* name) {
-    int variant = weapon_variant(weapon);
-    const char* weaponName = variant ? WEAPON_VARIANT_NAME(variant) : 0;
-    return weaponName && strcmp(weaponName, name) == 0;
-}
-
 /**
  * The kill icon of a weapon, centered below the point.
  *

@@ -6,6 +6,9 @@
  * @brief Checked access to the game's weapon table (MP only).
  */
 
+#include <stdbool.h>
+#include <string.h>
+
 #include "offsets.h"
 #include "protection/anti_freeze.h"
 
@@ -22,6 +25,13 @@ static inline int weapon_variant(int weapon) {
         return 0;
     }
     return ((int*)T5_BgWeaponDefs)[weapon];
+}
+
+/** Whether the weapon has that internal name, false for an invalid one. */
+static inline bool is_weapon_named(int weapon, const char* name) {
+    int variant = weapon_variant(weapon);
+    const char* weaponName = variant ? WEAPON_VARIANT_NAME(variant) : 0;
+    return weaponName && strcmp(weaponName, name) == 0;
 }
 
 #endif /* WEAPON_DEFS_H */

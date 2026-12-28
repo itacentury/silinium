@@ -68,23 +68,17 @@ static const char* killstreak_weapon_name(const char* killstreak) {
     return killstreak;
 }
 
-static bool is_weapon(int weapon, const char* name) {
-    int variant = weapon_variant(weapon);
-    const char* weaponName = variant ? WEAPON_VARIANT_NAME(variant) : NULL;
-    return weaponName && strcmp(weaponName, name) == 0;
-}
-
 /**
  * @param last the previous result, which mostly still fits and saves the search
  * @return 0 if there is no such weapon
  */
 static int find_weapon(const char* name, int last) {
-    if (is_weapon(last, name)) {
+    if (is_weapon_named(last, name)) {
         return last;
     }
     int count = BG_GetNumWeapons();
     for (int i = 1; i < count; i++) {
-        if (is_weapon(i, name)) {
+        if (is_weapon_named(i, name)) {
             return i;
         }
     }
