@@ -47,7 +47,7 @@
 
 // World units.
 #define NEAR_DISTANCE 1.0f
-#define NAME_HEIGHT 70.0f
+#define NAME_HEIGHT 70.0f     ///< above the origin, without a model
 #define HEAD_TOP_OFFSET 5.0f  ///< j_head to the top of the box
 #define BOX_HALF_WIDTH 15.5f
 #define WEAPON_DROP 15.0f  ///< weapon icon below the origin
@@ -189,9 +189,10 @@ static void draw_world_line(const float* from, const float* to, const float* col
     draw_view_line(fromView, toView, color);
 }
 
-static void draw_visual_name(int clientNum, const float* origin) {
+/** @param height bottom of the name above the origin */
+static void draw_visual_name(int clientNum, const float* origin, float height) {
     ScreenPoint point;
-    if (!world_to_screen_above(origin, NAME_HEIGHT, &point)) {
+    if (!world_to_screen_above(origin, height, &point)) {
         return;
     }
     const float* view = CG_VIEW_ORIGIN;
@@ -301,30 +302,6 @@ static void draw_visual_view(int clientNum, const float* head, const float* colo
     }
 }
 
-/** Everything placed by the model's bones. */
-static void draw_visual_model(int clientNum, int cent, const unsigned int* tags,
-                              const float* color) {
-    const HostMenuVisuals* visuals = &hostMenu.visuals;
-    void* dobj = Com_GetClientDObj(clientNum, 0);
-    if (!dobj) {
-        return;
-    }
-    if (visuals->bones) {
-        draw_visual_bones(cent, dobj, tags);
-    }
-
-    float head[3];
-    if (!CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head)) {
-        return;
-    }
-    if (visuals->boxes) {
-        draw_visual_box(CENTITY_ORIGIN(cent), head[2], color);
-    }
-    if (visuals->viewAngles) {
-        draw_visual_view(clientNum, head, color);
-    }
-}
-
 static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     int cent = CG_ENTITY(clientNum);
@@ -337,17 +314,29 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
         return;
     }
     const float* color = friendly ? friendColor : enemyColor;
-    if (tags) {
-        draw_visual_model(clientNum, cent, tags, color);
+    const float* origin = CENTITY_ORIGIN(cent);
+    void* dobj = tags ? Com_GetClientDObj(clientNum, 0) : 0;
+    float head[3];
+    bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
+    if (visuals->bones && dobj) {
+        draw_visual_bones(cent, dobj, tags);
+    }
+    if (visuals->boxes && hasHead) {
+        draw_visual_box(origin, head[2], color);
+    }
+    if (visuals->viewAngles && hasHead) {
+        draw_visual_view(clientNum, head, color);
     }
     if (visuals->snapLines) {
-        draw_visual_snap_line(CENTITY_ORIGIN(cent), color);
+        draw_visual_snap_line(origin, color);
     }
     if (visuals->weapons) {
         draw_visual_weapon(cent);
     }
     if (visuals->names) {
-        draw_visual_name(clientNum, CENTITY_ORIGIN(cent));
+        // On top of the box, so it follows a crouching or prone player.
+        float height = hasHead ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
+        draw_visual_name(clientNum, origin, height);
     }
 }
 
@@ -375,7 +364,8 @@ static void draw_visuals() {
     // SL_GetString always looks up for user 1, whatever is passed (0x5B9A68), and adds no
     // reference if that user already holds one (0x5B8448).
     unsigned int tags[BONE_COUNT];
-    bool needsModel = visuals->bones || visuals->boxes || visuals->viewAngles;
+    bool needsModel =
+        visuals->names || visuals->bones || visuals->boxes || visuals->viewAngles;
     for (int i = 0; needsModel && i < BONE_COUNT; i++) {
         tags[i] = SL_GetString(boneTags[i], 1, SCRIPTINSTANCE_SERVER);
     }
