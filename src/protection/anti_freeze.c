@@ -1294,7 +1294,9 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
  * Whether setting dvar to value0 (the first half of a DvarValue) would change the 3D mode
  * when it must not: the mode away from what the frame buffers are laid out for, or the
  * game's option while connected to a server. Before the renderer starts the height is 0
- * and the layout still follows the mode.
+ * and the layout still follows the mode. Both directions are refused: the game's code
+ * only registers and reads the mode, it never sets it, not for split screen either.
+ * Whether a menu or config sets it by name is unverified.
  */
 static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
     if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode) {
