@@ -459,10 +459,18 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
 }
 
 /**
- * Whether neither an owner nor a team is known (unverified whether that happens). Without
- * teams 0 is also what client 0 owns, so nothing counts as ownerless there.
+ * Whether nobody is known to own the entity (unverified whether that happens). With teams
+ * it has neither an owner nor a team. Without teams 0 is what client 0 owns, but a
+ * missile with a team wasn't fired by a player: theirs have none. That only goes for
+ * missiles, a tactical insertion has a team and a real owner.
  */
-static bool is_ownerless(int cent) { return !CENTITY_OWNER_TEAM(cent) && VIEWER_TEAM; }
+static bool is_ownerless(int cent) {
+    if (VIEWER_TEAM) {
+        return !CENTITY_OWNER_TEAM(cent);
+    }
+    return CENTITY_TYPE(cent) == T5_EntityTypeMissile && !CENTITY_OWNER(cent) &&
+           CENTITY_TEAM(cent);
+}
 
 /** Whether the entity has a team that says more than its owner. */
 static bool has_team(int cent) { return VIEWER_TEAM && CENTITY_TEAM(cent); }
@@ -474,8 +482,8 @@ static bool is_own_entity(int cent) {
 }
 
 /**
- * Green for what belongs to the viewer or their team, red for all other, white without an
- * owner and a team. The team decides if it is set: a missile that no player fired and an
+ * Green for what belongs to the viewer or their team, red for all other, white for what
+ * is_ownerless. The team decides if it is set: a missile that no player fired and an
  * entity after clearentityowner (0x613478) have one, but the owner reads as client 0. The
  * owner is for entities without a team, setowner doesn't set it.
  */
