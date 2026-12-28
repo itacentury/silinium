@@ -151,8 +151,12 @@
 #define VIEW_DOT_SIZE 6.0f
 #define POINTER_SIZE 12.0f
 #define THREAT_SCALE 2.0f  ///< of the icon, label and arrow of a threat
-/** Flash, concussion, smoke and gas grenades do 1 (unverified), which is no threat. */
-#define THREAT_MIN_DAMAGE 10
+/**
+ * Leaves out smoke grenades with 20 and flash, concussion and gas grenades with at
+ * most 1. The weakest real explosive is the explosive bolt with 50 (all from the PC
+ * weapon files).
+ */
+#define THREAT_MIN_DAMAGE 25
 #define THREAT_BLINK_US (167 * 1000)
 /** Of the half view, where the arrows to what is outside of it are. */
 #define ARROW_DISTANCE 0.8f
