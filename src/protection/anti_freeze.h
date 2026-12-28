@@ -20,6 +20,7 @@ t5nd(void, Cmd_TokenizeStringWithLimit, (const char* text, int maxTokens));
 t5nd(void, Cmd_EndTokenizedString, ());
 t5nd(void*, Sys_GetValue, (int index));
 t5nd(long, game_strtol, (const char* s, char** end, int base));
+t5nd(double, game_atof, (const char* s, char** end, long exponent));
 
 t5nhd(int, CL_CGameNeedsServerCommand, (int localClientNum, int serverCommandNumber));
 t5nhd(int, CL_RelayPacket, (int localClientNum, void* msg));

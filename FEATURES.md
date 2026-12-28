@@ -132,7 +132,7 @@ In multiplayer the loader blocks what the "Freeze PS3" options of RTM tools send
 | Attack | Protection |
 |---|---|
 | A host sends `C <n>` or `a <n>` with an invalid weapon (e.g. `C 2026`, `C 44444444444`, `a -1`). The game looks the weapon up without a bounds check. | Server commands with a weapon outside the weapon table are dropped. |
-| A host sends `j <id> <type> …` with a dynamic entity (a movable or destructible object of the map) that doesn't exist. The game uses both numbers without a bounds check. No tool is known to send it. | Dropped. |
+| A host sends `j <id> <type> …` with a dynamic entity (a movable or destructible object of the map) that doesn't exist, or with a position or direction that is not a number or far outside any map. The game uses these values without a check. No tool is known to send it. | Dropped. |
 | A host sends `d <index> …` with a configstring index outside the 2754 configstrings. | Dropped. |
 | Any party member sends the out-of-band packet `relay <n>` to another console with a party member index outside the 18 members (e.g. `relay -1234567`). The game uses the index without a bounds check. | Dropped. |
 | A player in the match sends the host a packet fragment with a negative or too large length, an invalid index or more data than the message can hold (the host can do the same to every client). The game copies the fragment without a check, the console crashes. | Dropped. As host you see who sent it in the kill feed. |
