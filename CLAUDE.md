@@ -171,7 +171,7 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
   0x44 and ZM were not measured). The module takes 2 text + 2 data pages now, so about
   248 kB should be free (not measured). `build.py` fails the build above
-  `MAX_MODULE_PAGES` (7) pages in total. The release build has 0x1FB20 bytes of text in
+  `MAX_MODULE_PAGES` (7) pages in total and warns above `EXPECTED_PAGES`. The release build has 0x1FB20 bytes of text in
   2 pages (`segment 0`, only 0x4E0 = 1248 bytes left) and 0x18654 bytes of data in
   2 pages (`segment 1`), so 4 of 7 pages are used. A slot of the hook tables
   (`MAX_HOOKS_FUNCTIONS`) takes 88 bytes of text. Compare the `segment` lines of

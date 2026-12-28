@@ -98,6 +98,9 @@ LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # text and data as one block, the per-segment sum overcounts by up to one page.
 PAGE_SIZE = 0x10000
 MAX_MODULE_PAGES = 7
+# What the module takes now; more only warns, so a change doesn't take another page unnoticed. If
+# the page is worth it, raise this together with the sizes in CLAUDE.md.
+EXPECTED_PAGES = {"debug": 5, "release": 4}
 PT_LOAD = 1
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 SCETOOL_ARGS = (
@@ -294,7 +297,7 @@ def load_segment_sizes(elf: bytes) -> list[int]:
     return sizes
 
 
-def check_pages(prx: str) -> None:
+def check_pages(prx: str, config: str) -> None:
     sizes = load_segment_sizes((REPO_ROOT / prx).read_bytes())
     pages = [-(-size // PAGE_SIZE) for size in sizes]
     for i, (size, count) in enumerate(zip(sizes, pages, strict=True)):
@@ -306,6 +309,13 @@ def check_pages(prx: str) -> None:
             f"the module takes {sum(pages)} pages of 64 KB, at most {MAX_MODULE_PAGES} fit: "
             "the game's runtime module loads may fail with ENOMEM, shrink static buffers "
             "(the per-segment page model is unconfirmed, see PAGE_SIZE in build.py)"
+        )
+    if sum(pages) > EXPECTED_PAGES[config]:
+        print(
+            f"warning: the {config} module takes {sum(pages)} pages of 64 KB instead of "
+            f"{EXPECTED_PAGES[config]}, see EXPECTED_PAGES in build.py",
+            file=sys.stderr,
+            flush=True,
         )
 
 
@@ -342,7 +352,7 @@ def build(config: str, hen: bool) -> None:
     sprx = relative(out_dir / f"{NAME}.sprx")
     log(f"linking {prx}")
     toolchain.run(toolchain.cc, *LDFLAGS, *objects, *LDLIBS, "-o", prx)
-    check_pages(prx)
+    check_pages(prx, config)
     if config == "release":
         log(f"stripping {prx}")
         toolchain.run(toolchain.prx_strip, prx, "-o", prx)
