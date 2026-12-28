@@ -591,6 +591,22 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_DEBUG, "DEBUG");
     add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                test_status);
+    add_option(HOST_MENU_DEBUG, "Enemy Enabled", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.enemies, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Friends Enabled", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.friends, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Draw Names", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.names, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Draw Bones", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.bones, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Draw Weapons", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.weapons, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Draw Boxes", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.boxes, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Draw Snap Lines", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.snapLines, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Draw View Angles", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.viewAngles, 0, 0, nothing);
 #endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
