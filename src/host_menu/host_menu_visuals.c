@@ -684,19 +684,31 @@ static float body_distance(const float* position) {
 }
 
 /**
+ * Whether explosives of teammates hurt the viewer. ui_friendlyfire is scr_team_fftype for
+ * the clients (PC _serversettings.gsc, unverified that it reaches them): 1 is on, 2 hurts
+ * only the attacker, 3 hurts both.
+ */
+static bool is_friendly_fire_on() {
+    const char* type = Dvar_GetString("ui_friendlyfire");
+    return type && (*type == '1' || *type == '3');
+}
+
+/**
  * Whether the viewer is in the range of an explosive that can hurt them: their own ones
- * can as well, those of their team can't. Own claymores and C4 don't count, next to them
- * the warning would never end.
+ * can as well, those of their team only with friendly fire. Claymores and C4 of their
+ * side don't count, next to them the warning would never end.
  */
 static bool is_threat(int cent) {
     if (CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
         return false;
     }
     int weapon = CENTITY_WEAPON(cent);
-    if (entity_side(cent) == SIDE_FRIENDLY &&
-        (!is_own_entity(cent) || is_weapon_named(weapon, CLAYMORE_WEAPON) ||
-         is_weapon_named(weapon, C4_WEAPON))) {
-        return false;
+    if (entity_side(cent) == SIDE_FRIENDLY) {
+        bool planted = is_weapon_named(weapon, CLAYMORE_WEAPON) ||
+                       is_weapon_named(weapon, C4_WEAPON);
+        if (planted || (!is_own_entity(cent) && !is_friendly_fire_on())) {
+            return false;
+        }
     }
     int weaponDef = weapon_def(weapon);
     return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) > 0 &&
@@ -870,7 +882,10 @@ static void draw_range(const float* center, float yaw, float halfAngle, float ra
     }
 }
 
-/** Up to where an explosion kills a player with full health, 0 if it never does. */
+/**
+ * Up to where an explosion kills a player with full health, 0 if it never does. Too small
+ * for Hardcore, where players have 30 health.
+ */
 static float lethal_radius(int weaponDef) {
     float radius = WEAPON_EXPLOSION_RADIUS(weaponDef);
     int inner = WEAPON_EXPLOSION_DAMAGE(weaponDef);
