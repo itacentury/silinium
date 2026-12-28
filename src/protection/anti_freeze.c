@@ -32,9 +32,10 @@
  *   0x790934), but the buffers are laid out for it only when the renderer starts
  *   (0x739188). A client's RSX stopped with a color address violation at that offset, the
  *   console hung without a PPU exception. That the host set the dvar is inferred. All
- *   ways end in Dvar_SetVariant, which refuses it unless the renderer started in 3D. The
- *   game's own option sets r_stereo3DOn and restarts the game (inferred from the code), a
- *   host can only be kept from that in server commands (af_rename_3d_dvars).
+ *   ways end in Dvar_SetVariant, which refuses a mode that doesn't fit the layout. The
+ *   source argument is 0 for the game's menus and for most of a host's ways, it can't
+ *   tell them apart. The game's own option, r_stereo3DOn, restarts the game when it
+ *   changes (inferred from the code), so it is refused while connected to a server.
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
  *   builds them itself with a pointer of its own memory, the renderer (0x798490) uses the
  *   pointer as is. Sent from another console (chat, player name), the bytes after
@@ -665,31 +666,6 @@ static int af_cmd_arg_number(int arg) {
 }
 
 /**
- * Turns every "r_stereo3D..." (dvar names ignore case) in a server command into
- * "_stereo3D...", a dvar nothing reads. The command still runs: "v" sets its other dvars,
- * and a dvar configstring keeps its slot, the game stops at the first empty name. The
- * whole text is searched, so chat with such a name is changed and reported too.
- *
- * @return true if anything was renamed
- */
-static bool af_rename_3d_dvars(char* s) {
-    static const char prefix[] = "r_stereo3d";
-    bool renamed = false;
-    for (; *s; s++) {
-        int i = 0;
-        // Ignores case. That a few control characters match as well is harmless.
-        while (prefix[i] && (s[i] | 0x20) == (prefix[i] | 0x20)) {
-            i++;
-        }
-        if (!prefix[i]) {
-            *s = '_';
-            renamed = true;
-        }
-    }
-    return renamed;
-}
-
-/**
  * "d <index> <value>" is run inside CL_CGameNeedsServerCommand, before it returns. The
  * game's own tokenizer calls, in the same order as the game, so argv is what it sees.
  * The game switches on argv(0)[0] alone, so "dxyz" is handled as "d" too.
@@ -794,9 +770,6 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
             // rest of the command still runs, e.g. a configstring with a player name.
             if (af_strip_icons(cmd)) {
                 af_report("a text icon in a server command");
-            }
-            if (af_rename_3d_dvars(cmd)) {
-                af_report("a server command that sets the 3D mode");
             }
 
             // 0 makes CG_ExecuteNewServerCommands go on with the next command.
@@ -1318,14 +1291,29 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
 }
 
 /**
- * Refuses to turn on the 3D mode while the frame buffers are laid out without it, whoever
- * sets it. Before the renderer starts the height is 0 and the layout still follows the
- * dvar.
+ * Whether setting dvar to value0 (the first half of a DvarValue) would change the 3D mode
+ * when it must not: the mode away from what the frame buffers are laid out for, or the
+ * game's option while connected to a server. Before the renderer starts the height is 0
+ * and the layout still follows the mode.
  */
+static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
+    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode) {
+        int mode = (int)(value0 >> 32);  // value.integer, the first word
+        int height = *(const int*)T5_RendererSceneHeight;
+        return mode != dvar->current.integer &&
+               ((height == T5_RendererSceneHeight2D && mode != 0) ||
+                (height == T5_RendererSceneHeight3D && mode != 1));
+    }
+    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DOn) {
+        bool on = (value0 >> 56) != 0;  // value.enabled, the first byte
+        return on != dvar->current.enabled &&
+               *(const int*)T5_ClientConnectionState >= T5_ClientConnectionStateConnected;
+    }
+    return false;
+}
+
 void Dvar_SetVariant_Hook(dvar_s* dvar, uint64_t value0, uint64_t value1, int source) {
-    if (dvar && dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode &&
-        (uint32_t)(value0 >> 32) == 1 &&  // value.integer, the first word
-        *(const int*)T5_RendererSceneHeight == T5_RendererSceneHeight2D) {
+    if (dvar && af_3d_change_blocked(dvar, value0)) {
         af_report("a change to the 3D mode");
         return;
     }

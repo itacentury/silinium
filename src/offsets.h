@@ -664,11 +664,18 @@
 // docs/code-style.md). It calls neither them nor a function that tail-calls them, Dvar_SetInt and Dvar_SetStringByName
 // use bl. Check that before adding another native that sets a dvar.
 #define T5_Dvar_SetVariant 0x4C8570
+#define T5_DvarPtr_r_stereo3DOn 0x22A97F8 // bool dvar, the game's 3D option, archived; 0 until the renderer registered its dvars
 #define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
 // int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
 // r_stereo3DMode was 1 then, else 0x260
 #define T5_RendererSceneHeight 0x22C7794
 #define T5_RendererSceneHeight2D 0x260
+#define T5_RendererSceneHeight3D 0x21C
+// int, connection state of local client 0 (the next one follows at + 0x1058): 7 from the server's connect response
+// (0x1CCB30) while the gamestate is parsed, 8 while loading (0x1CD8B4), 10 in game, lower without a server (names
+// inferred from usage)
+#define T5_ClientConnectionState 0xD1E264
+#define T5_ClientConnectionStateConnected 7
 #define T5_DvarPool 0x18F01B0 // s_dvarPool, dvar_s[T5_DvarPoolSize]
 #define T5_DvarPoolSize 4096
 #define T5_DvarSize 0x70
