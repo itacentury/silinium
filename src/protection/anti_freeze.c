@@ -1088,7 +1088,8 @@ void* R_AddCmdDrawConsoleText_Hook(const char* textPool, int poolSize, int first
 
 /**
  * Assumed unmapped: the crash's value 0x875cd2dc faulted in this region. The code
- * sys_dbg_process_read returns for it is taken as "bad address".
+ * sys_dbg_process_read returns for it is taken as "bad address". Measured on a console:
+ * the read fails with 0x8001000D (CELL_EFAULT).
  */
 #define AF_UNMAPPED_ADDRESS 0x87000000
 
