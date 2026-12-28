@@ -273,6 +273,7 @@ typedef struct ScreenPoint {
     float y;
 } ScreenPoint;
 
+t5nd(int, CL_GetLocalClientActiveCount, ());
 t5nd(void*, Com_GetClientDObj, (int entnum, int localClientNum));
 t5nd(int, CG_DObjGetWorldTagPos, (int cent, void* dobj, unsigned int tag, float* out));
 t5nd(int, BG_GetWeaponDef, (unsigned int weapon));

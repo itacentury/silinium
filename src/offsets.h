@@ -850,6 +850,7 @@
 #define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
                                          // variant def (0xE4 bytes) in front of it
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
+#define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in split screen
 #define T5_CgEntities 0xC3DFC0 // pointer to the centity_t array of the first local client
 #define T5_CEntitySize 0x31C
 #define T5_CEntityOriginOffset 0x30  // vec3, the interpolated position

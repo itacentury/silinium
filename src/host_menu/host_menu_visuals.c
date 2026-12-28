@@ -106,6 +106,7 @@ static const uint8_t boneLines[][2] = {
 };
 
 static void init_visuals() {
+    t5nmi(CL_GetLocalClientActiveCount);
     t5nmi(Com_GetClientDObj);
     t5nmi(CG_DObjGetWorldTagPos);
     t5nmi(R_AddCmdDrawStretchPicRotateXY);
@@ -344,6 +345,11 @@ static void draw_visuals() {
     // cl_ingame turns true during the loading screen, before cg is set.
     if (!Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE || !CG_ENTITIES ||
         !CG_NEXT_SNAP || CG_HEALTH <= 0) {
+        return;
+    }
+    // The projection covers the whole screen, and nothing would keep the lines out of the
+    // other player's half.
+    if (CL_GetLocalClientActiveCount() > 1) {
         return;
     }
     int localClientNum = CG_CLIENTNUM;
