@@ -211,9 +211,24 @@ void keep_host_update() {
     expire_force_migration();
 }
 
+/**
+ * Starts the host vote and restores the module's TOC (r2) afterwards.
+ *
+ * Party_StartHostMigration tail-calls the vote start (0x218AE0), which tail-calls
+ * Party_SendNomination (0x2187F4): its prehook (cshook) runs on this frame and saves the
+ * game's r2 in its TOC save slot (0x28), where the call saved the module's. The compiler
+ * reloads r2 from there after the call, so it is set again from a register.
+ */
+static __attribute__((noinline)) void start_host_migration(int party) {
+    uint64_t toc;
+    __asm__ volatile("mr %0, 2" : "=r"(toc));
+    Party_StartHostMigration_Trampoline(party);
+    __asm__ volatile("mr 2, %0" : : "r"(toc));
+}
+
 void Party_StartHostMigration_Hook(int party) {
     if (!should_keep_host(party)) {
-        Party_StartHostMigration_Trampoline(party);
+        start_host_migration(party);
         return;
     }
     // The countdown doesn't start while the flag is set; a finished migration clears it
@@ -269,21 +284,6 @@ void Party_SendNomination_Hook(int party, int localClientNum, int nominee, int p
 }
 
 bool keep_host_available() { return installed; }
-
-/**
- * Starts the host vote and restores the module's TOC (r2) afterwards.
- *
- * Party_StartHostMigration tail-calls the vote start (0x218AE0), which tail-calls
- * Party_SendNomination (0x2187F4): its prehook (cshook) runs on this frame and saves the
- * game's r2 in its TOC save slot (0x28), where the call saved the module's. The compiler
- * reloads r2 from there after the call, so it is set again from a register.
- */
-static __attribute__((noinline)) void start_host_migration(int party) {
-    uint64_t toc;
-    __asm__ volatile("mr %0, 2" : "=r"(toc));
-    Party_StartHostMigration_Trampoline(party);
-    __asm__ volatile("mr 2, %0" : : "r"(toc));
-}
 
 void keep_host_force_migration() {
     // Runs before the update of the frame, an expired vote must not block a new one.

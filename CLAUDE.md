@@ -173,7 +173,7 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   3 pages, and No Forfeit the text segment, so about 116 kB should be free now (not
   measured). `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
   With Keep Host, Force Host Migration and the Anti-Freeze fragment check the release build
-  has 0x22628 bytes of text in 3 pages (`segment 0`, 0x2628 past the second page) and
+  has 0x22608 bytes of text in 3 pages (`segment 0`, 0x2608 past the second page) and
   0x2139C bytes of data in 3 pages (`segment 1`), so
   6 of 7 pages are used: one more page in either segment is the last that `build.py`
   accepts. Compare its `segment` lines before and after a change. The linker keeps
