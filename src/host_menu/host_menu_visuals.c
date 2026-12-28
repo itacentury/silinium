@@ -1,7 +1,7 @@
 /**
  * @file host_menu_visuals.c
- * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons and lines of players,
- *        equipment and deployed killstreaks.
+ * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons, lines and direction
+ *        arrows of players, equipment and deployed killstreaks.
  *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
@@ -16,8 +16,7 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the equipment and all
- * killstreaks.
+ * is dead. Unverified: 480p and 576p, the arrows, the equipment and all killstreaks.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -111,6 +110,9 @@
 #define WEAPON_ICON_HEIGHT 22.5f  ///< of a 1:1 or 2:1 icon
 #define KILLSTREAK_ICON_HEIGHT 18.0f
 #define VIEW_DOT_SIZE 6.0f
+#define POINTER_SIZE 12.0f
+/** Of the half view, where the arrows to what is outside of it are. */
+#define ARROW_DISTANCE 0.8f
 
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
@@ -216,6 +218,36 @@ static bool world_to_screen(const float* position, ScreenPoint* out) {
 static bool world_to_screen_above(const float* position, float height, ScreenPoint* out) {
     float raised[3] = {position[0], position[1], position[2] + height};
     return world_to_screen(raised, out);
+}
+
+static bool is_in_view(const float* position) {
+    ScreenPoint point;
+    return world_to_screen(position, &point) && point.x >= 0 && point.x <= viewer.width &&
+           point.y >= 0 && point.y <= viewer.height;
+}
+
+/**
+ * An arrow near the edge of the view, seen from above: up is ahead, down is behind.
+ *
+ * @return its inner end, for a label
+ */
+static ScreenPoint draw_direction_arrow(const float* position, const float* color) {
+    float view[3];
+    world_to_view(position, view);
+    float x = -view[1];
+    float y = -view[0];
+    float length = __fsqrts(x * x + y * y);
+    // Right above or below there is no direction.
+    x = length > 0 ? x / length : 0;
+    y = length > 0 ? y / length : 1;
+    ScreenPoint tip = {(1 + x * ARROW_DISTANCE) * viewer.width / 2,
+                       (1 + y * ARROW_DISTANCE) * viewer.height / 2};
+    ScreenPoint end = {tip.x - x * POINTER_SIZE, tip.y - y * POINTER_SIZE};
+    ScreenPoint left = {end.x + y * POINTER_SIZE / 2, end.y - x * POINTER_SIZE / 2};
+    ScreenPoint right = {end.x - y * POINTER_SIZE / 2, end.y + x * POINTER_SIZE / 2};
+    draw_line(left, tip, color);
+    draw_line(right, tip, color);
+    return end;
 }
 
 /** Moves a point behind the near plane along the line to `other`, onto the plane. */
@@ -459,6 +491,10 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     if (hasHead) {
         draw_visual_box(origin, head[2], color);
         draw_visual_view(clientNum, head, color);
+    }
+    float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
+    if (!is_in_view(body)) {
+        draw_direction_arrow(body, color);
     }
     draw_visual_snap_line(origin, color);
     draw_visual_weapon(cent);
