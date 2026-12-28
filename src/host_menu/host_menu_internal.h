@@ -6,7 +6,8 @@
  * @brief Shared by the host menu's UI files, not part of its interface (host_menu_ui.h).
  *
  * host_menu_ui.c includes the UI files and lists them; they are compiled only through it,
- * as one translation unit, so everything declared here is static.
+ * as one translation unit, so everything declared here is static, except the natives
+ * (t5nd), which are globals.
  */
 
 #include <stdbool.h>

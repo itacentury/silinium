@@ -4,7 +4,8 @@
  *
  * The color palette, fonts and materials, the display scale (layout units to pixels) and
  * the reveal band that clips everything while the panel opens or closes. Everything else
- * draws through draw_shader and draw_text* here. Called from the Menu_PaintAll hook.
+ * draws through draw_shader and draw_text* here, and in debug builds draw_line, which
+ * ignores the reveal band and drawAlpha. Called from the Menu_PaintAll hook.
  */
 
 #include <ppu_intrinsics.h>
@@ -63,7 +64,7 @@ static float displayScaleX = 1;
 static float displayScaleY = 1;
 static bool displayScaleQueried = false;
 #ifdef SILINIUM_DEBUG
-/** Width to height of a display pixel, as the backend takes it for rotated pictures. */
+/** Height to width of a display pixel, as the backend takes it for rotated pictures. */
 static float pixelAspect = 1;
 #endif
 
@@ -170,7 +171,7 @@ static float line_angle(float dx, float dy) {
 /**
  * A white rectangle turned onto the line. Length and angle are measured in the square
  * pixels the backend turns it in (see T5_R_AddCmdDrawStretchPicRotateXY). Ignores the
- * reveal band.
+ * reveal band and drawAlpha.
  */
 static void draw_line(ScreenPoint from, ScreenPoint to, const float* color) {
     float dx = (to.x - from.x) * displayScaleX / pixelAspect;
