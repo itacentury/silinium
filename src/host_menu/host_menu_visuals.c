@@ -16,8 +16,9 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed killstreaks
- * and the HUD icon of the flash grenade.
+ * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed
+ * killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches clients
+ * other than the host, and the eye height without a model.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -1116,6 +1117,7 @@ static void draw_bomber(int cent) {
 static void draw_deployed_killstreak(int cent) {
     switch (CENTITY_TYPE(cent)) {
         case T5_EntityTypeTurret:
+            // Their kill icon is the d-pad icon of the killstreak (PC weapon files).
             draw_weapon_entity(cent);
             break;
         case T5_EntityTypeHelicopter:
