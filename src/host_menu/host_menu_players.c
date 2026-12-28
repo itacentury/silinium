@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "host_menu_internal.h"
+#include "utils.h"
 
 /**
  * Only the host can act on players: in game the host runs the listen server, in the lobby
@@ -181,15 +182,15 @@ static int playerListParty;
 #define RANK_ICON_MAX_PRESTIGE 15
 
 /**
- * Copies text without its ^0-^9 color codes and embedded icons into out (outSize bytes,
- * NUL-terminated). Reads at most size bytes of text, so it is safe on fixed-size fields
- * without a NUL.
+ * Copies text without its ^0-^9 and ^F color codes and embedded icons into out (outSize
+ * bytes, NUL-terminated). Reads at most size bytes of text, so it is safe on fixed-size
+ * fields without a NUL.
  */
 static void strip_color_codes(const char* text, int size, char* out, int outSize) {
     int length = 0;
     for (int c = 0; c < size && text[c] && length < outSize - 1; c++) {
         bool caret = text[c] == '^' && c + 1 < size;
-        if (caret && text[c + 1] >= '0' && text[c + 1] <= '9') {
+        if (caret && is_color_char(text[c + 1])) {
             c++;
             continue;
         }
@@ -202,10 +203,11 @@ static void strip_color_codes(const char* text, int size, char* out, int outSize
             c += 4 + (unsigned char)text[c + 4];
             continue;
         }
-        // What was removed after a '^' would join it to a new color code or icon.
-        bool joins = (text[c] >= '0' && text[c] <= '9') || text[c] == 1 || text[c] == 2;
-        if (joins && length > 0 && out[length - 1] == '^') {
-            continue;
+        // A '^' left in front of something removed would join this character to a new
+        // color code or icon.
+        bool joins = is_color_char(text[c]) || text[c] == 1 || text[c] == 2;
+        while (joins && length > 0 && out[length - 1] == '^') {
+            length--;
         }
         out[length++] = text[c];
     }

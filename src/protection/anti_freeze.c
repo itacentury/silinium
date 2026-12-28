@@ -482,16 +482,12 @@ static bool af_strip_icons(char* s) {
     return out != p;
 }
 
-static bool af_is_color_char(char c) { return (c >= '0' && c <= '9') || c == 'F'; }
-
 /**
  * A color code as the draw loop (0x798490) reads it: it takes no maxChars step and two
  * cursor steps. Other '^' codes and multi-byte characters (some languages only) are
  * unverified and counted as one step per byte.
  */
-static bool af_is_color_code(const char* p) {
-    return p[0] == '^' && af_is_color_char(p[1]);
-}
+static bool af_is_color_code(const char* p) { return p[0] == '^' && is_color_char(p[1]); }
 
 /**
  * Removes the bad icons from text.
@@ -562,7 +558,7 @@ static const char* af_sanitize_text(const char* text, int length, char* buffer,
         }
         // A removed icon between a plain '^' and this character joins them to a color
         // code, which takes no maxChars step: take back the steps both were counted with.
-        if (plainCaretLast && af_is_color_char(*p)) {
+        if (plainCaretLast && is_color_char(*p)) {
             if (caretStep < maxCharsIn) {
                 (*maxChars)--;
             }
