@@ -12,9 +12,9 @@
  * the corner of that player's part of the screen, and the renderer's viewport cuts off
  * what leaves it, so only the size of the part matters here.
  *
- * Checked on a console at 720p and 1080p: everything that is drawn, the team colors, and
- * that nothing is drawn for dead players or while the local player is dead. Unverified:
- * split screen, 480p and 576p.
+ * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
+ * the team colors, and that nothing is drawn for dead players or while the local player
+ * is dead. Unverified: 480p and 576p.
  */
 
 #ifdef SILINIUM_DEBUG

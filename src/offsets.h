@@ -855,8 +855,7 @@
 #define T5_WeaponIconRatio2To1 1
 #define T5_WeaponIconRatio4To1 2
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
-// Split screen (unverified on a console): the cg_t of all local clients lie behind each other, and T5_CgEntities holds
-// one pointer per local client.
+// Split screen: the cg_t of all local clients lie behind each other, and T5_CgEntities holds one pointer per local client.
 #define T5_CgSize 0x6B100 // stride of the cg_t at *T5_CgClientInfoBase
 #define T5_CgEntities 0xC3DFC0 // centity_t*[4], indexed like that at 0x116DC0
 // One ScreenPlacement per local client (name from CoD4), written by 0x228A70 with the client's viewport (0x17A8CC).
