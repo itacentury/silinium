@@ -99,8 +99,10 @@ typedef struct dvar_s {
     DvarValue latched;
     DvarValue reset;
     DvarValue saved;
-    char domain[10];
+    char domain[16];  ///< DvarLimits, 16 bytes (bo1-re)
     struct dvar_s* hashNext;
+    char
+        padding[4];  ///< to the pool stride of 0x70, also where int64_t is only 4-aligned
 } dvar_s;
 
 // Customs

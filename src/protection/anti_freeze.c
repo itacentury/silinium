@@ -1085,6 +1085,9 @@ void* R_AddCmdDrawConsoleText_Hook(const char* textPool, int poolSize, int first
                                               y, xScale, yScale, color, style);
 }
 
+// dvar_s must match the pool stride (C99 has no _Static_assert).
+typedef char af_dvar_size_check[sizeof(dvar_s) == T5_DvarSize ? 1 : -1];
+
 /** Index of dvar in the dvar pool, -1 outside of it. */
 static int af_dvar_index(const dvar_s* dvar) {
     uint32_t offset = (uint32_t)dvar - T5_DvarPool;
