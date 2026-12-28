@@ -63,6 +63,10 @@
 #define WEAPON_KILL_ICON_RATIO(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
+/** The d-pad icon: the kill icon of a killstreak often shows something else. */
+#define WEAPON_DPAD_ICON(weapon) \
+    (*(void**)(((int*)T5_BgWeaponDefs)[weapon] + T5_WeaponVariantDpadIconOffset))
+
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
 #define SNAP_MAX_ENTITIES 1024
@@ -86,6 +90,7 @@
 #define NAME_PADDING 2.0f
 #define WEAPON_ICON_WIDTH 45.0f   ///< of a 2:1 or 4:1 icon
 #define WEAPON_ICON_HEIGHT 22.5f  ///< of a 1:1 or 2:1 icon
+#define KILLSTREAK_ICON_SIZE 18.0f
 #define VIEW_DOT_SIZE 6.0f
 
 static const float enemyColor[4] = {1, 0, 0, 1};
@@ -242,6 +247,26 @@ static void draw_visual_label(const char* text, float centerX, float top,
                     SMALL_TEXT_PX, color);
 }
 
+/** The earned killstreaks in a row that ends at bottom, the next one to use on the left.
+ */
+static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float centerX,
+                                    float bottom) {
+    void* icons[KILLSTREAKS_EARNED_MAX];
+    int count = 0;
+    for (int i = 0; i < killstreaks->earnedCount && i < KILLSTREAKS_EARNED_MAX; i++) {
+        int weapon = killstreaks->earned[i];
+        // The copy may be from the previous map, whose weapons had other indices.
+        if (weapon > 0 && weapon < BG_GetNumWeapons() && WEAPON_DPAD_ICON(weapon)) {
+            icons[count++] = WEAPON_DPAD_ICON(weapon);
+        }
+    }
+    float left = centerX - count * KILLSTREAK_ICON_SIZE / 2;
+    for (int i = 0; i < count; i++) {
+        draw_shader(left + i * KILLSTREAK_ICON_SIZE, bottom - KILLSTREAK_ICON_SIZE,
+                    KILLSTREAK_ICON_SIZE, KILLSTREAK_ICON_SIZE, white, icons[i]);
+    }
+}
+
 /**
  * On top of the box, so it follows a crouching or prone player.
  *
@@ -268,7 +293,11 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     }
     char text[CLIENT_NAME_SIZE + 40];
     snprintf(text, sizeof(text), "%s [%s]%s", name, distance, kills);
-    draw_visual_label(text, point.x, point.y - SMALL_TEXT_PX, white);
+    float top = point.y - SMALL_TEXT_PX;
+    draw_visual_label(text, point.x, top, white);
+    if (hostMenu.visuals.earnedKillstreaks && killstreaks) {
+        draw_earned_killstreaks(killstreaks, point.x, top);
+    }
 }
 
 /**
