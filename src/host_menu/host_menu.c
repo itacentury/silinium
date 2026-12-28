@@ -16,6 +16,7 @@
 #include "gameplay/no_forfeit.h"
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
+#include "party/keep_host.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
@@ -871,10 +872,12 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
 void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     static bool unbanAllWarned;
     static bool maxPlayersWarned;
+    static bool forceMigrationWarned;
     Menu_PaintAll_Trampoline(a1, uiContext);
     if (!uiContext) {
         return;
     }
+    bool inGame = Dvar_GetBool("cl_ingame");
 
     // Also safe in a match: the game only touches the ban list from the main thread,
     // banClient included, because server commands wait for the server frame (0x3F0650)
@@ -893,6 +896,21 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
                    "Menu_PaintAll is not on the main thread, Unban All is waiting.");
         }
     }
+
+    // Party functions crash off the main thread, so start the migration here. Lobby
+    // only: the menu thread drops a press once the match runs.
+    if (!inGame && hostMenu.forceMigrationPending) {
+        if (Sys_IsMainThread()) {
+            hostMenu.forceMigrationPending = false;
+            keep_host_force_migration();
+        } else if (!forceMigrationWarned) {
+            forceMigrationWarned = true;
+            printf(T5WARNING
+                   "Menu_PaintAll is not on the main thread, Force Host Migration is "
+                   "waiting.");
+        }
+    }
+    keep_host_update();
 
     // Messages left over from a match the host never spawned in name its players. Kept
     // while a server runs, so the ones queued during the host's loading screen survive.
@@ -919,7 +937,6 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
 
     np_cache_update();
     killcam_playercard_update();
-    bool inGame = Dvar_GetBool("cl_ingame");
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
     // Keyboards stay pending until the game's previous one is unloaded.
@@ -1163,9 +1180,10 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.endGamePending = false;
             keyboardState = KEYBOARD_IDLE;
         }
-        // Lobby menus and kicks can't happen in game, so don't let them carry over to the
-        // next lobby.
+        // Lobby menus, kicks and host votes can't happen in game, so don't let them carry
+        // over to the next lobby.
         else {
+            hostMenu.forceMigrationPending = false;
             hostMenu.selectMapPending = false;
             hostMenu.selectGametypePending = false;
             hostMenu.saveStatsKeyboardPending = false;
