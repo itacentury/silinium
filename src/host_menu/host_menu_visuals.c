@@ -45,6 +45,8 @@
 #define VIEWER_TAN_HALF_FOV_X (*(float*)(viewer.cg + T5_CgTanHalfFovXOffset))
 #define VIEWER_TAN_HALF_FOV_Y (*(float*)(viewer.cg + T5_CgTanHalfFovYOffset))
 #define VIEWER_VIEW_ORIGIN ((const float*)(viewer.cg + T5_CgViewOriginOffset))
+#define VIEWER_PLAYER_ORIGIN ((const float*)(viewer.cg + T5_CgPlayerOriginOffset))
+#define VIEWER_PLAYER_VIEW_HEIGHT (*(float*)(viewer.cg + T5_CgPlayerViewHeightOffset))
 #define VIEWER_VIEW_AXIS(i) \
     ((const float*)(viewer.cg + T5_CgViewAxisOffset + (i) * 3 * sizeof(float)))
 #define VIEWER_CLIENT_SKIP(i) (*(int*)(viewer.cg + (i) * 0x5D0 + T5_CgClientSkipOffset))
@@ -168,6 +170,11 @@ static struct {
     int entities;  ///< the player's centity_t array
     float width;   ///< of the player's part of the screen, in layout units
     float height;
+    /**
+     * Of the player's body. The view is somewhere else while they steer a rocket or an
+     * RC-XD.
+     */
+    float eyes[3];
 } viewer;
 
 /** Whose an entity is, as seen by the viewer. */
@@ -335,9 +342,9 @@ static float view_distance(const float* target) {
     return __fsqrts(dot_product(offset, offset));
 }
 
-/** The distance from the view to target as text, like "12.3m". */
-static void format_distance(const float* target, char* out, int size) {
-    int decimeters = (int)(view_distance(target) * DECIMETERS_PER_UNIT + 0.5f);
+/** A distance in world units as text, like "12.3m". */
+static void format_distance(float distance, char* out, int size) {
+    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
     snprintf(out, size, "%d.%dm", decimeters / 10, decimeters % 10);
 }
 
@@ -418,7 +425,7 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
     float eyes[3] = {origin[0], origin[1], origin[2] + EYE_HEIGHT};
     char distance[16];
-    format_distance(head ? head : eyes, distance, sizeof(distance));
+    format_distance(view_distance(head ? head : eyes), distance, sizeof(distance));
 
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
@@ -543,7 +550,7 @@ static bool has_line_of_sight(const float* from, const float* to) {
 
 /** Whether a player looks in the direction of the viewer, also through walls. */
 static bool is_aiming_at_viewer(int clientNum, const float* head) {
-    const float* eyes = VIEWER_VIEW_ORIGIN;
+    const float* eyes = viewer.eyes;
     float offset[3] = {eyes[0] - head[0], eyes[1] - head[1],
                        eyes[2] - AIM_BELOW_EYES - head[2]};
     float forward[3];
@@ -559,7 +566,7 @@ static bool is_aiming_at_viewer(int clientNum, const float* head) {
 
 /** Whether the viewer is in a player's field of view, also through walls. */
 static bool is_facing_viewer(int clientNum, const float* head) {
-    const float* eyes = VIEWER_VIEW_ORIGIN;
+    const float* eyes = viewer.eyes;
     float offset[3] = {eyes[0] - head[0], eyes[1] - head[1], eyes[2] - head[2]};
     float forward[3];
     AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
@@ -576,9 +583,12 @@ static bool is_facing_viewer(int clientNum, const float* head) {
 static const float* enemy_sight_color(int clientNum, const float* head,
                                       const float* chest) {
     bool aiming = is_aiming_at_viewer(clientNum, head);
-    if ((aiming || is_facing_viewer(clientNum, head) || is_in_view(head)) &&
-        has_line_of_sight(head, VIEWER_VIEW_ORIGIN)) {
+    if ((aiming || is_facing_viewer(clientNum, head)) &&
+        has_line_of_sight(head, viewer.eyes)) {
         return aiming ? aimColor : sightColor;
+    }
+    if (is_in_view(head) && has_line_of_sight(VIEWER_VIEW_ORIGIN, head)) {
+        return sightColor;
     }
     // The viewer may see the body of an enemy whose head is covered.
     if (chest && is_in_view(chest) && has_line_of_sight(VIEWER_VIEW_ORIGIN, chest)) {
@@ -660,8 +670,8 @@ static EntitySide entity_side(int cent) {
 
 /** The distance from a point to the viewer's body, the line from the eyes to the feet. */
 static float body_distance(const float* position) {
-    const float* eyes = VIEWER_VIEW_ORIGIN;
-    float feet = eyes[2] - EYE_HEIGHT;
+    const float* eyes = viewer.eyes;
+    float feet = VIEWER_PLAYER_ORIGIN[2];
     // At the height of the body only the horizontal distance counts.
     float height = 0;
     if (position[2] > eyes[2]) {
@@ -691,6 +701,12 @@ static bool is_threat(int cent) {
     int weaponDef = weapon_def(weapon);
     return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) > 0 &&
            body_distance(CENTITY_ORIGIN(cent)) <= WEAPON_EXPLOSION_RADIUS(weaponDef);
+}
+
+/** To the viewer's body for a threat, which may be far from a remote view. */
+static float entity_distance(int cent) {
+    const float* origin = CENTITY_ORIGIN(cent);
+    return is_threat(cent) ? body_distance(origin) : view_distance(origin);
 }
 
 static const float* entity_color(int cent) {
@@ -742,7 +758,7 @@ static void draw_entity_label(int cent, const char* text, float centerX, float t
 /** The distance to the entity below its icon. */
 static void draw_icon_distance(int cent, ScreenPoint point, float iconHeight) {
     char distance[16];
-    format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
+    format_distance(entity_distance(cent), distance, sizeof(distance));
     draw_entity_label(cent, distance, point.x, point.y + iconHeight);
 }
 
@@ -764,7 +780,7 @@ static void draw_named_entity(int cent, const char* name) {
         return;
     }
     char distance[16];
-    format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
+    format_distance(entity_distance(cent), distance, sizeof(distance));
     char text[64];
     snprintf(text, sizeof(text), "%s [%s]", name, distance);
     draw_entity_label(cent, text, point.x, point.y);
@@ -960,6 +976,8 @@ static bool set_viewer(int localClientNum) {
     viewer.entities = LOCAL_ENTITIES(localClientNum);
     viewer.width = viewSize[0] / displayScaleX;
     viewer.height = viewSize[1] / displayScaleY;
+    memcpy(viewer.eyes, VIEWER_PLAYER_ORIGIN, sizeof(viewer.eyes));
+    viewer.eyes[2] += VIEWER_PLAYER_VIEW_HEIGHT;
     return VIEWER_NEXT_SNAP && VIEWER_HEALTH > 0 && VIEWER_CLIENTNUM >= 0 &&
            VIEWER_CLIENTNUM < HOST_MENU_MAX_CLIENTS;
 }

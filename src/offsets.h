@@ -987,6 +987,10 @@
 #define T5_CgTanHalfFovXOffset 0x41A24
 #define T5_CgTanHalfFovYOffset 0x41A28
 #define T5_CgViewOriginOffset 0x41A30 // vec3
+// Predicted playerState of the local player (cg_t + 0x3EF9C, copied from snap + 0x10 at 0x136268). The normal view origin
+// is its origin plus the view height (0x179800), a steered rocket or vehicle moves only the view (unverified).
+#define T5_CgPlayerOriginOffset 0x3EFC0     // vec3, ps + 0x24
+#define T5_CgPlayerViewHeightOffset 0x3F12C // float, ps + 0x190
 #define T5_CgViewAxisOffset 0x41A40   // vec3[3]: forward, left, up
 #define T5_CgClientSkipOffset 0x5DB88 // int, clientinfo + 0x90, not 0 for a dead player, other cases unknown
 #define T5_CgClientViewAnglesOffset 0x5DF48 // vec3, clientinfo + 0x450, passed to AngleVectors at 0x190ECC
