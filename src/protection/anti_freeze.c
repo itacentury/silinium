@@ -1117,6 +1117,7 @@ static bool af_calibrate_bad_address() {
                AF_UNMAPPED_ADDRESS);
         return false;
     }
+    printf(T5INFO "Anti-Freeze: a bad address reads as 0x%08X.", badAddressError);
     return true;
 }
 
@@ -1156,6 +1157,13 @@ static bool af_dvar_newly_reported(const dvar_s* dvar, uint32_t string) {
     return true;
 }
 
+/** The dvar's name for the log, "?" if it can't be read. */
+static void af_dvar_name(const dvar_s* dvar, char* name, int size) {
+    if (!af_read_name((uint32_t)dvar->name, name, size)) {
+        strcpy(name, "?");
+    }
+}
+
 /**
  * A string dvar whose value points to unmapped memory crashes va("%s") in here (see
  * offsets.h). Only the first byte is checked: a string running into an unmapped page is
@@ -1171,7 +1179,18 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
         // Only the bad address code blanks it: another error says nothing about the
         // pointer, and a wrongly blanked dvar would affect the whole game.
         char first;
-        if (sys_dbg_process_read(string, &first, sizeof(first)) != badAddressError) {
+        int error = sys_dbg_process_read(string, &first, sizeof(first));
+        if (error != 0 && error != badAddressError &&
+            af_dvar_newly_reported(dvar, string)) {
+            // Before the call: if the game freezes on it, the log still names the dvar.
+            char name[64];
+            af_dvar_name(dvar, name, (int)sizeof(name));
+            printf(T5WARNING
+                   "Anti-Freeze: dvar %s (pool index %i) has a string 0x%08X that reads "
+                   "with error 0x%08X, passed to the game.",
+                   name, af_dvar_index(dvar), string, error);
+        }
+        if (error != badAddressError) {
             return Dvar_ValueToString_Trampoline(dvar, value0, value1);
         }
     }
@@ -1180,9 +1199,7 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
     uint32_t count = cellAtomicIncr32(&invalidStrings) + 1;  // returns the old value
     if (af_dvar_newly_reported(dvar, string)) {
         char name[64];
-        if (!af_read_name((uint32_t)dvar->name, name, (int)sizeof(name))) {
-            strcpy(name, "?");
-        }
+        af_dvar_name(dvar, name, (int)sizeof(name));
         // The value passed in can be a new one being set (Dvar_SetVariant), the stored
         // ones show whether the dvar itself was already bad.
         printf(
