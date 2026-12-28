@@ -430,7 +430,7 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
-void host_menu_ui_draw() {
+void host_menu_ui_draw(int localClientNum) {
     if (!font) {
         font = R_RegisterFont(FONT, 0);
     }
@@ -454,7 +454,7 @@ void host_menu_ui_draw() {
     }
     frameTime = sys_time_get_system_time();
 #ifdef SILINIUM_DEBUG
-    draw_visuals();  // first, so the overlay bar and the panel cover it
+    draw_visuals(localClientNum);  // first, so the overlay bar and the panel cover it
 #endif
     // closing first: close_menu() clears it only after open, so a finished close can't
     // read as open for a frame.

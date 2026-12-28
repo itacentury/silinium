@@ -268,13 +268,12 @@ static bool draw_overlay_bar(bool showPerformance, bool showControls);
 /** Thickness of draw_line in layout units. */
 #define LINE_THICKNESS 1.5f
 
-/** A position on the screen in layout units. */
+/** A position in the view of the local player who is drawn for, in layout units. */
 typedef struct ScreenPoint {
     float x;
     float y;
 } ScreenPoint;
 
-t5nd(int, CL_GetLocalClientActiveCount, ());
 t5nd(void*, Com_GetClientDObj, (int entnum, int localClientNum));
 t5nd(int, CG_DObjGetWorldTagPos, (int cent, void* dobj, unsigned int tag, float* out));
 t5nd(int, BG_GetWeaponDef, (unsigned int weapon));
@@ -288,7 +287,7 @@ static void draw_line(ScreenPoint from, ScreenPoint to, const float* color);
 
 // host_menu_visuals.c
 static void init_visuals();
-static void draw_visuals();
+static void draw_visuals(int localClientNum);
 #endif
 
 #endif /* HOST_MENU_INTERNAL_H */

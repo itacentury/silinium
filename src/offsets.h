@@ -187,6 +187,7 @@
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
 #define T5_VM_Notify 0x5CD370
+// (localClientNum, uiContext). In a match the 2D function of each local client calls it (0xF25EC).
 #define T5_Menu_PaintAll 0x465368
 #define T5_ClientCommand 0x2D6140
 #define T5_ClientEndFrame 0x2BE130
@@ -854,8 +855,16 @@
 #define T5_WeaponIconRatio2To1 1
 #define T5_WeaponIconRatio4To1 2
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
-#define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in split screen (unverified)
-#define T5_CgEntities 0xC3DFC0 // pointer to the centity_t array of the first local client
+// Split screen (unverified on a console): the cg_t of all local clients lie behind each other, and T5_CgEntities holds
+// one pointer per local client.
+#define T5_CgSize 0x6B100 // stride of the cg_t at *T5_CgClientInfoBase
+#define T5_CgEntities 0xC3DFC0 // centity_t*[4], indexed like that at 0x116DC0
+// One ScreenPlacement per local client (name from CoD4), written by 0x228A70 with the client's viewport (0x17A8CC).
+// 2D positions count from the corner of that viewport: the 2D projection is built from its size alone (0x7705B0), and the
+// renderer sets it for each view (0x76F1C0).
+#define T5_ScreenPlacements 0xD69D04
+#define T5_ScreenPlacementSize 0x78
+#define T5_ScreenPlacementViewSizeOffset 0x40 // float[2], width and height in pixels of the buffer
 #define T5_CEntitySize 0x31C
 #define T5_CEntityOriginOffset 0x30  // vec3, the interpolated position
 #define T5_CEntityTypeOffset 0x29A   // uint16_t eType

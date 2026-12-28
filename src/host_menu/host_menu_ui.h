@@ -166,7 +166,8 @@ extern HostMenu hostMenu;
 /** 0 on success, else the error of the status mutex creation. */
 int host_menu_ui_init();
 void host_menu_ui_handle_input();
-void host_menu_ui_draw();
+/** Once per local player in a split screen match, see T5_Menu_PaintAll. */
+void host_menu_ui_draw(int localClientNum);
 void host_menu_ui_open_name_keyboard();
 void host_menu_ui_open_stats_keyboard();
 /**

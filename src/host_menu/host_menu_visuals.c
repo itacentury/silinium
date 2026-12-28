@@ -8,6 +8,10 @@
  * it is client side and reads only what the server sent. Sizes and colors follow the
  * "Visuals Menu" of another menu.
  *
+ * In split screen the game calls it once per local player. 2D positions then count from
+ * the corner of that player's part of the screen, and the renderer's viewport cuts off
+ * what leaves it, so only the size of the part matters here.
+ *
  * Checked on a console at 720p and 1080p: everything that is drawn, the team colors, and
  * that nothing is drawn for dead players or while the local player is dead. Unverified:
  * split screen, 480p and 576p.
@@ -22,19 +26,24 @@
 #include "party/friend_party.h"
 #include "protection/anti_freeze.h"
 
-#define CG_NEXT_SNAP (*(int*)(CG_CLIENTINFO_BASE + T5_CgNextSnapOffset))
-#define CG_HEALTH (*(int*)(CG_CLIENTINFO_BASE + T5_CgHealthOffset))
-#define CG_TAN_HALF_FOV_X (*(float*)(CG_CLIENTINFO_BASE + T5_CgTanHalfFovXOffset))
-#define CG_TAN_HALF_FOV_Y (*(float*)(CG_CLIENTINFO_BASE + T5_CgTanHalfFovYOffset))
-#define CG_VIEW_ORIGIN ((const float*)(CG_CLIENTINFO_BASE + T5_CgViewOriginOffset))
-#define CG_VIEW_AXIS(i) \
-    ((const float*)(CG_CLIENTINFO_BASE + T5_CgViewAxisOffset + (i) * 3 * sizeof(float)))
-#define CG_CLIENT_SKIP(i) \
-    (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientSkipOffset))
-#define CG_CLIENT_VIEW_ANGLES(i) \
-    ((const float*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientViewAnglesOffset))
-#define CG_ENTITIES (*(int*)T5_CgEntities)
-#define CG_ENTITY(i) (CG_ENTITIES + (i) * T5_CEntitySize)
+#define LOCAL_ENTITIES(localClientNum) (((int*)T5_CgEntities)[localClientNum])
+#define LOCAL_VIEW_SIZE(localClientNum)                                               \
+    ((const float*)(T5_ScreenPlacements + (localClientNum) * T5_ScreenPlacementSize + \
+                    T5_ScreenPlacementViewSizeOffset))
+// Of the local player the visuals are drawn for.
+#define VIEWER_CLIENTNUM (*(int*)(viewer.cg + T5_CgClientNumOffset))
+#define VIEWER_CLIENT_NAME(i) ((const char*)(viewer.cg + (i) * 0x5D0 + 0x5DB04))
+#define VIEWER_NEXT_SNAP (*(int*)(viewer.cg + T5_CgNextSnapOffset))
+#define VIEWER_HEALTH (*(int*)(viewer.cg + T5_CgHealthOffset))
+#define VIEWER_TAN_HALF_FOV_X (*(float*)(viewer.cg + T5_CgTanHalfFovXOffset))
+#define VIEWER_TAN_HALF_FOV_Y (*(float*)(viewer.cg + T5_CgTanHalfFovYOffset))
+#define VIEWER_VIEW_ORIGIN ((const float*)(viewer.cg + T5_CgViewOriginOffset))
+#define VIEWER_VIEW_AXIS(i) \
+    ((const float*)(viewer.cg + T5_CgViewAxisOffset + (i) * 3 * sizeof(float)))
+#define VIEWER_CLIENT_SKIP(i) (*(int*)(viewer.cg + (i) * 0x5D0 + T5_CgClientSkipOffset))
+#define VIEWER_CLIENT_VIEW_ANGLES(i) \
+    ((const float*)(viewer.cg + (i) * 0x5D0 + T5_CgClientViewAnglesOffset))
+#define VIEWER_ENTITY(i) (viewer.entities + (i) * T5_CEntitySize)
 #define CENTITY_ORIGIN(cent) ((const float*)((cent) + T5_CEntityOriginOffset))
 #define CENTITY_TYPE(cent) (*(uint16_t*)((cent) + T5_CEntityTypeOffset))
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
@@ -46,6 +55,7 @@
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
 #define CLIENT_NAME_SIZE 0x20
+#define MAX_LOCAL_CLIENTS 4
 /** More than any snapshot holds, against a wrong count. */
 #define SNAP_MAX_ENTITIES 1024
 
@@ -74,6 +84,15 @@ static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
 static const float boneColor[4] = {1, 1, 1, 0.75f};
 static const float nameBackground[4] = {0, 0, 0, 0.5f};
+
+/** The local player the visuals are drawn for, set by each draw_visuals. */
+static struct {
+    int localClientNum;
+    int cg;        ///< the player's cg_t
+    int entities;  ///< the player's centity_t array
+    float width;   ///< of the player's part of the screen, in layout units
+    float height;
+} viewer;
 
 typedef enum VisualBone {
     BONE_HEAD,
@@ -115,7 +134,6 @@ static const uint8_t boneLines[][2] = {
 };
 
 static void init_visuals() {
-    t5nmi(CL_GetLocalClientActiveCount);
     t5nmi(Com_GetClientDObj);
     t5nmi(CG_DObjGetWorldTagPos);
     t5nmi(R_AddCmdDrawStretchPicRotateXY);
@@ -129,23 +147,23 @@ static float dot_product(const float* a, const float* b) {
 
 /** Camera space of the game's projection: forward (the depth), left and up. */
 static void world_to_view(const float* position, float* view) {
-    const float* origin = CG_VIEW_ORIGIN;
+    const float* origin = VIEWER_VIEW_ORIGIN;
     float offset[3] = {position[0] - origin[0], position[1] - origin[1],
                        position[2] - origin[2]};
     for (int i = 0; i < 3; i++) {
-        view[i] = dot_product(offset, CG_VIEW_AXIS(i));
+        view[i] = dot_product(offset, VIEWER_VIEW_AXIS(i));
     }
 }
 
 /** The game's own projection (CG_DrawOverheadNames), false behind the near plane. */
 static bool view_to_screen(const float* view, ScreenPoint* out) {
-    float scaleX = CG_TAN_HALF_FOV_X * view[0];
-    float scaleY = CG_TAN_HALF_FOV_Y * view[0];
+    float scaleX = VIEWER_TAN_HALF_FOV_X * view[0];
+    float scaleY = VIEWER_TAN_HALF_FOV_Y * view[0];
     if (view[0] < NEAR_DISTANCE || scaleX <= 0 || scaleY <= 0) {
         return false;
     }
-    out->x = (1 - view[1] / scaleX) * LAYOUT_WIDTH / 2;
-    out->y = (1 - view[2] / scaleY) * LAYOUT_HEIGHT / 2;
+    out->x = (1 - view[1] / scaleX) * viewer.width / 2;
+    out->y = (1 - view[2] / scaleY) * viewer.height / 2;
     return true;
 }
 
@@ -208,7 +226,7 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     if (!world_to_screen_above(origin, height, &point)) {
         return;
     }
-    const float* view = CG_VIEW_ORIGIN;
+    const float* view = VIEWER_VIEW_ORIGIN;
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
     const float* target = head ? head : origin;
     float offset[3] = {target[0] - view[0], target[1] - view[1], eyeZ - view[2]};
@@ -216,7 +234,8 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
 
     char name[CLIENT_NAME_SIZE];
-    strip_color_codes(CG_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name, sizeof(name));
+    strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
+                      sizeof(name));
     char text[CLIENT_NAME_SIZE + 20];
     snprintf(text, sizeof(text), "%s [%d.%dm]", name, decimeters / 10, decimeters % 10);
 
@@ -287,22 +306,22 @@ static void draw_visual_box(const float* origin, float headZ, const float* color
 }
 
 /**
- * From the bottom center of the screen to the player's feet. Not clipped at the near
+ * From the bottom center of the view to the player's feet. Not clipped at the near
  * plane: if the feet are behind it with the head in view, the line would run from the
  * bottom edge downwards, off the screen.
  */
 static void draw_visual_snap_line(const float* origin, const float* color) {
     ScreenPoint feet;
     if (world_to_screen(origin, &feet)) {
-        ScreenPoint screenBottom = {LAYOUT_WIDTH / 2, LAYOUT_HEIGHT};
-        draw_line(screenBottom, feet, color);
+        ScreenPoint viewBottom = {viewer.width / 2, viewer.height};
+        draw_line(viewBottom, feet, color);
     }
 }
 
 /** From the head along the player's view, with a dot at the far end. */
 static void draw_visual_view(int clientNum, const float* head, const float* color) {
     float forward[3];
-    AngleVectors(CG_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
+    AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
     float end[3];
     for (int i = 0; i < 3; i++) {
         end[i] = head[i] + forward[i] * VIEW_LINE_LENGTH;
@@ -317,18 +336,18 @@ static void draw_visual_view(int clientNum, const float* head, const float* colo
 
 static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    int cent = CG_ENTITY(clientNum);
-    if (clientNum == CG_CLIENTNUM || CENTITY_TYPE(cent) != T5_EntityTypePlayer ||
-        CG_CLIENT_SKIP(clientNum) || !*CG_CLIENT_NAME(clientNum)) {
+    int cent = VIEWER_ENTITY(clientNum);
+    if (clientNum == VIEWER_CLIENTNUM || CENTITY_TYPE(cent) != T5_EntityTypePlayer ||
+        VIEWER_CLIENT_SKIP(clientNum) || !*VIEWER_CLIENT_NAME(clientNum)) {
         return;
     }
-    bool teammate = friend_party_is_teammate(CG_CLIENTINFO_BASE, clientNum);
+    bool teammate = friend_party_is_teammate(viewer.cg, clientNum);
     if (teammate ? !visuals->teammates : !visuals->enemies) {
         return;
     }
     const float* color = teammate ? teammateColor : enemyColor;
     const float* origin = CENTITY_ORIGIN(cent);
-    void* dobj = Com_GetClientDObj(clientNum, 0);
+    void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
     if (dobj) {
@@ -343,23 +362,27 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     draw_visual_name(clientNum, origin, hasHead ? head : 0);
 }
 
-static void draw_visuals() {
-    const HostMenuVisuals* visuals = &hostMenu.visuals;
-    if (!visuals->enemies && !visuals->teammates) {
-        return;
-    }
+/** False while the player has no match to draw. */
+static bool set_viewer(int localClientNum) {
     // cl_ingame turns true during the loading screen, before cg is set.
-    if (!Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE || !CG_ENTITIES ||
-        !CG_NEXT_SNAP || CG_HEALTH <= 0) {
-        return;
+    if (localClientNum < 0 || localClientNum >= MAX_LOCAL_CLIENTS ||
+        !Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE ||
+        !LOCAL_ENTITIES(localClientNum)) {
+        return false;
     }
-    // The projection covers the whole screen, and nothing would keep the lines out of the
-    // other player's half.
-    if (CL_GetLocalClientActiveCount() > 1) {
-        return;
-    }
-    int localClientNum = CG_CLIENTNUM;
-    if (localClientNum < 0 || localClientNum >= HOST_MENU_MAX_CLIENTS) {
+    const float* viewSize = LOCAL_VIEW_SIZE(localClientNum);
+    viewer.localClientNum = localClientNum;
+    viewer.cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
+    viewer.entities = LOCAL_ENTITIES(localClientNum);
+    viewer.width = viewSize[0] / displayScaleX;
+    viewer.height = viewSize[1] / displayScaleY;
+    return VIEWER_NEXT_SNAP && VIEWER_HEALTH > 0 && VIEWER_CLIENTNUM >= 0 &&
+           VIEWER_CLIENTNUM < HOST_MENU_MAX_CLIENTS;
+}
+
+static void draw_visuals(int localClientNum) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
         return;
     }
 
@@ -372,7 +395,7 @@ static void draw_visuals() {
     }
 
     // Only the snapshot's entities: the others keep the position they were last seen at.
-    int snap = CG_NEXT_SNAP;
+    int snap = VIEWER_NEXT_SNAP;
     int count = SNAP_NUM_ENTITIES(snap);
     for (int i = 0; i < count && i < SNAP_MAX_ENTITIES; i++) {
         int number = SNAP_ENTITY_NUMBER(snap, i);

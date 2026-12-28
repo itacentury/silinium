@@ -132,7 +132,7 @@ t5nhd(int, PadGetData, (uint32_t port, CellPadData* data));
 t5nhd(int, VM_Notify,
       (unsigned int inst, unsigned int notifyListOwnerId, unsigned int stringValue,
        void* top));
-t5nhd(void, Menu_PaintAll, (void* a1, void* uiContext));
+t5nhd(void, Menu_PaintAll, (int localClientNum, void* uiContext));
 t5nhd(void, ClientEndFrame, (void* ent, void* a2));
 t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 t5nhd(void, ClanName_Sanitize, ());

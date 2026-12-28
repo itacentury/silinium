@@ -869,11 +869,11 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
     GamerProfile_UpdateProfileFromDvars(controller, 1);
 }
 
-void Menu_PaintAll_Hook(void* a1, void* uiContext) {
+void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     static bool unbanAllWarned;
     static bool maxPlayersWarned;
     static bool forceMigrationWarned;
-    Menu_PaintAll_Trampoline(a1, uiContext);
+    Menu_PaintAll_Trampoline(localClientNum, uiContext);
     if (!uiContext) {
         return;
     }
@@ -1026,7 +1026,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         open_requested_keyboard();
     }
     party_map_keep_matchmaking_playlist(inGame);
-    host_menu_ui_draw();
+    host_menu_ui_draw(localClientNum);
 }
 
 /**
