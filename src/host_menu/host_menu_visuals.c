@@ -1,14 +1,14 @@
 /**
  * @file host_menu_visuals.c
- * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons and lines of players, and
- *        equipment.
+ * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons and lines of players,
+ *        equipment and deployed killstreaks.
  *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
- * it is client side and reads only what the server sent, except for the killstreaks: they
- * come from the host's script variables (tools/killstreaks.h). Sizes and colors follow
- * the "Visuals Menu" of another menu.
+ * it is client side and reads only what the server sent, except for the killstreaks at
+ * the names: they come from the host's script variables (tools/killstreaks.h). Sizes and
+ * colors follow the "Visuals Menu" of another menu.
  *
  * In split screen the game calls it once per local player. 2D positions then count from
  * the corner of that player's part of the screen, and the renderer's viewport cuts off
@@ -16,7 +16,7 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the equipment and the
+ * is dead. Unverified: 480p and 576p, the equipment and all
  * killstreaks.
  */
 
@@ -59,6 +59,12 @@
 #define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
 #define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
 #define CENTITY_TEAM(cent) (CENTITY_OWNER_TEAM(cent) & 3)
+#define CENTITY_VEHICLE(cent) (*(uint8_t*)((cent) + T5_CEntityVehicleOffset))
+#define VEHICLE_DEF_COUNT (*(int*)T5_VehicleDefCount)
+#define VEHICLE_DEF(i) (T5_VehicleDefs + (i) * T5_VehicleDefSize)
+#define VEHICLE_NAME(vehicleDef) ((const char*)((vehicleDef) + T5_VehicleDefNameOffset))
+#define VEHICLE_COMPASS_ICON(vehicleDef) \
+    (*(void**)((vehicleDef) + T5_VehicleDefCompassIconOffset))
 #define SNAP_NUM_ENTITIES(snap) (*(int*)((snap) + T5_SnapNumEntitiesOffset))
 #define SNAP_ENTITY_NUMBER(snap, i) \
     (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
@@ -471,31 +477,66 @@ static const float* equipment_color(int cent) {
     return friendly ? teammateColor : enemyColor;
 }
 
-/**
- * The weapon's icon below the entity and the distance below that. Without an icon the
- * weapon's internal name says what it is.
- */
-static void draw_missile(int cent) {
-    const float* origin = CENTITY_ORIGIN(cent);
+/** The distance to the entity below its icon. */
+static void draw_icon_distance(int cent, ScreenPoint point, float iconHeight) {
+    char distance[16];
+    format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
+    draw_visual_label(distance, point.x, point.y + iconHeight, equipment_color(cent));
+}
+
+/** For entities without an icon: "name [12.3m]". */
+static void draw_named_entity(int cent, const char* name) {
     ScreenPoint point;
-    if (!world_to_screen(origin, &point)) {
+    if (!name || !*name || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
     char distance[16];
-    format_distance(origin, distance, sizeof(distance));
-    const float* color = equipment_color(cent);
+    format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
+    char text[64];
+    snprintf(text, sizeof(text), "%s [%s]", name, distance);
+    draw_visual_label(text, point.x, point.y, equipment_color(cent));
+}
+
+/** The kill icon of the entity's weapon, or the weapon's internal name without one. */
+static void draw_weapon_entity(int cent) {
+    ScreenPoint point;
+    if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
     int weapon = CENTITY_WEAPON(cent);
     float iconHeight = draw_weapon_icon(weapon, point);
     if (iconHeight > 0) {
-        draw_visual_label(distance, point.x, point.y + iconHeight, color);
+        draw_icon_distance(cent, point, iconHeight);
         return;
     }
     int variant = killstreaks_weapon_variant(weapon);
-    const char* name = variant ? VARIANT_NAME(variant) : 0;
-    if (name && *name) {
-        char text[64];
-        snprintf(text, sizeof(text), "%s [%s]", name, distance);
-        draw_visual_label(text, point.x, point.y, color);
+    draw_named_entity(cent, variant ? VARIANT_NAME(variant) : 0);
+}
+
+/**
+ * The kill icon of the vehicle's weapon, else its compass icon, else its internal name.
+ * Own vehicles are left out: the icon would cover the view while steering one.
+ */
+static void draw_vehicle(int cent) {
+    ScreenPoint point;
+    if (is_own_entity(cent) || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
+    float iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point);
+    int index = CENTITY_VEHICLE(cent);
+    if (iconHeight <= 0 && index < VEHICLE_DEF_COUNT) {
+        int vehicleDef = VEHICLE_DEF(index);
+        void* icon = VEHICLE_COMPASS_ICON(vehicleDef);
+        if (!icon) {
+            draw_named_entity(cent, VEHICLE_NAME(vehicleDef));
+            return;
+        }
+        iconHeight = WEAPON_ICON_HEIGHT;
+        draw_shader(point.x - iconHeight / 2, point.y, iconHeight, iconHeight, white,
+                    icon);
+    }
+    if (iconHeight > 0) {
+        draw_icon_distance(cent, point, iconHeight);
     }
 }
 
@@ -508,28 +549,40 @@ static bool is_tactical_insertion(int cent) {
            (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagTacticalInsertion));
 }
 
-static void draw_tactical_insertion(int cent) {
-    const float* origin = CENTITY_ORIGIN(cent);
-    ScreenPoint point;
-    if (!world_to_screen(origin, &point)) {
-        return;
+static void draw_equipment(int cent) {
+    if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        draw_weapon_entity(cent);
+    } else if (is_tactical_insertion(cent)) {
+        draw_named_entity(cent, "Tac Insert");
     }
-    char distance[16];
-    format_distance(origin, distance, sizeof(distance));
-    char text[32];
-    snprintf(text, sizeof(text), "Tac Insert [%s]", distance);
-    draw_visual_label(text, point.x, point.y, equipment_color(cent));
+}
+
+static void draw_deployed_killstreak(int cent) {
+    switch (CENTITY_TYPE(cent)) {
+        case T5_EntityTypeTurret:
+            draw_weapon_entity(cent);
+            break;
+        case T5_EntityTypeHelicopter:
+        case T5_EntityTypeVehicle:
+            draw_vehicle(cent);
+            break;
+        case T5_EntityTypeActor:
+            // The only actors in multiplayer.
+            draw_named_entity(cent, "Dog");
+            break;
+    }
 }
 
 /** For everything in the snapshot that isn't a player. */
-static void draw_equipment(int cent) {
+static void draw_entity_visuals(int cent) {
     if (CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) {
         return;
     }
-    if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
-        draw_missile(cent);
-    } else if (is_tactical_insertion(cent)) {
-        draw_tactical_insertion(cent);
+    if (hostMenu.visuals.equipment) {
+        draw_equipment(cent);
+    }
+    if (hostMenu.visuals.deployedKillstreaks) {
+        draw_deployed_killstreak(cent);
     }
 }
 
@@ -554,7 +607,8 @@ static bool set_viewer(int localClientNum) {
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     bool players = visuals->enemies || visuals->teammates;
-    if ((!players && !visuals->equipment) || !set_viewer(localClientNum)) {
+    bool entities = visuals->equipment || visuals->deployedKillstreaks;
+    if ((!players && !entities) || !set_viewer(localClientNum)) {
         return;
     }
 
@@ -576,8 +630,8 @@ static void draw_visuals(int localClientNum) {
         }
         if (number < HOST_MENU_MAX_CLIENTS) {
             draw_player_visuals(number, tags);
-        } else if (visuals->equipment) {
-            draw_equipment(VIEWER_ENTITY(number));
+        } else if (entities) {
+            draw_entity_visuals(VIEWER_ENTITY(number));
         }
     }
 }

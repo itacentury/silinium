@@ -65,9 +65,10 @@ typedef struct HostMenuOption {
 typedef struct HostMenuVisuals {
     bool enemies;
     bool teammates;
-    bool equipment;          ///< of both teams, grenades and projectiles included
-    bool killstreak;         ///< next to the name, host only
-    bool earnedKillstreaks;  ///< above the name, host only
+    bool equipment;            ///< of both teams, grenades and projectiles included
+    bool deployedKillstreaks;  ///< of both teams: turrets, vehicles, dogs
+    bool killstreak;           ///< next to the name, host only
+    bool earnedKillstreaks;    ///< above the name, host only
 } HostMenuVisuals;
 #endif
 

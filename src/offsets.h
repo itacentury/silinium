@@ -925,11 +925,16 @@
 // give the meaning of its fields. The entity types are the cases of the switch at 0x101A34.
 #define T5_EntityTypeMissile 4     // thrown grenades, projectiles and planted equipment
 #define T5_EntityTypeScriptMover 6 // script_model (0x33771C)
+#define T5_EntityTypeTurret 11     // G_SpawnTurret (0x380498)
+#define T5_EntityTypeHelicopter 12 // spawnhelicopter (0x307EB8), a vehicle otherwise
+#define T5_EntityTypeVehicle 14    // 0x3401C4, 16 is a wreck
+#define T5_EntityTypeActor 17      // 0x5FB234, 19 is a corpse
 #define T5_CEntityFlagsOffset 0x1E0       // int eFlags
 #define T5_EntityFlagNoDraw 0x20          // missiles with it aren't drawn (0x10216C)
 #define T5_CEntityClientFlagsOffset 0x1E4 // int, bits 0 - 15 are the script's setclientflag (0x31F008)
 #define T5_CEntityOwnerTeamOffset 0x2B3   // uint8_t, owner's client number << 2 | team: setowner (0x322300), setteam
                                           // (0x321F34) and the launch of a missile (0x2F9000)
+#define T5_CEntityVehicleOffset 0x264     // uint8_t index of the vehicle def (0x340218), the compass reads it at 0xE5614
 #define T5_ClientFlagTacticalInsertion 2  // level.const_flag_tactical_insertion in the PC _clientflags.gsc
 // WeaponVariantDef (T5_BgWeaponDefs), 0xE4 bytes: the name like "radar_mp" (0xA8FA0) and the icon of the d-pad slot
 // (weapon field table).
@@ -937,6 +942,12 @@
 #define T5_WeaponVariantDpadIconOffset 0x94 // Material*
 // int, dpadIconRatio: T5_WeaponIconRatio*, all icon ratios share the names at 0xB59E9C (1:1, 2:1, 4:1)
 #define T5_WeaponVariantDpadIconRatioOffset 0x98
+// Vehicle defs by index (0x3380D0), filled on every console. The compass icon is registered at 0x111B28.
+#define T5_VehicleDefs 0x13D0DE4
+#define T5_VehicleDefSize 0x1DD8
+#define T5_VehicleDefCount 0x140C8E4 // int
+#define T5_VehicleDefNameOffset 0x0           // char[64], the vehicle file (0x111434)
+#define T5_VehicleDefCompassIconOffset 0x1C60 // Material*
 // self.pers is no script variable of the player object: the client field table (0xB32AB0) has it as an object field in
 // the gclient, uint16_t id of the array, 0 if there is none (getter at 0x356378). ClientConnect (0x2C3094) sets it.
 #define T5_GClientPersOffset 0x270C
