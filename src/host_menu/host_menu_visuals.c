@@ -62,6 +62,7 @@
 #define WEAPON_KILL_ICON_RATIO(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
+#define VARIANT_NAME(variant) (*(const char**)((variant) + T5_WeaponVariantNameOffset))
 /** The d-pad icon: the kill icon of a killstreak often shows something else. */
 #define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
 
@@ -432,7 +433,10 @@ static const float* equipment_color(int cent) {
     return friendly ? teammateColor : enemyColor;
 }
 
-/** The weapon's icon below the entity and the distance below that. */
+/**
+ * The weapon's icon below the entity and the distance below that. Without an icon the
+ * weapon's internal name says what it is.
+ */
 static void draw_missile(int cent) {
     const float* origin = CENTITY_ORIGIN(cent);
     ScreenPoint point;
@@ -441,8 +445,20 @@ static void draw_missile(int cent) {
     }
     char distance[16];
     format_distance(origin, distance, sizeof(distance));
-    float iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point);
-    draw_visual_label(distance, point.x, point.y + iconHeight, equipment_color(cent));
+    const float* color = equipment_color(cent);
+    int weapon = CENTITY_WEAPON(cent);
+    float iconHeight = draw_weapon_icon(weapon, point);
+    if (iconHeight > 0) {
+        draw_visual_label(distance, point.x, point.y + iconHeight, color);
+        return;
+    }
+    int variant = killstreaks_weapon_variant(weapon);
+    const char* name = variant ? VARIANT_NAME(variant) : 0;
+    if (name && *name) {
+        char text[64];
+        snprintf(text, sizeof(text), "%s [%s]", name, distance);
+        draw_visual_label(text, point.x, point.y, color);
+    }
 }
 
 /**
