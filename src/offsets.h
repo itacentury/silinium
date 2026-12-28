@@ -590,6 +590,11 @@
 // *(int*)0xBD8778 + 1. BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked, also for the server commands "C" (0x165A4C)
 // and "a" (0x165C54, through 0x198330).
 #define T5_BG_GetNumWeapons 0xC0A68
+// uint16_t[T5_DynEntDrawTypes], dynamic entities per draw type (0x293AD8 reads it). The server command
+// "j <id> <drawType> <6 floats>" (0x165C5C) indexes the lists at 0x1455C88 and 0x1455C98 with both numbers unchecked in
+// 0x28BCA8, the id as 16 bits, and writes to the entry. Names inferred from the code.
+#define T5_DynEntCounts 0x1455C7E
+#define T5_DynEntDrawTypes 2
 // The client side tokenizer. CL_CGameNeedsServerCommand tokenizes with Cmd_TokenizeString, "d" ends it and tokenizes
 // again with Cmd_TokenizeStringWithLimit(text, 3). CG_ExecuteNewServerCommands ends it only when 1 was returned.
 #define T5_Cmd_TokenizeString 0x39B538

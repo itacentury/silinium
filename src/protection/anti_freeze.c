@@ -21,6 +21,8 @@
  *   host sends "C 2026" or "C 44444444444" with SV_GameSendServerCommand.
  * - "a <n>" (server command, selects a weapon): the same lookup through 0x198330, a
  *   client crashed on index -1.
+ * - "j <id> <drawType> ..." (server command, no known attack): 0x28BCA8 indexes the
+ *   dynamic entity lists with both numbers without a check and writes to the entry.
  * - "d <index> <value>" (server command): the configstring index is only checked with a
  *   Com_Error above 0xAC1.
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
@@ -696,6 +698,23 @@ static bool af_weapon_ok() {
     return false;
 }
 
+/** "j <id> <drawType> ..." is run by CG_ServerCommand like "C", see af_weapon_ok. */
+static bool af_dyn_ent_ok() {
+    if (af_cmd_argv(0)[0] != 'j') {
+        return true;
+    }
+
+    // The game cuts the id to 16 bits.
+    uint32_t drawType = (uint32_t)af_cmd_arg_number(2);
+    if (drawType < T5_DynEntDrawTypes &&
+        (uint16_t)af_cmd_arg_number(1) < ((const uint16_t*)T5_DynEntCounts)[drawType]) {
+        return true;
+    }
+
+    af_report("a server command with an invalid dynamic entity");
+    return false;
+}
+
 int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber) {
     int clc = *(int*)T5_ClientConnection;
     bool checked = false;
@@ -728,7 +747,7 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
     int res = CL_CGameNeedsServerCommand_Trampoline(localClientNum, serverCommandNumber);
     // On 1 the command is still tokenized for CG_ServerCommand. Returning 0 instead, the
     // caller doesn't end it, so end it here. The game already set the last executed one.
-    if (checked && res && !af_weapon_ok()) {
+    if (checked && res && !(af_weapon_ok() && af_dyn_ent_ok())) {
         Cmd_EndTokenizedString();
         return 0;
     }
