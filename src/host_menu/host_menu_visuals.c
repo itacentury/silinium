@@ -38,6 +38,8 @@
 #define SNAP_ENTITY_NUMBER(snap, i) \
     (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
 #define WEAPON_KILL_ICON(weaponDef) (*(void**)((weaponDef) + T5_WeaponDefKillIconOffset))
+#define WEAPON_KILL_ICON_RATIO(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -57,8 +59,8 @@
 
 // Layout units.
 #define NAME_PADDING 2.0f
-#define WEAPON_ICON_WIDTH 45.0f
-#define WEAPON_ICON_HEIGHT 25.0f
+#define WEAPON_ICON_WIDTH 45.0f   ///< of a 2:1 or 4:1 icon
+#define WEAPON_ICON_HEIGHT 22.5f  ///< of a 1:1 or 2:1 icon
 #define VIEW_DOT_SIZE 6.0f
 
 static const float enemyColor[4] = {1, 0, 0, 1};
@@ -219,8 +221,13 @@ static void draw_visual_weapon(int cent) {
     if (!icon) {
         return;
     }
-    draw_shader(point.x - WEAPON_ICON_WIDTH / 2, point.y, WEAPON_ICON_WIDTH,
-                WEAPON_ICON_HEIGHT, white, icon);
+    // The sizes relate like those of the kill feed.
+    int ratio = WEAPON_KILL_ICON_RATIO(weaponDef);
+    float width =
+        ratio == T5_WeaponIconRatio1To1 ? WEAPON_ICON_HEIGHT : WEAPON_ICON_WIDTH;
+    float height =
+        ratio == T5_WeaponIconRatio4To1 ? WEAPON_ICON_WIDTH / 4 : WEAPON_ICON_HEIGHT;
+    draw_shader(point.x - width / 2, point.y, width, height, white, icon);
 }
 
 static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {

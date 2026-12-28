@@ -849,6 +849,10 @@
 #define T5_BG_GetWeaponDef 0xC0A98 // (weapon) -> WeaponDef*, doesn't check the index, see BG_GetNumWeapons
 #define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
                                          // variant def (0xE4 bytes) in front of it
+#define T5_WeaponDefKillIconRatioOffset 0x57C // int, killIconRatio, read by the kill feed at 0x109B88
+#define T5_WeaponIconRatio1To1 0
+#define T5_WeaponIconRatio2To1 1
+#define T5_WeaponIconRatio4To1 2
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
 #define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in split screen
 #define T5_CgEntities 0xC3DFC0 // pointer to the centity_t array of the first local client
