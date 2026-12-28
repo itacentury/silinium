@@ -102,6 +102,7 @@
 
 #define CLAYMORE_WEAPON "claymore_mp"
 #define C4_WEAPON "satchel_charge_mp"
+#define VALKYRIE_WEAPON "m220_tow_mp"
 // What sets off a claymore: scr_weaponobject_radius and scr_weaponobject_coneangle in the
 // PC _weaponobjects.gsc. The host can change them.
 #define CLAYMORE_RADIUS 192.0f
@@ -974,9 +975,19 @@ static void draw_deployed_killstreak(int cent) {
     }
 }
 
+/**
+ * The player steers it with the view linked to it (PC _tvguidedmissile.gsc), so its icon
+ * would cover the view like that of an own vehicle.
+ */
+static bool is_own_valkyrie(int cent) {
+    return CENTITY_TYPE(cent) == T5_EntityTypeMissile && is_own_entity(cent) &&
+           is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON);
+}
+
 /** For everything in the snapshot that isn't a player. */
 static void draw_entity_visuals(int cent) {
-    if ((CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) || !is_entity_shown(cent)) {
+    if ((CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) || !is_entity_shown(cent) ||
+        is_own_valkyrie(cent)) {
         return;
     }
     draw_equipment(cent);
