@@ -593,8 +593,6 @@ int host_menu_ui_init() {
                &hostMenu.visuals.teammates, 0, 0, nothing);
     add_option(HOST_MENU_DEBUG, "Equipment Visuals", HOST_MENU_TYPE_BOOL,
                &hostMenu.visuals.equipment, 0, 0, nothing);
-    add_option(HOST_MENU_DEBUG, "Weapon Visuals", HOST_MENU_TYPE_BOOL,
-               &hostMenu.visuals.groundWeapons, 0, 0, nothing);
     add_option(HOST_MENU_DEBUG, "Show Killstreak", HOST_MENU_TYPE_BOOL,
                &hostMenu.visuals.killstreak, 0, 0, nothing);
     add_option(HOST_MENU_DEBUG, "Show Earned Killstreaks", HOST_MENU_TYPE_BOOL,

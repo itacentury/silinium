@@ -1,7 +1,7 @@
 /**
  * @file host_menu_visuals.c
  * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons and lines of players, and
- *        equipment and dropped weapons.
+ *        equipment.
  *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
@@ -15,8 +15,8 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the equipment, the
- * dropped weapons and the killstreaks.
+ * is dead. Unverified: 480p and 576p, the equipment and
+ * the killstreaks.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -52,7 +52,6 @@
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
 #define CENTITY_FLAGS(cent) (*(int*)((cent) + T5_CEntityFlagsOffset))
 #define CENTITY_CLIENT_FLAGS(cent) (*(int*)((cent) + T5_CEntityClientFlagsOffset))
-#define CENTITY_ITEM(cent) (*(int*)((cent) + T5_CEntityItemOffset))
 /** 0 without owner and team, which is also client 0 without a team. */
 #define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
 #define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
@@ -434,7 +433,7 @@ static const float* equipment_color(int cent) {
 }
 
 /** The weapon's icon below the entity and the distance below that. */
-static void draw_entity_weapon(int cent, int weapon, const float* color) {
+static void draw_missile(int cent) {
     const float* origin = CENTITY_ORIGIN(cent);
     ScreenPoint point;
     if (!world_to_screen(origin, &point)) {
@@ -442,8 +441,8 @@ static void draw_entity_weapon(int cent, int weapon, const float* color) {
     }
     char distance[16];
     format_distance(origin, distance, sizeof(distance));
-    float iconHeight = draw_weapon_icon(weapon, point);
-    draw_visual_label(distance, point.x, point.y + iconHeight, color);
+    float iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point);
+    draw_visual_label(distance, point.x, point.y + iconHeight, equipment_color(cent));
 }
 
 /**
@@ -469,20 +468,14 @@ static void draw_tactical_insertion(int cent) {
 }
 
 /** For everything in the snapshot that isn't a player. */
-static void draw_entity_visuals(int cent) {
-    const HostMenuVisuals* visuals = &hostMenu.visuals;
+static void draw_equipment(int cent) {
     if (CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) {
         return;
     }
-    if (visuals->equipment) {
-        if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
-            draw_entity_weapon(cent, CENTITY_WEAPON(cent), equipment_color(cent));
-        } else if (is_tactical_insertion(cent)) {
-            draw_tactical_insertion(cent);
-        }
-    }
-    if (visuals->groundWeapons && CENTITY_TYPE(cent) == T5_EntityTypeItem) {
-        draw_entity_weapon(cent, CENTITY_ITEM(cent) % T5_ItemWeaponCount, white);
+    if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        draw_missile(cent);
+    } else if (is_tactical_insertion(cent)) {
+        draw_tactical_insertion(cent);
     }
 }
 
@@ -507,8 +500,7 @@ static bool set_viewer(int localClientNum) {
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     bool players = visuals->enemies || visuals->teammates;
-    bool entities = visuals->equipment || visuals->groundWeapons;
-    if ((!players && !entities) || !set_viewer(localClientNum)) {
+    if ((!players && !visuals->equipment) || !set_viewer(localClientNum)) {
         return;
     }
 
@@ -530,8 +522,8 @@ static void draw_visuals(int localClientNum) {
         }
         if (number < HOST_MENU_MAX_CLIENTS) {
             draw_player_visuals(number, tags);
-        } else if (entities) {
-            draw_entity_visuals(VIEWER_ENTITY(number));
+        } else if (visuals->equipment) {
+            draw_equipment(VIEWER_ENTITY(number));
         }
     }
 }
