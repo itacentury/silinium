@@ -78,6 +78,11 @@
 #define WEAPON_KILL_ICON_RATIO(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
+#define WEAPON_EXPLOSION_RADIUS(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefExplosionRadiusOffset))
+#define WEAPON_EXPLOSION_DAMAGE(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefExplosionDamageOffset))
+
 /** The d-pad icon: the kill icon of a killstreak often shows something else. */
 #define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
 #define VARIANT_DPAD_ICON_RATIO(variant) \
@@ -119,6 +124,8 @@
 #define POINTER_SIZE 12.0f
 /** Of the half view, where the arrows to what is outside of it are. */
 #define ARROW_DISTANCE 0.8f
+/** Of the way from an arrow to the center of the view, where its label is. */
+#define ARROW_LABEL_SHIFT 0.08f
 
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
@@ -292,12 +299,15 @@ static void draw_world_line(const float* from, const float* to, const float* col
     draw_view_line(fromView, toView, color);
 }
 
-/** The distance from the view to target as text, like "12.3m". */
-static void format_distance(const float* target, char* out, int size) {
+static float view_distance(const float* target) {
     const float* view = VIEWER_VIEW_ORIGIN;
     float offset[3] = {target[0] - view[0], target[1] - view[1], target[2] - view[2]};
-    float distance = __fsqrts(dot_product(offset, offset));
-    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
+    return __fsqrts(dot_product(offset, offset));
+}
+
+/** The distance from the view to target as text, like "12.3m". */
+static void format_distance(const float* target, char* out, int size) {
+    int decimeters = (int)(view_distance(target) * DECIMETERS_PER_UNIT + 0.5f);
     snprintf(out, size, "%d.%dm", decimeters / 10, decimeters % 10);
 }
 
@@ -379,17 +389,19 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     }
 }
 
+/** @return the WeaponDef, 0 for an invalid weapon */
+static int weapon_def(int weapon) {
+    // BG_GetWeaponDef reads through the variant without a check.
+    return weapon_variant(weapon) ? BG_GetWeaponDef(weapon) : 0;
+}
+
 /**
  * The kill icon of a weapon, centered below the point.
  *
  * @return its height, 0 for an invalid weapon or one without an icon
  */
 static float draw_weapon_icon(int weapon, ScreenPoint top) {
-    // BG_GetWeaponDef reads through the variant without a check.
-    if (!weapon_variant(weapon)) {
-        return 0;
-    }
-    int weaponDef = BG_GetWeaponDef(weapon);
+    int weaponDef = weapon_def(weapon);
     void* icon = weaponDef ? WEAPON_KILL_ICON(weaponDef) : 0;
     if (!icon) {
         return 0;
@@ -568,6 +580,17 @@ static EntitySide entity_side(int cent) {
     return friendly ? SIDE_FRIENDLY : SIDE_ENEMY;
 }
 
+/** Whether the viewer is in the range of an explosive that isn't their team's. */
+static bool is_threat(int cent) {
+    if (CENTITY_TYPE(cent) != T5_EntityTypeMissile ||
+        entity_side(cent) == SIDE_FRIENDLY) {
+        return false;
+    }
+    int weaponDef = weapon_def(CENTITY_WEAPON(cent));
+    return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) > 0 &&
+           view_distance(CENTITY_ORIGIN(cent)) <= WEAPON_EXPLOSION_RADIUS(weaponDef);
+}
+
 static const float* entity_color(int cent) {
     switch (entity_side(cent)) {
         case SIDE_FRIENDLY:
@@ -592,11 +615,31 @@ static bool is_entity_shown(int cent) {
     }
 }
 
+/** A label in the color of the entity's side, or highlighted if it is a threat. */
+static void draw_entity_label(int cent, const char* text, float centerX, float top) {
+    if (!is_threat(cent)) {
+        draw_visual_label(text, centerX, top, entity_color(cent));
+        return;
+    }
+    char warning[72];
+    snprintf(warning, sizeof(warning), "! %s", text);
+    draw_visual_label(warning, centerX, top, warningColor);
+}
+
 /** The distance to the entity below its icon. */
 static void draw_icon_distance(int cent, ScreenPoint point, float iconHeight) {
     char distance[16];
     format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
-    draw_visual_label(distance, point.x, point.y + iconHeight, entity_color(cent));
+    draw_entity_label(cent, distance, point.x, point.y + iconHeight);
+}
+
+/** For a threat outside the view, which has no icon to highlight. */
+static void draw_threat_arrow(int cent) {
+    ScreenPoint end = draw_direction_arrow(CENTITY_ORIGIN(cent), warningColor);
+    // Toward the center of the view, so the label doesn't cover the arrow.
+    end.x += (viewer.width / 2 - end.x) * ARROW_LABEL_SHIFT;
+    end.y += (viewer.height / 2 - end.y) * ARROW_LABEL_SHIFT;
+    draw_icon_distance(cent, end, -SMALL_TEXT_PX / 2);
 }
 
 /** For entities without an icon: "name [12.3m]". */
@@ -609,7 +652,7 @@ static void draw_named_entity(int cent, const char* name) {
     format_distance(CENTITY_ORIGIN(cent), distance, sizeof(distance));
     char text[64];
     snprintf(text, sizeof(text), "%s [%s]", name, distance);
-    draw_visual_label(text, point.x, point.y, entity_color(cent));
+    draw_entity_label(cent, text, point.x, point.y);
 }
 
 /** The kill icon of the entity's weapon, or the weapon's internal name without one. */
@@ -666,6 +709,10 @@ static bool is_tactical_insertion(int cent) {
 
 static void draw_equipment(int cent) {
     if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        if (is_threat(cent) && !is_in_view(CENTITY_ORIGIN(cent))) {
+            draw_threat_arrow(cent);
+            return;
+        }
         draw_weapon_entity(cent);
     } else if (is_tactical_insertion(cent)) {
         draw_named_entity(cent, "Tac Insert");
