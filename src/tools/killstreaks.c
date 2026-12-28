@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
 #include "protection/anti_freeze.h"
 #include "script_fields.h"
 #include "t5.h"
@@ -30,6 +31,14 @@ static const struct {
 
 /** Written by the server thread, drawn by the main thread. A torn copy lasts a frame. */
 static PlayerKillstreaks killstreaks[HOST_MENU_MAX_CLIENTS];
+
+/** An earned name without a weapon, so it isn't searched again every frame. */
+typedef struct MissingWeapon {
+    unsigned int name;  ///< string id, 0 if the last search found a weapon
+    int weaponCount;    ///< at the search, another map has other weapons
+} MissingWeapon;
+
+static MissingWeapon missingWeapons[HOST_MENU_MAX_CLIENTS][KILLSTREAKS_EARNED_MAX];
 
 /** Element of an array with string keys, 0 if there is none. */
 static unsigned int array_field(unsigned int array, const char* key) {
@@ -89,6 +98,19 @@ static int find_weapon(const char* name, int last) {
     return 0;
 }
 
+/** find_weapon for a string id, which skips the search for a name known to be missing. */
+static int find_earned_weapon(unsigned int nameId, int last, MissingWeapon* missing) {
+    int weaponCount = BG_GetNumWeapons();
+    if (missing->name == nameId && missing->weaponCount == weaponCount) {
+        return 0;
+    }
+    const char* name = SL_ConvertToString(nameId, SCRIPTINSTANCE_SERVER);
+    int weapon = name ? find_weapon(killstreak_weapon_name(name), last) : 0;
+    missing->name = weapon ? 0 : nameId;
+    missing->weaponCount = weaponCount;
+    return weapon;
+}
+
 /** self.pers["cur_kill_streak"] */
 static int read_kills(unsigned int pers) {
     unsigned int field = array_field(pers, "cur_kill_streak");
@@ -99,7 +121,8 @@ static int read_kills(unsigned int pers) {
 
 /** self.pers["killstreaks"], names in the order they were earned. The last is used first.
  */
-static void read_earned(unsigned int pers, PlayerKillstreaks* out) {
+static void read_earned(unsigned int pers, PlayerKillstreaks* out,
+                        MissingWeapon* missing) {
     unsigned int array = variable_object(array_field(pers, "killstreaks"));
     int size = 0;
     while (array && size < EARNED_SCAN_MAX && array_element(array, size)) {
@@ -112,13 +135,9 @@ static void read_earned(unsigned int pers, PlayerKillstreaks* out) {
         if (SERVER_VARIABLE_TYPE(element) != T5_VarString) {
             continue;
         }
-        const char* name =
-            SL_ConvertToString(SERVER_VARIABLE_VALUE(element), SCRIPTINSTANCE_SERVER);
-        if (name) {
-            out->earned[count] =
-                find_weapon(killstreak_weapon_name(name), out->earned[count]);
-            count++;
-        }
+        out->earned[count] = find_earned_weapon(SERVER_VARIABLE_VALUE(element),
+                                                out->earned[count], &missing[count]);
+        count++;
     }
     out->earnedCount = count;
 }
@@ -129,7 +148,9 @@ void killstreaks_client_frame(void* ent) {
         return;
     }
     PlayerKillstreaks* player = &killstreaks[clientNum];
-    unsigned int pers = pers_array(ent);
+    // Without a display the copy is emptied, so turning one on shows nothing old.
+    bool shown = hostMenu.visuals.killstreak || hostMenu.visuals.earnedKillstreaks;
+    unsigned int pers = shown ? pers_array(ent) : 0;
     if (!pers) {
         player->kills = 0;
         player->earnedCount = 0;
@@ -138,7 +159,7 @@ void killstreaks_client_frame(void* ent) {
     int lastKills = player->kills;
     int lastEarnedCount = player->earnedCount;
     player->kills = read_kills(pers);
-    read_earned(pers, player);
+    read_earned(pers, player, missingWeapons[clientNum]);
     if (player->kills != lastKills || player->earnedCount != lastEarnedCount) {
         printf(T5INFO "Client %d: killstreak %d, %d earned, next weapon %d.", clientNum,
                player->kills, player->earnedCount,
