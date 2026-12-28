@@ -625,18 +625,11 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
 }
 
 /**
- * Whether nobody is known to own the entity (unverified whether that happens). With teams
- * it has neither an owner nor a team. Without teams 0 is what client 0 owns, but a
- * missile with a team wasn't fired by a player: theirs have none. That only goes for
- * missiles, a tactical insertion has a team and a real owner.
+ * Whether nobody is known to own the entity. Only with teams: without them 0 is what
+ * client 0 owns. The scripts set a team there as well, so a missile that no player fired
+ * can't be told from one of client 0.
  */
-static bool is_ownerless(int cent) {
-    if (VIEWER_TEAM) {
-        return !CENTITY_OWNER_TEAM(cent);
-    }
-    return CENTITY_TYPE(cent) == T5_EntityTypeMissile && !CENTITY_OWNER(cent) &&
-           CENTITY_TEAM(cent);
-}
+static bool is_ownerless(int cent) { return VIEWER_TEAM && !CENTITY_OWNER_TEAM(cent); }
 
 /** Whether the entity has a team that says more than its owner. */
 static bool has_team(int cent) { return VIEWER_TEAM && CENTITY_TEAM(cent); }
