@@ -707,7 +707,8 @@ static bool af_weapon_ok() {
 /**
  * Whether the position and direction of "j" (argv 3 to 8) are sane. The game turns them
  * into the impulse on the pieces of a breakable without a check, so NaN and infinity
- * would get into the physics. Whether that crashes is unverified.
+ * would get into the physics. Whether that crashes is unverified. A zero direction (also
+ * from missing arguments) is fine: 0x542988 guards against length 0 when it normalizes.
  */
 static bool af_dyn_ent_floats_ok() {
     for (int arg = 3; arg <= 8; arg++) {
