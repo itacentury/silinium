@@ -296,6 +296,8 @@ void keep_host_force_migration() {
         return;
     }
     grabHost = true;
+    // The nomination inside the start already runs expire_force_migration().
+    grabVoteSeen = false;
     grabStartTime = sys_time_get_system_time();
     grabOldHost = PARTY_HOST_INDEX(T5_LobbyParty);
     Party_StartHostMigration_Trampoline(T5_LobbyParty);
