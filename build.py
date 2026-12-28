@@ -63,20 +63,49 @@ CFLAGS = (
     "-Wno-unused-parameter",
 )
 # Debug is -O1: -O0 took 4 code pages (0x30AC8 bytes) and with them all 7 the module may use;
-# -O1 stayed just under 2 code pages, less than -O2, which inlines more. GCC 4.1 has no -Og.
+# -O1 takes 3 (0x20700 bytes). GCC 4.1 has no -Og. -g adds no pages, debug info is not loaded.
 CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
-LDFLAGS = ("-mprx", "-zgenprx")
+# Release builds optimize these for size (the last -O wins), which leaves room before the text
+# segment takes another page (see MAX_MODULE_PAGES). -Os can make code slower, so files with hooks
+# the game calls often stay at -O2. These run once, while scripts load, on user input, for texts
+# or about once per frame.
+SIZE_OPTIMIZED = {
+    "checksums.c",
+    "cshook.c",
+    "hooks.c",
+    "host_menu/host_menu_ui.c",
+    "main.c",
+    "notify.c",
+    "party/keep_host.c",
+    "party/party_map.c",
+    "printf.c",
+    "scrfct.c",
+    "system/video_record.c",
+    "system/voice_chat.c",
+    "t5.c",
+    "tools/stats_file.c",
+}
+# The linker drops what nothing references, mostly the descriptors of functions whose address is
+# never taken.
+LDFLAGS = ("-mprx", "-zgenprx", "-Wl,--strip-unused-data")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
-# the game also loads system modules at runtime; one that doesn't fit fails with ENOMEM.
-# voice_chat.c and video_record.c skip the libvoice and cellRec loads, which made room:
-# measured in MP, 7 pages (counted per segment as below) still booted with 56 kB left in
-# the main menu. A match, ZM and the store's NP commerce module were not measured.
+# the game also loads system modules at runtime (sysmodule loader 0x565718); one that doesn't
+# fit fails with ENOMEM (0x80010004 in the log).
+# Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only one fit, so
+# cellRec always failed; growing the module made libvoice fail too, and the game then crashed in
+# its voice code. voice_chat.c and video_record.c now skip both loads, which made room: 4 pages
+# (2 text + 2 data, counted per segment as below) left 248 kB free in the main menu; 5, 6 and 7
+# still booted with 184, 116 and 56 kB. A match, ZM and the store's NP commerce module (0x44)
+# were not measured.
 # Unconfirmed model: each segment is allocated on its own, its size rounded up to 64 KB
 # (inferred from the PRX relocating its segments one by one). If the loader allocates
 # text and data as one block, the per-segment sum overcounts by up to one page.
 PAGE_SIZE = 0x10000
 MAX_MODULE_PAGES = 7
+# What the module takes now; more only warns, so a change doesn't take another page unnoticed. If
+# the page is worth it, raise this.
+EXPECTED_PAGES = {"debug": 5, "release": 4}
 PT_LOAD = 1
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 SCETOOL_ARGS = (
@@ -273,7 +302,7 @@ def load_segment_sizes(elf: bytes) -> list[int]:
     return sizes
 
 
-def check_pages(prx: str) -> None:
+def check_pages(prx: str, config: str) -> None:
     sizes = load_segment_sizes((REPO_ROOT / prx).read_bytes())
     pages = [-(-size // PAGE_SIZE) for size in sizes]
     for i, (size, count) in enumerate(zip(sizes, pages, strict=True)):
@@ -286,11 +315,24 @@ def check_pages(prx: str) -> None:
             "the game's runtime module loads may fail with ENOMEM, shrink static buffers "
             "(the per-segment page model is unconfirmed, see PAGE_SIZE in build.py)"
         )
+    if sum(pages) > EXPECTED_PAGES[config]:
+        print(
+            f"warning: the {config} module takes {sum(pages)} pages of 64 KB instead of "
+            f"{EXPECTED_PAGES[config]}, see EXPECTED_PAGES in build.py",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def build(config: str, hen: bool) -> None:
     # Check scetool before compiling, so a missing one fails fast.
     scetool = scetool_command() if hen else []
+    parts = unity_parts()
+    sources = [source for source in source_files("*.c") if source.resolve() not in parts]
+    # A moved or renamed file would silently go back to -O2.
+    compiled = {source.relative_to(SRC_DIR).as_posix() for source in sources}
+    if unknown := SIZE_OPTIMIZED - compiled:
+        raise BuildError(f"SIZE_OPTIMIZED lists files that are not compiled: {sorted(unknown)}")
     toolchain = Toolchain()
     write_compile_commands(toolchain.sdk_root, toolchain.host_dir)
     obj_dir = REPO_ROOT / "objs" / config
@@ -299,30 +341,31 @@ def build(config: str, hen: bool) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     objects = []
-    parts = unity_parts()
-    for source in source_files("*.c"):
-        if source.resolve() in parts:
-            continue
+    for source in sources:
         # Mirrors the folders of src/, so equal names in different folders don't collide.
         obj_path = obj_dir / source.relative_to(SRC_DIR).with_suffix(".o")
         obj_path.parent.mkdir(parents=True, exist_ok=True)
         obj = relative(obj_path)
+        flags = [*CFLAGS, *CONFIG_CFLAGS[config]]
+        if config == "release" and source.relative_to(SRC_DIR).as_posix() in SIZE_OPTIMIZED:
+            flags.append("-Os")
         log(f"compiling {relative(source)}")
-        toolchain.run(
-            toolchain.cc, *CFLAGS, *CONFIG_CFLAGS[config], "-c", relative(source), "-o", obj
-        )
+        toolchain.run(toolchain.cc, *flags, "-c", relative(source), "-o", obj)
         objects.append(obj)
 
     prx = relative(out_dir / f"{NAME}.prx")
     sprx = relative(out_dir / f"{NAME}.sprx")
     log(f"linking {prx}")
     toolchain.run(toolchain.cc, *LDFLAGS, *objects, *LDLIBS, "-o", prx)
-    check_pages(prx)
+    check_pages(prx, config)
     if config == "release":
         log(f"stripping {prx}")
         toolchain.run(toolchain.prx_strip, prx, "-o", prx)
     log(f"signing {sprx}")
-    toolchain.run(toolchain.make_fself, prx, sprx)
+    # Compressed, the file is less than half as large. The loader unpacks it, so the memory the
+    # module takes stays the same.
+    compress = ["-c"] if config == "release" else []
+    toolchain.run(toolchain.make_fself, *compress, prx, sprx)
     log(f"done: {sprx}")
 
     if hen:

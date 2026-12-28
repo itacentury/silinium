@@ -88,11 +88,15 @@ static int badMaterialsNext = 0;
  * Bad texts with the verdict of each of their icons. A few texts can carry more distinct
  * bad pointers than badMaterials holds, each draw would evict what the next icon needs
  * and check every icon again, every frame. Also makes the log count texts, not draws.
+ *
+ * Only the hash is kept, the texts would take 32 KB. A built collision can't let a bad
+ * icon through, af_sanitize_text also checks the icons a cached text keeps. It can hide a
+ * valid one, and the bad icons of the colliding text are neither recorded here nor
+ * logged: only badMaterials caches them, so each draw may check them again.
  */
 typedef struct {
-    uint32_t hash;
-    int length;              ///< 0 if unused
-    char text[AF_MAX_TEXT];  ///< Compared in full, an FNV-1a collision is easy to build.
+    uint64_t hash;
+    int length;                           ///< 0 if unused
     uint8_t bad[(AF_MAX_ICONS + 7) / 8];  ///< Bit per icon, in the order they are met.
 } BadText;
 static BadText badTexts[AF_BAD_TEXT_CACHE];
@@ -402,27 +406,26 @@ void DB_LoadXAssets_Hook(void* zoneInfo, int zoneCount, int sync) {
     sys_lwmutex_unlock(&cacheMutex);
 }
 
-/** FNV-1a */
-static uint32_t af_hash(const char* s, int length) {
-    uint32_t hash = 0x811C9DC5;
+/** 64-bit FNV-1a */
+static uint64_t af_hash(const char* s, int length) {
+    uint64_t hash = 0xCBF29CE484222325ULL;
     for (int i = 0; i < length; i++) {
-        hash = (hash ^ (unsigned char)s[i]) * 0x01000193;
+        hash = (hash ^ (unsigned char)s[i]) * 0x100000001B3ULL;
     }
     return hash;
 }
 
-static BadText* af_find_bad_text(const char* text, int length, uint32_t hash) {
+static BadText* af_find_bad_text(int length, uint64_t hash) {
     for (int i = 0; i < AF_BAD_TEXT_CACHE; i++) {
-        if (badTexts[i].hash == hash && badTexts[i].length == length &&
-            memcmp(badTexts[i].text, text, length) == 0) {
+        if (badTexts[i].hash == hash && badTexts[i].length == length) {
             return &badTexts[i];
         }
     }
     return NULL;
 }
 
-/** NULL if the text doesn't fit, it is then checked on every draw. */
-static BadText* af_add_bad_text(const char* text, int length, uint32_t hash) {
+/** NULL if the text is too long, it is then checked on every draw. */
+static BadText* af_add_bad_text(int length, uint64_t hash) {
     if (length <= 0 || length >= AF_MAX_TEXT) {
         return NULL;
     }
@@ -431,7 +434,6 @@ static BadText* af_add_bad_text(const char* text, int length, uint32_t hash) {
     badTextsNext = (badTextsNext + 1) % AF_BAD_TEXT_CACHE;
     entry->hash = hash;
     entry->length = length;
-    memcpy(entry->text, text, length);
     memset(entry->bad, 0, sizeof(entry->bad));
     return entry;
 }
@@ -509,8 +511,8 @@ static const char* af_sanitize_text(const char* text, int length, char* buffer,
                                     size_t size, int* outLength, int* cursorPos,
                                     int* maxChars, bool cached) {
     const char* end = text + length;
-    uint32_t hash = af_hash(text, length);
-    BadText* entry = cached ? af_find_bad_text(text, length, hash) : NULL;
+    uint64_t hash = af_hash(text, length);
+    BadText* entry = cached ? af_find_bad_text(length, hash) : NULL;
     // Known bad texts skip the icons they found bad, new ones record them.
     bool replay = entry != NULL;
     if (!replay) {
@@ -533,7 +535,7 @@ static const char* af_sanitize_text(const char* text, int length, char* buffer,
         }
 
         af_report("a text icon with an invalid material");
-        entry = cached ? af_add_bad_text(text, length, hash) : NULL;
+        entry = cached ? af_add_bad_text(length, hash) : NULL;
     }
 
     // Counted over the original text and compared with the original values.

@@ -166,6 +166,9 @@ int cs_hook_create(popd32 source, popd32 detour, popd32* trampoline, bool enable
     if (cs_hook_get_info_from_source(source) != 0) {
         return 1;
     }
+    if (hooksInfoCount >= MAX_HOOKS_FUNCTIONS) {
+        return CS_HOOK_CREATE_ERROR(5, 0);
+    }
 
     cs_hook_info* hookInfo = &hooksInfo[hooksInfoCount];
 

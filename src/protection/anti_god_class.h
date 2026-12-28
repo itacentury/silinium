@@ -1,6 +1,11 @@
 #ifndef ANTI_GOD_CLASS_H
 #define ANTI_GOD_CLASS_H
 
+/**
+ * @file anti_god_class.h
+ * @brief Fixes the godmode/invisible custom classes of clients (MP only, host only).
+ */
+
 #include <stdint.h>
 
 #include "defines.h"

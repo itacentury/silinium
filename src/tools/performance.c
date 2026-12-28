@@ -204,7 +204,7 @@ static void read_temperatures() {
  */
 #define TEMPERATURE_THREAD_PRIORITY 2000
 /**
- * Taken from the game's memory budget (see the memory note in CLAUDE.md), so kept
+ * Taken from the game's memory budget (see MAX_MODULE_PAGES in build.py), so kept
  * small: the deepest frame holds the 512 byte chunk, the request and the scan window.
  */
 #define TEMPERATURE_THREAD_STACK 0x2000
