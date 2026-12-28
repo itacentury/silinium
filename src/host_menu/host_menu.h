@@ -85,6 +85,8 @@
     (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 
 #define HOST_MENU_MAX_CLIENTS 18
+/** Players on one console, also the number of controllers. */
+#define MAX_LOCAL_CLIENTS 4
 
 typedef unsigned short char16;  // the game's keyboard uses UTF-16 strings
 typedef void (*KeyboardCallback_t)(int localClientNum, const char16* text, int length);

@@ -55,7 +55,6 @@
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
 #define CLIENT_NAME_SIZE 0x20
-#define MAX_LOCAL_CLIENTS 4
 /** More than any snapshot holds, against a wrong count. */
 #define SNAP_MAX_ENTITIES 1024
 

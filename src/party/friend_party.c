@@ -50,13 +50,15 @@ int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
         return 1;
     }
     if (!hostMenu.friendsAsParty || clientNum < 0 ||
-        clientNum >= FRIEND_PARTY_MAX_CLIENTS) {
+        clientNum >= FRIEND_PARTY_MAX_CLIENTS || localClientNum < 0 ||
+        localClientNum >= MAX_LOCAL_CLIENTS || !CG_CLIENTINFO_BASE) {
         return 0;
     }
+    // The game keeps split screen players on one team, but a mod can switch one of them.
+    int cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
     // Teammates only: a friend on the enemy team must not look like a teammate. The name
     // colors check the team themselves, the compass is not verified to.
-    return friendFlags[clientNum] &&
-           friend_party_is_teammate(CG_CLIENTINFO_BASE, clientNum);
+    return friendFlags[clientNum] && friend_party_is_teammate(cg, clientNum);
 }
 
 static void clear_friend_flags() { memset(friendFlags, 0, sizeof(friendFlags)); }
