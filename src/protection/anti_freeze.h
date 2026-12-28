@@ -35,6 +35,8 @@ t5nhd(void, SV_GetUserinfo, (int index, char* buffer, int bufferSize));
 t5nhd(void, Party_WriteMembers,
       (int party, int unknown, int firstMember, int targetMember, void* msg));
 t5nhd(void, DB_LoadXAssets, (void* zoneInfo, int zoneCount, int sync));
+t5nhd(const char*, Dvar_ValueToString,
+      (const dvar_s* dvar, uint64_t value0, uint64_t value1));
 
 int anti_freeze_init();
 /**
