@@ -6,7 +6,11 @@
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
  * it is client side and reads only what the server sent. Sizes and colors follow the
- * "Visuals Menu" of another menu. Nothing here is verified on a console yet.
+ * "Visuals Menu" of another menu.
+ *
+ * Checked on a console at 720p and 1080p: everything that is drawn, the team colors, and
+ * that nothing is drawn for dead players or while the local player is dead. Unverified:
+ * split screen, 480p and 576p.
  */
 
 #ifdef SILINIUM_DEBUG

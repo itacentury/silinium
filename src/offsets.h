@@ -836,15 +836,15 @@
 // Type of the script stack entry that ends the parameters of a notify, checked by VM_Notify at 0x5CD7A8. Name from CoD4.
 #define T5_VarPrecodePos 8
 
-// Player visuals in the DEBUG tab (MP only). Traced statically and untested on a console, names from the IW engines or
-// inferred from usage.
+// Player visuals in the DEBUG tab (MP only). Traced statically, then confirmed on a console at 720p and 1080p by what the
+// visuals draw, except where noted. Names from the IW engines or inferred from usage.
 #define T5_Com_GetClientDObj 0x3A5650 // (entnum, localClientNum) -> DObj*, 0 without a model: the client's half of the
                                       // tables Com_GetServerDObj uses
 // (cent, dobj, tag, float* out) -> 0 for a missing tag. Its wrapper 0x118958 calls Com_Error for one.
 #define T5_CG_DObjGetWorldTagPos 0xFD7F0
 // (x, y, w, h, s0, t0, s1, t1, angle, color, material): R_AddCmdDrawStretchPic turned about its center by angle degrees,
 // clockwise on the screen. The backend (command 11, 0x796068) turns it in square pixels: it divides x and w by 2/3
-// while the buffer is 1080 lines high (1280x1080) and by 1 otherwise.
+// while the buffer is 1080 lines high (1280x1080) and by 1 otherwise (480p and 576p unverified on a console).
 #define T5_R_AddCmdDrawStretchPicRotateXY 0x754B48
 #define T5_BG_GetWeaponDef 0xC0A98 // (weapon) -> WeaponDef*, doesn't check the index, see BG_GetNumWeapons
 #define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
@@ -854,7 +854,7 @@
 #define T5_WeaponIconRatio2To1 1
 #define T5_WeaponIconRatio4To1 2
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
-#define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in split screen
+#define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in split screen (unverified)
 #define T5_CgEntities 0xC3DFC0 // pointer to the centity_t array of the first local client
 #define T5_CEntitySize 0x31C
 #define T5_CEntityOriginOffset 0x30  // vec3, the interpolated position
@@ -866,13 +866,13 @@
 #define T5_SnapNumEntitiesOffset 0x2704
 #define T5_SnapEntitiesOffset 0x270C
 #define T5_SnapEntitySize 0xE0
-#define T5_CgHealthOffset 0x254 // int, health of the local player (used that way by another menu, unverified)
+#define T5_CgHealthOffset 0x254 // int, health of the local player, not above 0 while dead
 // refdef_t in cg_t, as CG_DrawOverheadNames projects with it (0xF3D84)
 #define T5_CgTanHalfFovXOffset 0x41A24
 #define T5_CgTanHalfFovYOffset 0x41A28
 #define T5_CgViewOriginOffset 0x41A30 // vec3
 #define T5_CgViewAxisOffset 0x41A40   // vec3[3]: forward, left, up
-#define T5_CgClientSkipOffset 0x5DB88 // int, clientinfo + 0x90, not 0 = nothing to draw, probably dead (unverified)
+#define T5_CgClientSkipOffset 0x5DB88 // int, clientinfo + 0x90, not 0 for a dead player, other cases unknown
 #define T5_CgClientViewAnglesOffset 0x5DF48 // vec3, clientinfo + 0x450, passed to AngleVectors at 0x190ECC
 
 #define PPC_NOP 0x60000000
