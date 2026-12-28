@@ -41,9 +41,6 @@
 /** Two announcements may get lost. */
 #define FORCE_HOST_ANNOUNCE_TIMEOUT_US (3 * FORCE_HOST_ANNOUNCE_INTERVAL_US)
 
-#define PARTY_SESSION(party) (*(uint32_t*)((party) + T5_PartySessionOffset))
-#define SESSION_LOCAL_CLIENT(session) \
-    (*(int*)((session) + T5_PartySessionLocalClientOffset))
 #define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
 #define PARTY_MEMBER_ADDRESS(party, i) \
@@ -125,8 +122,8 @@ static void announce_force_host() {
         announcing = false;
         return;
     }
-    uint32_t session = PARTY_SESSION(T5_LobbyParty);
-    if (!session) {
+    int settings = PARTY_SETTINGS(T5_LobbyParty);
+    if (!settings) {
         return;
     }
     if (!announcing) {
@@ -139,7 +136,7 @@ static void announce_force_host() {
             PARTY_MEMBER_ADDRESS_TYPE(T5_LobbyParty, i) == PARTY_ADDRESS_TYPE_LOCAL) {
             continue;
         }
-        Party_SendMessage(session, SESSION_LOCAL_CLIENT(session), i,
+        Party_SendMessage(settings, PARTY_SETTINGS_CONTROLLER(settings), i,
                           PARTY_MEMBER_ADDRESS(T5_LobbyParty, i), FORCE_HOST_MESSAGE);
     }
 }

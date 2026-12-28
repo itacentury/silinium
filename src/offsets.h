@@ -204,7 +204,8 @@
 #define T5_Live_IsGoodHost 0x697B20
 // Party_StayHost passes (*(*(party + 0) + 0x7B0), *(*(party + 0) + 0x48) + *(*(party + 0) + 0x4C)) to
 // T5_Live_IsGoodHost (0x2162A0, all lwz); the own nomination adds the same two counts (0x218584). Probably the
-// controller and the slot counts, meanings unverified.
+// controller and the slot counts. The same pointer is the session T5_Party_SendMessage takes, with its +0x7B0 as the
+// localClientNum, so +0x7B0 may be the local client instead. Meanings unverified.
 #define T5_PartySettingsOffset 0x0 // pointer, name inferred
 #define T5_PartySettingsControllerOffset 0x7B0
 #define T5_PartySettingsSlotsOffset 0x48
@@ -333,8 +334,6 @@
 // member, memberAddress is its +0x74. findbest (0x218838) goes to every member with a status above 2 and an address type
 // other than 2 this way. Traced statically, all names inferred, MP-only.
 #define T5_Party_SendMessage 0x1E13C8
-#define T5_PartySessionOffset 0x0 // pointer to the session, + 0x7B0: its local client (int)
-#define T5_PartySessionLocalClientOffset 0x7B0
 // (party, name, localClientNum, netadr in 3 registers, msg) runs the handler of a migration message (findbest, nominee,
 // ...), name includes the party id. The last of the party tables (0x1EBF08), so it gets every name the other two don't
 // know, and returns 0 for one it doesn't know either. Traced statically, name inferred, MP-only.

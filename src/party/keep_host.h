@@ -24,7 +24,7 @@ t5nhd(void, Party_SendNomination,
 t5nd(int, Live_IsGoodHost, (int controller, int slots));
 
 t5nd(bool, Party_SendMessage,
-     (uint32_t session, int localClientNum, int memberIndex, uint32_t memberAddress,
+     (uint32_t settings, int localClientNum, int memberIndex, uint32_t memberAddress,
       const char* text));
 // The netadr (20 bytes) is passed by value, which takes three registers.
 t5nd(int, Party_FindMemberByAddress,
