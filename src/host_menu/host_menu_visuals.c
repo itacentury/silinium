@@ -148,6 +148,8 @@
 #define VIEW_DOT_SIZE 6.0f
 #define POINTER_SIZE 12.0f
 #define THREAT_SCALE 2.0f  ///< of the icon, label and arrow of a threat
+/** Flash, concussion, smoke and gas grenades do 1 (unverified), which is no threat. */
+#define THREAT_MIN_DAMAGE 10
 #define THREAT_BLINK_US (167 * 1000)
 /** Of the half view, where the arrows to what is outside of it are. */
 #define ARROW_DISTANCE 0.8f
@@ -638,6 +640,10 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
  * Whether nobody is known to own the entity. Only with teams: without them 0 is what
  * client 0 owns. The scripts set a team there as well, so a missile that no player fired
  * can't be told from one of client 0.
+ *
+ * Flash, concussion, smoke and gas grenades never have an owner or a team, whoever threw
+ * them: the game doesn't set them for thrown grenades (0x2F5518) and the PC _weapons.gsc
+ * only for frags and semtex. Without teams they look like those of client 0.
  */
 static bool is_ownerless(int cent) { return VIEWER_TEAM && !CENTITY_OWNER_TEAM(cent); }
 
@@ -711,7 +717,7 @@ static bool is_threat(int cent) {
         }
     }
     int weaponDef = weapon_def(weapon);
-    return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) > 0 &&
+    return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) >= THREAT_MIN_DAMAGE &&
            body_distance(CENTITY_ORIGIN(cent)) <= WEAPON_EXPLOSION_RADIUS(weaponDef);
 }
 
