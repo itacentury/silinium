@@ -36,6 +36,8 @@
                     T5_ScreenPlacementViewSizeOffset))
 // Of the local player the visuals are drawn for.
 #define VIEWER_CLIENTNUM (*(int*)(viewer.cg + T5_CgClientNumOffset))
+/** 0 in modes without teams. */
+#define VIEWER_TEAM CG_CLIENT_TEAM(viewer.cg, VIEWER_CLIENTNUM)
 #define VIEWER_CLIENT_NAME(i) ((const char*)(viewer.cg + (i) * 0x5D0 + 0x5DB04))
 #define VIEWER_NEXT_SNAP (*(int*)(viewer.cg + T5_CgNextSnapOffset))
 #define VIEWER_HEALTH (*(int*)(viewer.cg + T5_CgHealthOffset))
@@ -56,6 +58,7 @@
 /** 0 without owner and team, which is also client 0 without a team. */
 #define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
 #define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
+#define CENTITY_TEAM(cent) (CENTITY_OWNER_TEAM(cent) & 3)
 #define SNAP_NUM_ENTITIES(snap) (*(int*)((snap) + T5_SnapNumEntitiesOffset))
 #define SNAP_ENTITY_NUMBER(snap, i) \
     (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
@@ -442,19 +445,28 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
 }
 
 /**
- * Green for equipment of the viewer and their team, red for all other. With teams the
- * launch always sets one, so 0 is equipment without an owner (unverified whether there is
- * any) and white. Without teams 0 is also what client 0 owns.
+ * Whether nobody is known to own the entity. With teams the owner's team is always set,
+ * so 0 means that there is no owner (unverified whether that happens). Without teams 0 is
+ * also what client 0 owns.
+ */
+static bool is_ownerless(int cent) { return !CENTITY_OWNER_TEAM(cent) && VIEWER_TEAM; }
+
+static bool is_own_entity(int cent) {
+    return !is_ownerless(cent) && CENTITY_OWNER(cent) == VIEWER_CLIENTNUM;
+}
+
+/**
+ * Green for what belongs to the viewer or their team, red for all other, white without an
+ * owner. The team counts on its own, it can be set without an owner (clearentityowner,
+ * 0x613478).
  */
 static const float* equipment_color(int cent) {
-    // The viewer is their own teammate unless the mode has no teams.
-    if (!CENTITY_OWNER_TEAM(cent) &&
-        friend_party_is_teammate(viewer.cg, VIEWER_CLIENTNUM)) {
+    if (is_ownerless(cent)) {
         return white;
     }
     int owner = CENTITY_OWNER(cent);
     bool friendly =
-        owner == VIEWER_CLIENTNUM ||
+        is_own_entity(cent) || (VIEWER_TEAM && CENTITY_TEAM(cent) == VIEWER_TEAM) ||
         (owner < HOST_MENU_MAX_CLIENTS && friend_party_is_teammate(viewer.cg, owner));
     return friendly ? teammateColor : enemyColor;
 }
