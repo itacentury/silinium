@@ -68,23 +68,6 @@ static const char* killstreak_weapon_name(const char* killstreak) {
     return killstreak;
 }
 
-/**
- * @param last the previous result, which mostly still fits and saves the search
- * @return 0 if there is no such weapon
- */
-static int find_weapon(const char* name, int last) {
-    if (is_weapon_named(last, name)) {
-        return last;
-    }
-    int count = BG_GetNumWeapons();
-    for (int i = 1; i < count; i++) {
-        if (is_weapon_named(i, name)) {
-            return i;
-        }
-    }
-    return 0;
-}
-
 /** find_weapon for a string id, which skips the search for a name known to be missing. */
 static int find_earned_weapon(unsigned int nameId, int last, unsigned int* missing) {
     if (*missing == nameId) {

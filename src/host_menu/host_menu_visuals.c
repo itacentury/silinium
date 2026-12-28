@@ -225,6 +225,49 @@ static const uint8_t boneLines[][2] = {
     {BONE_KNEE_RIGHT, BONE_ANKLE_RIGHT},
 };
 
+/** The weapons whose d-pad icon shows what an entity is, unlike its own kill icon. */
+typedef enum DpadIcon {
+    DPAD_ICON_CARE_PACKAGE,
+    DPAD_ICON_ATTACK_HELICOPTER,
+    DPAD_ICON_CHOPPER_GUNNER,
+    DPAD_ICON_GUNSHIP,
+    DPAD_ICON_RC_XD,
+    DPAD_ICON_DOGS,
+    DPAD_ICON_TACTICAL_INSERTION,
+    DPAD_ICON_COUNT  ///< number of icons, keep last
+} DpadIcon;
+
+/** In the order of DpadIcon. */
+static struct {
+    const char* name;
+    int weapon;  ///< last index found, may be from the previous map
+} dpadIconWeapons[DPAD_ICON_COUNT] = {
+    {"supplydrop_mp"},
+    {"helicopter_comlink_mp"},
+    {"helicopter_gunner_mp"},
+    {"helicopter_player_firstperson_mp"},
+    {"rcbomb_mp"},
+    {"dogs_mp"},
+    {"tactical_insertion_mp"},
+};
+
+/**
+ * The vehicles of the killstreaks. Their weapon doesn't tell them apart: in the PC
+ * vehicle files the helicopter with the care package and the attack helicopter have
+ * cobra_20mm_mp, whose kill icon is that of the chopper gunner.
+ */
+static const struct {
+    const char* vehicle;
+    DpadIcon icon;
+} vehicleIcons[] = {
+    {"heli_supplydrop_mp", DPAD_ICON_CARE_PACKAGE},
+    {"heli_ai_mp", DPAD_ICON_ATTACK_HELICOPTER},
+    {"heli_gunner_mp", DPAD_ICON_CHOPPER_GUNNER},
+    {"heli_player_controlled_mp", DPAD_ICON_GUNSHIP},
+    {"heli_player_controlled_firstperson_mp", DPAD_ICON_GUNSHIP},
+    {"rc_car_medium_mp", DPAD_ICON_RC_XD},
+};
+
 static void init_visuals() {
     t5nmi(Com_GetClientDObj);
     t5nmi(CG_DObjGetWorldTagPos);
@@ -449,18 +492,17 @@ static int weapon_def(int weapon) {
 }
 
 /**
- * The kill icon of a weapon, centered below the point.
+ * An icon centered below the point.
  *
- * @return its height, 0 for an invalid weapon or one without an icon
+ * @param icon may be NULL
+ * @param ratio T5_WeaponIconRatio*
+ * @return its height, 0 without an icon
  */
-static float draw_weapon_icon(int weapon, ScreenPoint top, float scale) {
-    int weaponDef = weapon_def(weapon);
-    void* icon = weaponDef ? WEAPON_KILL_ICON(weaponDef) : 0;
+static float draw_ratio_icon(void* icon, int ratio, ScreenPoint top, float scale) {
     if (!icon) {
         return 0;
     }
     // The sizes relate like those of the kill feed.
-    int ratio = WEAPON_KILL_ICON_RATIO(weaponDef);
     float width =
         ratio == T5_WeaponIconRatio1To1 ? WEAPON_ICON_HEIGHT : WEAPON_ICON_WIDTH;
     float height =
@@ -469,6 +511,28 @@ static float draw_weapon_icon(int weapon, ScreenPoint top, float scale) {
     height *= scale;
     draw_shader(top.x - width / 2, top.y, width, height, white, icon);
     return height;
+}
+
+/** draw_ratio_icon with the kill icon of a weapon, which may be invalid. */
+static float draw_weapon_icon(int weapon, ScreenPoint top, float scale) {
+    int weaponDef = weapon_def(weapon);
+    return weaponDef ? draw_ratio_icon(WEAPON_KILL_ICON(weaponDef),
+                                       WEAPON_KILL_ICON_RATIO(weaponDef), top, scale)
+                     : 0;
+}
+
+/** draw_ratio_icon with the d-pad icon of a weapon, which may be invalid. */
+static float draw_weapon_dpad_icon(int weapon, ScreenPoint top, float scale) {
+    int variant = weapon_variant(weapon);
+    return variant ? draw_ratio_icon(VARIANT_DPAD_ICON(variant),
+                                     VARIANT_DPAD_ICON_RATIO(variant), top, scale)
+                   : 0;
+}
+
+static float draw_dpad_icon(DpadIcon icon, ScreenPoint top) {
+    int weapon = find_weapon(dpadIconWeapons[icon].name, dpadIconWeapons[icon].weapon);
+    dpadIconWeapons[icon].weapon = weapon;
+    return draw_weapon_dpad_icon(weapon, top, 1);
 }
 
 static void draw_visual_weapon(int cent) {
@@ -804,15 +868,37 @@ static void draw_named_entity(int cent, const char* name) {
     draw_entity_label(cent, text, point.x, point.y);
 }
 
-/** The kill icon of the entity's weapon, or the weapon's internal name without one. */
+/** For entities without a weapon: the icon, or the name if it is missing. */
+static void draw_dpad_entity(int cent, DpadIcon icon, const char* name) {
+    ScreenPoint point;
+    if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
+    float iconHeight = draw_dpad_icon(icon, point);
+    if (iconHeight > 0) {
+        draw_icon_distance(cent, point, iconHeight);
+    } else {
+        draw_named_entity(cent, name);
+    }
+}
+
+/**
+ * The kill icon of the entity's weapon, or the weapon's internal name without one. A
+ * Valkyrie rocket has its d-pad icon, like the other killstreaks.
+ */
 static void draw_weapon_entity(int cent) {
     ScreenPoint point;
     if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
     int weapon = CENTITY_WEAPON(cent);
-    float iconHeight =
-        draw_weapon_icon(weapon, point, is_threat(cent) ? THREAT_SCALE : 1);
+    float scale = is_threat(cent) ? THREAT_SCALE : 1;
+    float iconHeight = is_weapon_named(weapon, VALKYRIE_WEAPON)
+                           ? draw_weapon_dpad_icon(weapon, point, scale)
+                           : 0;
+    if (iconHeight <= 0) {
+        iconHeight = draw_weapon_icon(weapon, point, scale);
+    }
     if (iconHeight > 0) {
         draw_icon_distance(cent, point, iconHeight);
         return;
@@ -821,8 +907,19 @@ static void draw_weapon_entity(int cent) {
     draw_named_entity(cent, variant ? WEAPON_VARIANT_NAME(variant) : 0);
 }
 
+/** The icon of a killstreak's vehicle, DPAD_ICON_COUNT for another one. */
+static DpadIcon vehicle_icon(int vehicleDef) {
+    for (int i = 0; i < sizeof(vehicleIcons) / sizeof(*vehicleIcons); i++) {
+        if (strcmp(VEHICLE_NAME(vehicleDef), vehicleIcons[i].vehicle) == 0) {
+            return vehicleIcons[i].icon;
+        }
+    }
+    return DPAD_ICON_COUNT;
+}
+
 /**
- * The kill icon of the vehicle's weapon, else its compass icon, else its internal name.
+ * The d-pad icon of the vehicle's killstreak. For other vehicles the kill icon of its
+ * weapon, else its compass icon, else its internal name.
  * Own vehicles are left out: the icon would cover the view while steering one.
  */
 static void draw_vehicle(int cent) {
@@ -830,10 +927,14 @@ static void draw_vehicle(int cent) {
     if (is_own_entity(cent) || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
-    float iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
     int index = CENTITY_VEHICLE(cent);
-    if (iconHeight <= 0 && index < VEHICLE_DEF_COUNT) {
-        int vehicleDef = VEHICLE_DEF(index);
+    int vehicleDef = index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
+    DpadIcon dpadIcon = vehicleDef ? vehicle_icon(vehicleDef) : DPAD_ICON_COUNT;
+    float iconHeight = dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point) : 0;
+    if (iconHeight <= 0) {
+        iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
+    }
+    if (iconHeight <= 0 && vehicleDef) {
         void* icon = VEHICLE_COMPASS_ICON(vehicleDef);
         if (!icon) {
             draw_named_entity(cent, VEHICLE_NAME(vehicleDef));
@@ -937,7 +1038,7 @@ static void draw_equipment(int cent) {
         }
         draw_weapon_entity(cent);
     } else if (is_tactical_insertion(cent)) {
-        draw_named_entity(cent, "Tac Insert");
+        draw_dpad_entity(cent, DPAD_ICON_TACTICAL_INSERTION, "Tac Insert");
     }
 }
 
@@ -964,11 +1065,11 @@ static void draw_deployed_killstreak(int cent) {
             break;
         case T5_EntityTypeActor:
             // The only actors in multiplayer.
-            draw_named_entity(cent, "Dog");
+            draw_dpad_entity(cent, DPAD_ICON_DOGS, "Dog");
             break;
         case T5_EntityTypeScriptMover:
             if (is_care_package(cent)) {
-                draw_named_entity(cent, "Care Package");
+                draw_dpad_entity(cent, DPAD_ICON_CARE_PACKAGE, "Care Package");
             }
             break;
     }

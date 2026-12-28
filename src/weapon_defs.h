@@ -34,4 +34,21 @@ static inline bool is_weapon_named(int weapon, const char* name) {
     return weaponName && strcmp(weaponName, name) == 0;
 }
 
+/**
+ * @param last the previous result, which mostly still fits and saves the search
+ * @return 0 if there is no such weapon
+ */
+static inline int find_weapon(const char* name, int last) {
+    if (is_weapon_named(last, name)) {
+        return last;
+    }
+    int count = BG_GetNumWeapons();
+    for (int i = 1; i < count; i++) {
+        if (is_weapon_named(i, name)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
 #endif /* WEAPON_DEFS_H */
