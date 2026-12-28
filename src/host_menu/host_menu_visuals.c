@@ -180,8 +180,13 @@
 #define MAX_DELIVERIES 8
 /** Until the crate is gone: it stays for 90 seconds (PC _supplydrop.gsc). */
 #define DELIVERY_LIFETIME_US (150 * 1000 * 1000)
-/** A marker that was gone for longer is another one with the same entity number. */
-#define MARKER_GAP_US (1000 * 1000)
+/** An entity that was gone for longer may be another one with the same number. */
+#define ENTITY_GAP_US (1000 * 1000)
+/**
+ * Up to which a helicopter without a marker counts as the same one: a killcam shows older
+ * snapshots, which it may be missing from.
+ */
+#define HELICOPTER_GAP_US (30 * 1000 * 1000)
 
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
@@ -306,15 +311,22 @@ static const struct {
  */
 typedef struct Delivery {
     DpadIcon icon;
-    int marker;      ///< entity number
-    int helicopter;  ///< entity number, 0 without one in the snapshot
+    int marker;     ///< entity number
+    bool assigned;  ///< to a helicopter
     float position[3];
     system_time_t thrown;
     system_time_t seen;  ///< the marker's last frame, 0 for an unused entry
 } Delivery;
 
-/** Per local player, as each has their own snapshots. */
+typedef struct DeliveryHelicopter {
+    int number;  ///< entity number
+    DpadIcon icon;
+    system_time_t seen;  ///< its last frame, 0 for an unused entry
+} DeliveryHelicopter;
+
+// Per local player, as each has their own snapshots.
 static Delivery deliveries[MAX_LOCAL_CLIENTS][MAX_DELIVERIES];
+static DeliveryHelicopter deliveryHelicopters[MAX_LOCAL_CLIENTS][MAX_DELIVERIES];
 
 /**
  * The vehicles of the killstreaks. Their weapon doesn't tell them apart: in the PC
@@ -1025,7 +1037,7 @@ static Delivery* marker_delivery(int number, DpadIcon icon) {
     for (int i = 0; i < MAX_DELIVERIES; i++) {
         Delivery* delivery = &list[i];
         if (delivery->seen && delivery->marker == number && delivery->icon == icon &&
-            frameTime - delivery->seen < MARKER_GAP_US) {
+            frameTime - delivery->seen < ENTITY_GAP_US) {
             return delivery;
         }
         if (delivery->seen < oldest->seen) {
@@ -1039,43 +1051,67 @@ static Delivery* marker_delivery(int number, DpadIcon icon) {
     return oldest;
 }
 
-/** The delivery the helicopter belongs to, NULL if its marker wasn't seen. */
-static const Delivery* helicopter_delivery(int number) {
-    const Delivery* list = deliveries[viewer.localClientNum];
+/** The entry of a delivery's helicopter, NULL if it wasn't seen yet. */
+static DeliveryHelicopter* known_helicopter(int number) {
+    DeliveryHelicopter* list = deliveryHelicopters[viewer.localClientNum];
     for (int i = 0; i < MAX_DELIVERIES; i++) {
-        if (list[i].seen && list[i].helicopter == number) {
+        if (list[i].seen && list[i].number == number) {
             return &list[i];
         }
     }
     return 0;
 }
 
-/**
- * The helicopter starts once its marker lies still, so a new one belongs to the first
- * thrown marker that is still there and has none.
- */
-static void assign_helicopter(int number) {
-    if (helicopter_delivery(number)) {
-        return;
-    }
+/** The first thrown marker that is there and has no helicopter, NULL without one. */
+static Delivery* waiting_delivery() {
     Delivery* list = deliveries[viewer.localClientNum];
     Delivery* first = 0;
     for (int i = 0; i < MAX_DELIVERIES; i++) {
-        if (list[i].seen == frameTime && !list[i].helicopter &&
+        if (list[i].seen == frameTime && !list[i].assigned &&
             (!first || list[i].thrown < first->thrown)) {
             first = &list[i];
         }
     }
-    if (first) {
-        first->helicopter = number;
+    return first;
+}
+
+/**
+ * The helicopter starts once its marker lies still, so a new one belongs to the marker
+ * that waits for one. Without one it keeps the icon of the care package, so it doesn't
+ * take a marker thrown later.
+ */
+static void track_helicopter(int number) {
+    DeliveryHelicopter* list = deliveryHelicopters[viewer.localClientNum];
+    DeliveryHelicopter* helicopter = known_helicopter(number);
+    system_time_t gap = helicopter ? frameTime - helicopter->seen : 0;
+    if (!helicopter) {
+        helicopter = list;
+        for (int i = 1; i < MAX_DELIVERIES; i++) {
+            if (list[i].seen < helicopter->seen) {
+                helicopter = &list[i];
+            }
+        }
+    }
+    bool isNew = helicopter->number != number || gap > HELICOPTER_GAP_US;
+    helicopter->number = number;
+    helicopter->seen = frameTime;
+    if (!isNew && gap <= ENTITY_GAP_US) {
+        return;
+    }
+    Delivery* delivery = waiting_delivery();
+    if (delivery) {
+        delivery->assigned = true;
+        helicopter->icon = delivery->icon;
+    } else if (isNew) {
+        helicopter->icon = DPAD_ICON_CARE_PACKAGE;
     }
 }
 
 /** The icon for the helicopter of a delivery. */
 static DpadIcon helicopter_icon(int cent) {
-    const Delivery* delivery =
-        helicopter_delivery((cent - viewer.entities) / T5_CEntitySize);
-    return delivery ? delivery->icon : DPAD_ICON_CARE_PACKAGE;
+    const DeliveryHelicopter* helicopter =
+        known_helicopter((cent - viewer.entities) / T5_CEntitySize);
+    return helicopter ? helicopter->icon : DPAD_ICON_CARE_PACKAGE;
 }
 
 /** The icon for a crate: that of the closest marker, whatever its height. */
@@ -1346,26 +1382,6 @@ static int snapshot_entity(int index) {
 /** Remembers the markers in the snapshot and assigns the helicopters to them. */
 static void track_deliveries() {
     int count = snapshot_entity_count();
-    bool present[MAX_DELIVERIES] = {false};
-    Delivery* list = deliveries[viewer.localClientNum];
-    for (int i = 0; i < count; i++) {
-        int number = snapshot_entity(i);
-        if (number < HOST_MENU_MAX_CLIENTS) {
-            continue;
-        }
-        int cent = VIEWER_ENTITY(number);
-        for (int j = 0; j < MAX_DELIVERIES; j++) {
-            if (list[j].helicopter == number && is_delivery_helicopter(cent)) {
-                present[j] = true;
-            }
-        }
-    }
-    // The game reuses the numbers of entities.
-    for (int i = 0; i < MAX_DELIVERIES; i++) {
-        if (!present[i]) {
-            list[i].helicopter = 0;
-        }
-    }
     for (int i = 0; i < count; i++) {
         int number = snapshot_entity(i);
         if (number < HOST_MENU_MAX_CLIENTS) {
@@ -1383,7 +1399,7 @@ static void track_deliveries() {
         int number = snapshot_entity(i);
         if (number >= HOST_MENU_MAX_CLIENTS &&
             is_delivery_helicopter(VIEWER_ENTITY(number))) {
-            assign_helicopter(number);
+            track_helicopter(number);
         }
     }
 }
