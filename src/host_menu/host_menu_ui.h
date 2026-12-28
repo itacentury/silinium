@@ -67,6 +67,7 @@ typedef struct HostMenuVisuals {
     bool teammates;
     bool equipment;  ///< of both teams, grenades and projectiles included
     bool groundWeapons;
+    bool killstreak;  ///< next to the name, host only
 } HostMenuVisuals;
 #endif
 

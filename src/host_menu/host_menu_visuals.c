@@ -15,8 +15,8 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the equipment and the
- * dropped weapons.
+ * is dead. Unverified: 480p and 576p, the equipment, the
+ * dropped weapons and the killstreaks.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -27,6 +27,7 @@
 #include "host_menu_internal.h"
 #include "party/friend_party.h"
 #include "protection/anti_freeze.h"
+#include "tools/killstreaks.h"
 
 #define LOCAL_ENTITIES(localClientNum) (((int*)T5_CgEntities)[localClientNum])
 #define LOCAL_VIEW_SIZE(localClientNum)                                               \
@@ -260,8 +261,13 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
                       sizeof(name));
-    char text[CLIENT_NAME_SIZE + 20];
-    snprintf(text, sizeof(text), "%s [%s]", name, distance);
+    const PlayerKillstreaks* killstreaks = killstreaks_of(clientNum);
+    char kills[16] = "";
+    if (hostMenu.visuals.killstreak && killstreaks && killstreaks->kills > 0) {
+        snprintf(kills, sizeof(kills), " x%d", killstreaks->kills);
+    }
+    char text[CLIENT_NAME_SIZE + 40];
+    snprintf(text, sizeof(text), "%s [%s]%s", name, distance, kills);
     draw_visual_label(text, point.x, point.y - SMALL_TEXT_PX, white);
 }
 
