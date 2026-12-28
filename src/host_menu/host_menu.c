@@ -892,6 +892,9 @@ void host_menu_on_server_scripts_loaded() {
     party_map_on_server_scripts_loaded();
     killcam_playercard_on_server_scripts_loaded();
     no_forfeit_on_server_scripts_loaded();
+#ifdef SILINIUM_DEBUG
+    killstreaks_on_server_scripts_loaded();
+#endif
     spawnedPlayerString = SL_GetString("spawned_player", 1, SCRIPTINSTANCE_SERVER);
     keyboardInputString = SL_GetString("keyboard_input", 1, SCRIPTINSTANCE_SERVER);
 }

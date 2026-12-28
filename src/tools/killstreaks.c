@@ -31,13 +31,11 @@ static const struct {
 /** Written by the server thread, drawn by the main thread. A torn copy lasts a frame. */
 static PlayerKillstreaks killstreaks[HOST_MENU_MAX_CLIENTS];
 
-/** An earned name without a weapon, so it isn't searched again every frame. */
-typedef struct MissingWeapon {
-    unsigned int name;  ///< string id, 0 if the last search found a weapon
-    int weaponCount;    ///< at the search, another map has other weapons
-} MissingWeapon;
-
-static MissingWeapon missingWeapons[HOST_MENU_MAX_CLIENTS][KILLSTREAKS_EARNED_MAX];
+/**
+ * String ids of earned names without a weapon, so they aren't searched again every frame.
+ * 0 if the last search found one.
+ */
+static unsigned int missingWeapons[HOST_MENU_MAX_CLIENTS][KILLSTREAKS_EARNED_MAX];
 
 /** Element of an array with string keys, 0 if there is none. */
 static unsigned int array_field(unsigned int array, const char* key) {
@@ -103,15 +101,13 @@ static int find_weapon(const char* name, int last) {
 }
 
 /** find_weapon for a string id, which skips the search for a name known to be missing. */
-static int find_earned_weapon(unsigned int nameId, int last, MissingWeapon* missing) {
-    int weaponCount = BG_GetNumWeapons();
-    if (missing->name == nameId && missing->weaponCount == weaponCount) {
+static int find_earned_weapon(unsigned int nameId, int last, unsigned int* missing) {
+    if (*missing == nameId) {
         return 0;
     }
     const char* name = SL_ConvertToString(nameId, SCRIPTINSTANCE_SERVER);
     int weapon = name ? find_weapon(killstreak_weapon_name(name), last) : 0;
-    missing->name = weapon ? 0 : nameId;
-    missing->weaponCount = weaponCount;
+    *missing = weapon ? 0 : nameId;
     return weapon;
 }
 
@@ -125,7 +121,7 @@ static int read_kills(unsigned int pers) {
 
 /** self.pers["killstreaks"], names in the order they were earned, the last is next. */
 static void read_earned(unsigned int pers, PlayerKillstreaks* out,
-                        MissingWeapon* missing) {
+                        unsigned int* missing) {
     unsigned int array = variable_object(array_field(pers, "killstreaks"));
     int size = 0;
     while (array && size < EARNED_SCAN_MAX && array_element(array, size)) {
@@ -143,6 +139,10 @@ static void read_earned(unsigned int pers, PlayerKillstreaks* out,
         count++;
     }
     out->earnedCount = count;
+}
+
+void killstreaks_on_server_scripts_loaded() {
+    memset(missingWeapons, 0, sizeof(missingWeapons));
 }
 
 void killstreaks_client_frame(void* ent) {

@@ -21,6 +21,8 @@ typedef struct PlayerKillstreaks {
     int earned[KILLSTREAKS_EARNED_MAX];  ///< weapon indices, the next one to use first
 } PlayerKillstreaks;
 
+/** Forgets the names without a weapon: another map has other string ids and weapons. */
+void killstreaks_on_server_scripts_loaded();
 /**
  * Copies the killstreaks of a player out of the script variables. Server thread, every
  * frame of the player: only there the scripts don't run at the same time.
