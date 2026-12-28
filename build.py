@@ -70,6 +70,7 @@ CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)
 # the game calls often stay at -O2. These run once, while scripts load, on user input, for texts
 # or about once per frame. The exception is utils.c: Anti-Freeze calls its sys_dbg_process_read for
 # every string dvar the game formats, but there the syscall is the cost, not the code around it.
+# friend_party.c hooks CG_IsPartyMember, which the game may call often, but the hook is tiny.
 # Don't add a helper to utils.c that is called often and does its work in its own code.
 SIZE_OPTIMIZED = {
     "checksums.c",
@@ -78,12 +79,15 @@ SIZE_OPTIMIZED = {
     "host_menu/host_menu_ui.c",
     "main.c",
     "notify.c",
+    "party/friend_party.c",
     "party/keep_host.c",
     "party/local_name.c",
     "party/party_map.c",
     "printf.c",
+    "protection/anti_god_class.c",
     "protection/client_command.c",
     "scrfct.c",
+    "script_fields.c",
     "system/video_record.c",
     "system/voice_chat.c",
     "t5.c",
