@@ -153,11 +153,12 @@ static bool is_open_combo(uint16_t digital1, uint16_t digital2) {
 }
 
 /**
- * Buttons of DIGITAL2 the game doesn't get until they are released, per port as the game
- * polls every connected one. So the one that closed the menu doesn't reach the game,
- * however long it is held. While the menu is open these are all held buttons.
+ * Buttons the game doesn't get until they are released, DIGITAL1 in the upper and
+ * DIGITAL2 in the lower 16 bits, per port as the game polls every connected one. So none
+ * held while the menu closes reaches the game, however long it is held. While the menu is
+ * open these are all held buttons except Select and sprint.
  */
-static uint16_t hiddenPadButtons[CELL_PAD_MAX_PORT_NUM];
+static uint32_t hiddenPadButtons[CELL_PAD_MAX_PORT_NUM];
 
 /**
  * The stick button that sprints in the player's button layout, 0 outside of a match. It
@@ -186,30 +187,29 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
 
         uint16_t digital1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL1];
         uint16_t digital2 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2];
-        uint16_t hidden = hiddenPadButtons[port] & digital2;
+        uint32_t buttons = (uint32_t)digital1 << 16 | digital2;
+        uint32_t hidden = hiddenPadButtons[port] & buttons;
 
         if (hostMenu.open) {
-            // What is still held from the open combo counts as pressed here, but the menu
-            // thread drops it while it waits for the release (waitRelease). Presses from
-            // every pad count on purpose (unlike the D-pad, which comes from the last
-            // port read), so any of the host's controllers can use the menu.
+            // Presses from every pad count on purpose (unlike the D-pad, which comes from
+            // the last port read), so any of the host's controllers can use the menu.
             cellAtomicOr32(&hostMenu.buttonTaps, digital2 & ~hidden);
 
             // Hide all buttons except Select and sprint from the game while the menu is
             // open (sticks stay active).
-            hidden = digital2;
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] &=
-                CELL_PAD_CTRL_SELECT | sprint_button();
+            hidden =
+                buttons & ~((uint32_t)(CELL_PAD_CTRL_SELECT | sprint_button()) << 16);
             memset(&data->button[CELL_PAD_BTN_OFFSET_PRESS_RIGHT], 0,
                    (CELL_PAD_BTN_OFFSET_PRESS_R2 - CELL_PAD_BTN_OFFSET_PRESS_RIGHT + 1) *
                        sizeof(*data->button));
         } else if (is_open_combo(digital1, digital2)) {
             // The Triangle of the open combo would open the friends menu in the lobby and
-            // switch the weapon in game. The menu thread only sets hostMenu.open later.
-            // Only the exact combo counts.
-            hidden |= CELL_PAD_CTRL_TRIANGLE;
+            // switch the weapon in game, and its L1 would count as a press in the menu.
+            // The menu thread only sets hostMenu.open later. Only the exact combo counts.
+            hidden = buttons;
         }
         hiddenPadButtons[port] = hidden;
+        data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] = digital1 & ~(hidden >> 16);
         data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] = digital2 & ~hidden;
     }
     return res;
