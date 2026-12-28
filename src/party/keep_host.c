@@ -105,16 +105,22 @@ static void announce_force_host() {
     if (!Sys_IsMainThread()) {
         return;
     }
-    // Without the hooks, or if the game rates this console as a bad host (Keep Host then
-    // sends the original vote), Force Host may lose the vote, so it must not block one.
+    // Without the hooks Force Host may lose the vote, so it must not block one.
     if (!installed || !should_keep_host(T5_LobbyParty) ||
         !host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty) ||
-        !Com_IsPublicOnlineGame() || !is_good_host(T5_LobbyParty)) {
+        !Com_IsPublicOnlineGame()) {
         announcing = false;
         return;
     }
     system_time_t now = sys_time_get_system_time();
     if (announcing && now - lastAnnounceTime < FORCE_HOST_ANNOUNCE_INTERVAL_US) {
+        return;
+    }
+    // Neither if the game rates this console as a bad host: Keep Host then sends the
+    // original vote. Checked only when an announcement is due, the check reads the stats,
+    // dvars and the Demonware state.
+    if (!is_good_host(T5_LobbyParty)) {
+        announcing = false;
         return;
     }
     uint32_t session = PARTY_SESSION(T5_LobbyParty);
