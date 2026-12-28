@@ -1135,18 +1135,26 @@ static DpadIcon crate_icon(int cent) {
     return icon;
 }
 
+/** Whether no player steers the vehicle or sits in it. */
+static bool flies_on_its_own(DpadIcon vehicleIcon) {
+    return vehicleIcon == DPAD_ICON_ATTACK_HELICOPTER ||
+           vehicleIcon == DPAD_ICON_CARE_PACKAGE;
+}
+
 /**
  * The d-pad icon of the vehicle's killstreak. For other vehicles the kill icon of its
  * weapon, else its compass icon, else its internal name.
- * Own vehicles are left out: the icon would cover the view while steering one.
+ * Own vehicles that don't fly on their own are left out: the icon would cover the view
+ * while steering one.
  */
 static void draw_vehicle(int cent) {
-    ScreenPoint point;
-    if (is_own_entity(cent) || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
-        return;
-    }
     int vehicleDef = entity_vehicle_def(cent);
     DpadIcon dpadIcon = vehicleDef ? vehicle_icon(vehicleDef) : DPAD_ICON_COUNT;
+    ScreenPoint point;
+    if ((is_own_entity(cent) && !flies_on_its_own(dpadIcon)) ||
+        !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+        return;
+    }
     if (is_delivery_helicopter(cent)) {
         dpadIcon = helicopter_icon(cent);
     }
