@@ -165,15 +165,13 @@ static void clip_to_near(float* view, const float* other) {
     view[2] += (other[2] - view[2]) * share;
 }
 
-/** The part of a line in the world that is in front of the camera. */
-static void draw_world_line(const float* from, const float* to, const float* color) {
-    float fromView[3];
-    float toView[3];
-    world_to_view(from, fromView);
-    world_to_view(to, toView);
-    if (fromView[0] < NEAR_DISTANCE && toView[0] < NEAR_DISTANCE) {
+/** The part of a line in camera space that is in front of the camera. */
+static void draw_view_line(const float* from, const float* to, const float* color) {
+    if (from[0] < NEAR_DISTANCE && to[0] < NEAR_DISTANCE) {
         return;
     }
+    float fromView[3] = {from[0], from[1], from[2]};
+    float toView[3] = {to[0], to[1], to[2]};
     clip_to_near(fromView, toView);
     clip_to_near(toView, fromView);
     ScreenPoint start;
@@ -181,6 +179,14 @@ static void draw_world_line(const float* from, const float* to, const float* col
     if (view_to_screen(fromView, &start) && view_to_screen(toView, &end)) {
         draw_line(start, end, color);
     }
+}
+
+static void draw_world_line(const float* from, const float* to, const float* color) {
+    float fromView[3];
+    float toView[3];
+    world_to_view(from, fromView);
+    world_to_view(to, toView);
+    draw_view_line(fromView, toView, color);
 }
 
 static void draw_visual_name(int clientNum, const float* origin) {
@@ -246,30 +252,31 @@ static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {
 }
 
 /**
- * Upright from the origin to the top of the head. The width doesn't depend on the height,
- * so the box of a prone player gets low but not narrow.
+ * A rectangle in the world that faces the camera, upright from the origin to the top of
+ * the head. The width doesn't depend on the height, so the box of a prone player gets low
+ * but not narrow.
  */
 static void draw_visual_box(const float* origin, float headZ, const float* color) {
-    float view[3];
-    world_to_view(origin, view);
-    ScreenPoint top;
-    ScreenPoint bottom;
-    if (!view_to_screen(view, &bottom) ||
-        !world_to_screen_above(origin, headZ + HEAD_TOP_OFFSET - origin[2], &top)) {
-        return;
-    }
-    float halfWidth = BOX_HALF_WIDTH / (CG_TAN_HALF_FOV_X * view[0]) * LAYOUT_WIDTH / 2;
-    ScreenPoint topLeft = {top.x - halfWidth, top.y};
-    ScreenPoint topRight = {top.x + halfWidth, top.y};
-    ScreenPoint bottomLeft = {bottom.x - halfWidth, bottom.y};
-    ScreenPoint bottomRight = {bottom.x + halfWidth, bottom.y};
-    draw_line(topLeft, topRight, color);
-    draw_line(bottomLeft, bottomRight, color);
-    draw_line(topLeft, bottomLeft, color);
-    draw_line(topRight, bottomRight, color);
+    float top[3] = {origin[0], origin[1], headZ + HEAD_TOP_OFFSET};
+    float topView[3];
+    float bottomView[3];
+    world_to_view(top, topView);
+    world_to_view(origin, bottomView);
+    float topLeft[3] = {topView[0], topView[1] + BOX_HALF_WIDTH, topView[2]};
+    float topRight[3] = {topView[0], topView[1] - BOX_HALF_WIDTH, topView[2]};
+    float bottomLeft[3] = {bottomView[0], bottomView[1] + BOX_HALF_WIDTH, bottomView[2]};
+    float bottomRight[3] = {bottomView[0], bottomView[1] - BOX_HALF_WIDTH, bottomView[2]};
+    draw_view_line(topLeft, topRight, color);
+    draw_view_line(bottomLeft, bottomRight, color);
+    draw_view_line(topLeft, bottomLeft, color);
+    draw_view_line(topRight, bottomRight, color);
 }
 
-/** From the bottom center of the screen to the player's feet. */
+/**
+ * From the bottom center of the screen to the player's feet. Not clipped at the near
+ * plane: if the feet are behind it with the head in view, the line would run from the
+ * bottom edge downwards, off the screen.
+ */
 static void draw_visual_snap_line(const float* origin, const float* color) {
     ScreenPoint feet;
     if (world_to_screen(origin, &feet)) {
