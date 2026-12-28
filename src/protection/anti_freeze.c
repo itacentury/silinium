@@ -36,6 +36,10 @@
  *   (seen on a host: length about -9, the server thread faulted in memcpy). An index of
  *   128..255 sets bits past the 128-bit received mask, and the reassembly writes 4 bytes
  *   more than it checks against the message size.
+ * - String dvars: a host froze while a client spammed chat with text icons, in a menu's
+ *   dvarInt, at va("%s") in Dvar_ValueToString (0x4C45D0): a string dvar's value pointed
+ *   to unmapped memory. Which dvar and how it got there is unknown. Such a value is read
+ *   as "" and logged with the dvar's name.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -287,19 +291,15 @@ static int af_name_length(const char* name, int size) {
 }
 
 /**
- * A real icon points to a loaded material, which is registered under its own name. The
- * memory is read with sys_dbg_process_read, a garbage pointer must not crash here either.
+ * Reads the printable name at namePtr into name with sys_dbg_process_read, so a garbage
+ * pointer can't crash. false if it isn't readable, empty, not printable or doesn't fit.
  */
-static bool af_material_check(uint32_t material) {
-    uint32_t namePtr;
-    if (sys_dbg_process_read(material, &namePtr, sizeof(namePtr)) != 0 || !namePtr) {
+static bool af_read_name(uint32_t namePtr, char* name, int size) {
+    if (!namePtr) {
         return false;
     }
-
     // The first read stops at the page end: a name that ends there is still readable when
     // the next page is not mapped.
-    char name[64];
-    int size = (int)sizeof(name);
     int firstChunk = AF_PAGE_SIZE - (int)(namePtr & (AF_PAGE_SIZE - 1));
     if (firstChunk > size) {
         firstChunk = size;
@@ -315,10 +315,22 @@ static bool af_material_check(uint32_t material) {
         }
         len = af_name_length(name, size);
     }
-    if (len <= 0 || len == size) {
+    return len > 0 && len < size;
+}
+
+/**
+ * A real icon points to a loaded material, which is registered under its own name. The
+ * memory is read with sys_dbg_process_read, a garbage pointer must not crash here either.
+ */
+static bool af_material_check(uint32_t material) {
+    uint32_t namePtr;
+    if (sys_dbg_process_read(material, &namePtr, sizeof(namePtr)) != 0) {
         return false;
     }
-
+    char name[64];
+    if (!af_read_name(namePtr, name, (int)sizeof(name))) {
+        return false;
+    }
     return af_material_registered(name, material);
 }
 
@@ -1073,6 +1085,45 @@ void* R_AddCmdDrawConsoleText_Hook(const char* textPool, int poolSize, int first
                                               y, xScale, yScale, color, style);
 }
 
+/** Index of dvar in the dvar pool, -1 outside of it. */
+static int af_dvar_index(const dvar_s* dvar) {
+    uint32_t offset = (uint32_t)dvar - T5_DvarPool;
+    if (offset >= T5_DvarPoolSize * T5_DvarSize || offset % T5_DvarSize != 0) {
+        return -1;
+    }
+    return (int)(offset / T5_DvarSize);
+}
+
+/**
+ * A string dvar whose value points to unmapped memory crashes va("%s") in here (see
+ * offsets.h). Only the first byte is checked: a string running into an unmapped page is
+ * unlikely and not covered.
+ */
+const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
+                                    uint64_t value1) {
+    uint32_t string = (uint32_t)(value0 >> 32);  // value.string, the first word
+    char first;
+    if (!dvar || dvar->type != DVAR_TYPE_STRING ||
+        (string && sys_dbg_process_read(string, &first, sizeof(first)) == 0)) {
+        return Dvar_ValueToString_Trampoline(dvar, value0, value1);
+    }
+
+    // Own counter, the dvar is converted on every read (each frame for a menu).
+    static uint32_t invalidStrings = 0;
+    uint32_t count = af_log_due(&invalidStrings);
+    if (count) {
+        char name[64];
+        if (!af_read_name((uint32_t)dvar->name, name, (int)sizeof(name))) {
+            strcpy(name, "?");
+        }
+        printf(T5WARNING
+               "Anti-Freeze: dvar %s (pool index %i) holds an invalid string (0x%08X), "
+               "read as \"\" (%u so far).",
+               name, af_dvar_index(dvar), string, count);
+    }
+    return "";
+}
+
 bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     if (I_stricmp(cmd, "say") != 0 && I_stricmp(cmd, "say_team") != 0) {
         return true;
@@ -1184,6 +1235,7 @@ int anti_freeze_init() {
     t5nmhi(SV_GetUserinfo);
     t5nmhi(Party_WriteMembers);
     t5nmhi(DB_LoadXAssets);
+    t5nmhi(Dvar_ValueToString);
 
     sys_lwmutex_attribute_t attr;
     sys_lwmutex_attribute_initialize(attr);
@@ -1214,9 +1266,14 @@ int anti_freeze_init() {
         if ((res = cs_hook_install(R_AddCmdDrawConsoleText, CS_HOOK_TYPE_CTR)) < 0) {
             return res;
         }
+        if ((res = cs_hook_install(Dvar_ValueToString, CS_HOOK_TYPE_CTR)) < 0) {
+            return res;
+        }
     } else {
-        printf(T5ERROR
-               "Anti-Freeze: sys_dbg_process_read failed, text icons are not filtered.");
+        printf(
+            T5ERROR
+            "Anti-Freeze: sys_dbg_process_read failed, text icons and string dvars are "
+            "not checked.");
     }
     if ((res = cs_hook_install(SV_UserinfoChanged, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
