@@ -150,6 +150,8 @@ static float drawAlpha;
 static float revealTop;
 static float revealBottom;
 static void reset_reveal_band();
+static float displayScaleX;
+static float displayScaleY;
 static bool displayScaleQueried;
 static void init_display_scale();
 static void draw_shader(float x, float y, float w, float h, const float* color,
