@@ -944,6 +944,7 @@
 #define T5_EntityTypeScriptMover 6 // script_model (0x33771C)
 #define T5_EntityTypeTurret 11     // G_SpawnTurret (0x380498)
 #define T5_EntityTypeHelicopter 12 // spawnhelicopter (0x307EB8), a vehicle otherwise
+#define T5_EntityTypePlane 13      // spawnplane (0x318074), the bombers (unverified on the console)
 #define T5_EntityTypeVehicle 14    // 0x3401C4, 16 is a wreck
 #define T5_EntityTypeActor 17      // 0x5FB234, 19 is a corpse
 #define T5_CEntityFlagsOffset 0x1E0       // int eFlags
@@ -954,6 +955,7 @@
                                           // team if no player fired it. setowner keeps the team bits as they are.
 #define T5_CEntityVehicleOffset 0x264     // uint8_t index of the vehicle def (0x340218), the compass reads it at 0xE5614
 #define T5_ClientFlagTacticalInsertion 2  // level.const_flag_tactical_insertion in the PC _clientflags.gsc
+#define T5_ClientFlagCounterUav 11        // level.const_flag_counteruav there (unverified on the console)
 // WeaponVariantDef (T5_BgWeaponDefs), 0xE4 bytes: the name like "radar_mp" (0xA8FA0) and the icon of the d-pad slot
 // (weapon field table).
 #define T5_WeaponVariantNameOffset 0x0      // const char*

@@ -16,7 +16,8 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p.
+ * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed killstreaks
+ * and the HUD icon of the flash grenade.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -101,6 +102,12 @@
 /** How the crate models start: _ally, _axis and _boobytrapped in the PC _supplydrop.gsc.
  */
 #define CARE_PACKAGE_MODEL "mp_supplydrop"
+
+// The planes, from the PC _spyplane.gsc, _airstrike.gsc and _napalm.gsc. The SR-71 has no
+// model of its own.
+#define SPY_PLANE_MODEL "t5_veh_jet_u2"
+#define ROLLING_THUNDER_MODEL "t5_veh_air_b52"
+#define NAPALM_STRIKE_MODEL "t5_veh_jet_f4_gearup"
 
 #define CLAYMORE_WEAPON "claymore_mp"
 #define C4_WEAPON "satchel_charge_mp"
@@ -241,6 +248,10 @@ typedef enum DpadIcon {
     DPAD_ICON_RC_XD,
     DPAD_ICON_DOGS,
     DPAD_ICON_TACTICAL_INSERTION,
+    DPAD_ICON_SPY_PLANE,
+    DPAD_ICON_COUNTER_SPY_PLANE,
+    DPAD_ICON_ROLLING_THUNDER,
+    DPAD_ICON_NAPALM_STRIKE,
     DPAD_ICON_COUNT  ///< number of icons, keep last
 } DpadIcon;
 
@@ -256,6 +267,10 @@ static struct {
     {"rcbomb_mp"},
     {"dogs_mp"},
     {"tactical_insertion_mp"},
+    {"radar_mp"},
+    {"counteruav_mp"},
+    {"airstrike_mp"},
+    {"napalm_mp"},
 };
 
 /**
@@ -1061,16 +1076,41 @@ static void draw_equipment(int cent) {
     }
 }
 
-/** The crate is a script_model, only its model tells what it is. */
-static bool is_care_package(int cent) {
+/** The name of the entity's model, "" without one. Only for a script_model or a plane. */
+static const char* entity_model_name(int cent) {
     int index = CENTITY_MODEL(cent);
-    if (CENTITY_TYPE(cent) != T5_EntityTypeScriptMover || index <= 0 ||
-        index >= T5_CgsModelCount || !*(int*)T5_CgsArray) {
-        return false;
+    if (index <= 0 || index >= T5_CgsModelCount || !*(int*)T5_CgsArray) {
+        return "";
     }
     int model = VIEWER_MODEL(index);
     const char* name = model ? XMODEL_NAME(model) : 0;
-    return name && strncmp(name, CARE_PACKAGE_MODEL, sizeof(CARE_PACKAGE_MODEL) - 1) == 0;
+    return name ? name : "";
+}
+
+/**
+ * The crate and the spy planes, which only their model tells from any other script_model.
+ * In team modes the scripts show a spy plane only to the other team.
+ */
+static void draw_model_killstreak(int cent) {
+    const char* model = entity_model_name(cent);
+    if (strncmp(model, CARE_PACKAGE_MODEL, sizeof(CARE_PACKAGE_MODEL) - 1) == 0) {
+        draw_dpad_entity(cent, DPAD_ICON_CARE_PACKAGE, "Care Package");
+    } else if (strcmp(model, SPY_PLANE_MODEL) == 0) {
+        if (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagCounterUav)) {
+            draw_dpad_entity(cent, DPAD_ICON_COUNTER_SPY_PLANE, "Counter-Spy Plane");
+        } else {
+            draw_dpad_entity(cent, DPAD_ICON_SPY_PLANE, "Spy Plane");
+        }
+    }
+}
+
+static void draw_bomber(int cent) {
+    const char* model = entity_model_name(cent);
+    if (strcmp(model, ROLLING_THUNDER_MODEL) == 0) {
+        draw_dpad_entity(cent, DPAD_ICON_ROLLING_THUNDER, "Rolling Thunder");
+    } else if (strcmp(model, NAPALM_STRIKE_MODEL) == 0) {
+        draw_dpad_entity(cent, DPAD_ICON_NAPALM_STRIKE, "Napalm Strike");
+    }
 }
 
 static void draw_deployed_killstreak(int cent) {
@@ -1087,9 +1127,10 @@ static void draw_deployed_killstreak(int cent) {
             draw_dpad_entity(cent, DPAD_ICON_DOGS, "Dog");
             break;
         case T5_EntityTypeScriptMover:
-            if (is_care_package(cent)) {
-                draw_dpad_entity(cent, DPAD_ICON_CARE_PACKAGE, "Care Package");
-            }
+            draw_model_killstreak(cent);
+            break;
+        case T5_EntityTypePlane:
+            draw_bomber(cent);
             break;
     }
 }
