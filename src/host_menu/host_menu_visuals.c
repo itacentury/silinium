@@ -28,8 +28,8 @@
 
 #include "host_menu_internal.h"
 #include "party/friend_party.h"
-#include "protection/anti_freeze.h"
 #include "tools/killstreaks.h"
+#include "weapon_defs.h"
 
 #define LOCAL_ENTITIES(localClientNum) (((int*)T5_CgEntities)[localClientNum])
 #define LOCAL_VIEW_SIZE(localClientNum)                                               \
@@ -78,7 +78,6 @@
 #define WEAPON_KILL_ICON_RATIO(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
-#define VARIANT_NAME(variant) (*(const char**)((variant) + T5_WeaponVariantNameOffset))
 /** The d-pad icon: the kill icon of a killstreak often shows something else. */
 #define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
 #define VARIANT_DPAD_ICON_RATIO(variant) \
@@ -286,7 +285,7 @@ static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float 
     float rowWidth = 0;
     for (int i = 0; i < killstreaks->earnedCount && i < KILLSTREAKS_EARNED_MAX; i++) {
         // The copy may be from the previous map, whose weapons had other indices.
-        int variant = killstreaks_weapon_variant(killstreaks->earned[i]);
+        int variant = weapon_variant(killstreaks->earned[i]);
         if (variant && VARIANT_DPAD_ICON(variant)) {
             variants[count++] = variant;
             rowWidth += killstreak_icon_width(variant);
@@ -341,7 +340,7 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
  */
 static float draw_weapon_icon(int weapon, ScreenPoint top) {
     // BG_GetWeaponDef reads through the variant without a check.
-    if (!killstreaks_weapon_variant(weapon)) {
+    if (!weapon_variant(weapon)) {
         return 0;
     }
     int weaponDef = BG_GetWeaponDef(weapon);
@@ -525,8 +524,8 @@ static void draw_weapon_entity(int cent) {
         draw_icon_distance(cent, point, iconHeight);
         return;
     }
-    int variant = killstreaks_weapon_variant(weapon);
-    draw_named_entity(cent, variant ? VARIANT_NAME(variant) : 0);
+    int variant = weapon_variant(weapon);
+    draw_named_entity(cent, variant ? WEAPON_VARIANT_NAME(variant) : 0);
 }
 
 /**

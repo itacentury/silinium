@@ -13,8 +13,7 @@
 #include "protection/anti_freeze.h"
 #include "script_fields.h"
 #include "t5.h"
-
-#define VARIANT_NAME(variant) (*(const char**)((variant) + T5_WeaponVariantNameOffset))
+#include "weapon_defs.h"
 
 /** Against a broken array, more than anyone earns. */
 #define EARNED_SCAN_MAX 64
@@ -70,16 +69,9 @@ static const char* killstreak_weapon_name(const char* killstreak) {
     return killstreak;
 }
 
-int killstreaks_weapon_variant(int weapon) {
-    if (weapon <= 0 || weapon >= BG_GetNumWeapons()) {
-        return 0;
-    }
-    return ((int*)T5_BgWeaponDefs)[weapon];
-}
-
 static bool is_weapon(int weapon, const char* name) {
-    int variant = killstreaks_weapon_variant(weapon);
-    const char* weaponName = variant ? VARIANT_NAME(variant) : NULL;
+    int variant = weapon_variant(weapon);
+    const char* weaponName = variant ? WEAPON_VARIANT_NAME(variant) : NULL;
     return weaponName && strcmp(weaponName, name) == 0;
 }
 
