@@ -1214,8 +1214,7 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
     if (!dvar || dvar->type != DVAR_TYPE_STRING) {
         return Dvar_ValueToString_Trampoline(dvar, value0, value1);
     }
-    // NULL is read as "" too: Dvar_ValueToString has no NULL check (0x4C4758), whether
-    // vsnprintf has one is unverified.
+    // NULL is read as "" too.
     if (string) {
         // Only the bad address code blanks it: another error says nothing about the
         // pointer, and a wrongly blanked dvar would affect the whole game.
