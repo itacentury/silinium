@@ -877,6 +877,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     if (!uiContext) {
         return;
     }
+    bool inGame = Dvar_GetBool("cl_ingame");
 
     // Also safe in a match: the game only touches the ban list from the main thread,
     // banClient included, because server commands wait for the server frame (0x3F0650)
@@ -896,8 +897,9 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         }
     }
 
-    // Party functions crash off the main thread, so start the migration here.
-    if (hostMenu.forceMigrationPending) {
+    // Party functions crash off the main thread, so start the migration here. Lobby
+    // only: the menu thread drops a press once the match runs.
+    if (!inGame && hostMenu.forceMigrationPending) {
         if (Sys_IsMainThread()) {
             hostMenu.forceMigrationPending = false;
             keep_host_force_migration();
@@ -935,7 +937,6 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
 
     np_cache_update();
     killcam_playercard_update();
-    bool inGame = Dvar_GetBool("cl_ingame");
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
     // Keyboards stay pending until the game's previous one is unloaded.
@@ -1179,9 +1180,10 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.endGamePending = false;
             keyboardState = KEYBOARD_IDLE;
         }
-        // Lobby menus and kicks can't happen in game, so don't let them carry over to the
-        // next lobby.
+        // Lobby menus, kicks and host votes can't happen in game, so don't let them carry
+        // over to the next lobby.
         else {
+            hostMenu.forceMigrationPending = false;
             hostMenu.selectMapPending = false;
             hostMenu.selectGametypePending = false;
             hostMenu.saveStatsKeyboardPending = false;
