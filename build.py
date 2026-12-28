@@ -63,7 +63,7 @@ CFLAGS = (
     "-Wno-unused-parameter",
 )
 # Debug is -O1: -O0 took 4 code pages (0x30AC8 bytes) and with them all 7 the module may use;
-# -O1 takes 3 (0x20700 bytes). GCC 4.1 has no -Og.
+# -O1 takes 3 (0x20700 bytes). GCC 4.1 has no -Og. -g adds no pages, debug info is not loaded.
 CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
 # Release builds optimize these for size (the last -O wins), which leaves room before the text
 # segment takes another page (see MAX_MODULE_PAGES). -Os can make code slower, so files with hooks
@@ -90,17 +90,21 @@ SIZE_OPTIMIZED = {
 LDFLAGS = ("-mprx", "-zgenprx", "-Wl,--strip-unused-data")
 LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 # The module's LOAD segments take memory in 64 KB pages from the game's budget, from which
-# the game also loads system modules at runtime; one that doesn't fit fails with ENOMEM.
-# voice_chat.c and video_record.c skip the libvoice and cellRec loads, which made room:
-# measured in MP, 7 pages (counted per segment as below) still booted with 56 kB left in
-# the main menu. A match, ZM and the store's NP commerce module were not measured.
+# the game also loads system modules at runtime (sysmodule loader 0x565718); one that doesn't
+# fit fails with ENOMEM (0x80010004 in the log).
+# Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only one fit, so
+# cellRec always failed; growing the module made libvoice fail too, and the game then crashed in
+# its voice code. voice_chat.c and video_record.c now skip both loads, which made room: 4 pages
+# (2 text + 2 data, counted per segment as below) left 248 kB free in the main menu; 5, 6 and 7
+# still booted with 184, 116 and 56 kB. A match, ZM and the store's NP commerce module (0x44)
+# were not measured.
 # Unconfirmed model: each segment is allocated on its own, its size rounded up to 64 KB
 # (inferred from the PRX relocating its segments one by one). If the loader allocates
 # text and data as one block, the per-segment sum overcounts by up to one page.
 PAGE_SIZE = 0x10000
 MAX_MODULE_PAGES = 7
 # What the module takes now; more only warns, so a change doesn't take another page unnoticed. If
-# the page is worth it, raise this together with the sizes in CLAUDE.md.
+# the page is worth it, raise this.
 EXPECTED_PAGES = {"debug": 5, "release": 4}
 PT_LOAD = 1
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.

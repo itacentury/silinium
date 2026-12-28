@@ -10,6 +10,7 @@
 
 #define TRAMPOLINE_INSTRUCTIONS_COUNT 9
 #define PREHOOK_INSTRUCTIONS_COUNT 13
+/** Each slot takes 88 bytes of text: 52 for the prehook, 36 for the trampoline. */
 #define MAX_HOOKS_FUNCTIONS 48
 
 #define cs_hook_install(name, type)                                                      \

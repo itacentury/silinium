@@ -18,6 +18,7 @@ A tag freezes the docs, so what they say about versions must be true on `main` a
 ## Code Style
 
 See @docs/code-style.md for code style and convention rules (applies on every machine).
+It also holds rules that crash the game when broken (threads, r2 in hooks).
 
 ## Commands
 
@@ -68,52 +69,13 @@ changing the module, and keep it up to date.
 `building.md` (build, HEN signing, development setup) and `script-loading.md` (script
 checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
 
-## Key conventions
+## Memory budget
 
-- Game functions that format with `va()` (the `Dvar_Set*` setters among them) take a
-  thread-local buffer through `Sys_GetValue` and crash on the module's own threads (the
-  host menu thread included). Queue such work from the menu thread and run it in
-  `Menu_PaintAll_Hook`.
-- Every new address needs an MP and a `_ZM` offset in `offsets.h`, or is
-  explicitly MP-only (`t5nmi` / `t5nmhi`). Code must not run MP-only natives in
-  zombies.
-- New hooks are declared with `t5nhd` in the module header, initialized with
-  `t5nhi` / `t5nmhi` and installed with `cs_hook_install` in the module's init
-  (`init_hooks()` or `host_menu_init()`).
-- Test-only code, such as host menu options to check a UI change (DEBUG tab), goes behind
-  `#ifdef SILINIUM_DEBUG`, so release builds and their page budget stay unchanged.
-- A CTR hook's prehook (`cshook.c`) saves r2 in the TOC save slot (`0x28(r1)`) of the
-  frame it is entered with. If game code the module calls reaches a hooked function
-  through tail calls, that is the module's frame: the saved TOC is lost and r2 points at
-  the game's TOC after the call. Restore r2 like `start_host_migration` in `keep_host.c`
-  (`Party_StartHostMigration` tail-calls into `Party_SendNomination`).
-- Code patches always go through `InstructionPatch` / `apply_instruction_patch`,
-  which checks the original instruction first.
-- Folder and file names inside a mod must be lowercase (the game requests canonical
-  names, the PS3 HDD is case-sensitive). The mod folder's own name comes from the
-  `.mod` file and may have capitals.
-- Many offsets and game function names are reverse engineered (the
-  [bo1-re](https://github.com/itacentury/bo1-re) repository holds that work). Mark unconfirmed findings in comments
-  instead of presenting them as facts.
-- Documentation comments use Doxygen (Javadoc style `/** */`, `///<` for fields), see
-  the Documentation comments section of `docs/code-style.md`.
-- The module's segments take memory in 64 KB pages from the game's budget. Avoid
-  large static buffers. The game loads system modules at runtime from what is left
-  (sysmodule loader 0x565718); one that doesn't fit fails with ENOMEM (`0x80010004` in
-  the log). Measured in MP: libvoice (0x46) and cellRec (0x35) took 128 kB each and only
-  one fit, so cellRec always failed; growing the module made libvoice fail too, and the
-  game then crashed in its voice code. `voice_chat.c` and `video_record.c` now skip both
-  loads. With 2 text + 2 data pages 248 kB were free in the main menu; 1, 2 and 3 extra
-  pages still booted with 184, 116 and 56 kB left (a match, the store's NP commerce module
-  0x44 and ZM were not measured). The module takes 2 text + 2 data pages now, so about
-  248 kB should be free (not measured). `build.py` fails the build above
-  `MAX_MODULE_PAGES` (7) pages in total and warns above `EXPECTED_PAGES`. The release
-  build has 0x1FAA0 bytes of text in 2 pages (`segment 0`, only 0x560 = 1376 bytes left)
-  and 0x18654 bytes of data in 2 pages (`segment 1`), so 4 of 7 pages are used.
-  A slot of the hook tables (`MAX_HOOKS_FUNCTIONS`) takes 88 bytes of text. Files whose
-  code rarely runs go into `SIZE_OPTIMIZED` in `build.py` (`-Os` in release builds), new
-  files get `-O2` by default. Compare the `segment` lines of `build.py` before and after a
-  change. The linker keeps unused functions, and a libc function not used before gets
-  linked in (`strstr` added about 700 bytes).
-  The debug build (`-O1 -g`) has 0x20700 bytes of text, 3 pages;
-  `-O0` needed 4 code pages and hit the limit. `-g` adds no pages, debug info is not loaded.
+The module's segments take 64 KB pages from the game's budget, and system modules the game
+can't load from the rest may crash it. The release text segment is close to its page limit.
+
+- Avoid large static buffers. Compare the `segment` lines of `build.py` before and after a
+  change; it warns above `EXPECTED_PAGES` and fails above `MAX_MODULE_PAGES`. The
+  measurements behind them are in its comments.
+- Files whose code rarely runs go into `SIZE_OPTIMIZED` in `build.py` (`-Os` in release
+  builds), new files get `-O2` by default. The linker keeps unused functions.
