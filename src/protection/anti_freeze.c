@@ -1085,6 +1085,22 @@ void* R_AddCmdDrawConsoleText_Hook(const char* textPool, int poolSize, int first
                                               y, xScale, yScale, color, style);
 }
 
+/**
+ * Assumed unmapped: the crash's value 0x875cd2dc faulted in this region. The code
+ * sys_dbg_process_read returns for it is taken as "bad address".
+ */
+#define AF_UNMAPPED_ADDRESS 0x87000000
+
+/** Error of a read at AF_UNMAPPED_ADDRESS, set once before the dvar hook is installed. */
+static int badAddressError = 0;
+
+/** false if a read at AF_UNMAPPED_ADDRESS succeeds, there is no bad address code then. */
+static bool af_calibrate_bad_address() {
+    uint8_t byte;
+    badAddressError = sys_dbg_process_read(AF_UNMAPPED_ADDRESS, &byte, sizeof(byte));
+    return badAddressError != 0;
+}
+
 // dvar_s must match the pool stride (C99 has no _Static_assert).
 typedef char af_dvar_size_check[sizeof(dvar_s) == T5_DvarSize ? 1 : -1];
 
@@ -1105,10 +1121,16 @@ static int af_dvar_index(const dvar_s* dvar) {
 const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
                                     uint64_t value1) {
     uint32_t string = (uint32_t)(value0 >> 32);  // value.string, the first word
-    char first;
-    if (!dvar || dvar->type != DVAR_TYPE_STRING ||
-        (string && sys_dbg_process_read(string, &first, sizeof(first)) == 0)) {
+    if (!dvar || dvar->type != DVAR_TYPE_STRING) {
         return Dvar_ValueToString_Trampoline(dvar, value0, value1);
+    }
+    if (string) {
+        // Only the bad address code blanks it: another error says nothing about the
+        // pointer, and a wrongly blanked dvar would affect the whole game.
+        char first;
+        if (sys_dbg_process_read(string, &first, sizeof(first)) != badAddressError) {
+            return Dvar_ValueToString_Trampoline(dvar, value0, value1);
+        }
     }
 
     // Own counter, the dvar is converted on every read (each frame for a menu).
@@ -1218,8 +1240,14 @@ void Party_WriteMembers_Hook(int party, int unknown, int firstMember, int target
 static bool af_debug_read_works() {
     static volatile const uint32_t probe = 0x5AF3E7C1;
     uint32_t value = 0;
-    return sys_dbg_process_read((uint32_t)&probe, &value, sizeof(value)) == 0 &&
-           value == probe;
+    if (sys_dbg_process_read((uint32_t)&probe, &value, sizeof(value)) != 0 ||
+        value != probe) {
+        return false;
+    }
+    // The string dvar check reads single bytes at any address.
+    uint8_t byte = 0;
+    return sys_dbg_process_read((uint32_t)&probe + 1, &byte, sizeof(byte)) == 0 &&
+           byte == (uint8_t)(probe >> 16);
 }
 
 int anti_freeze_init() {
@@ -1269,8 +1297,14 @@ int anti_freeze_init() {
         if ((res = cs_hook_install(R_AddCmdDrawConsoleText, CS_HOOK_TYPE_CTR)) < 0) {
             return res;
         }
-        if ((res = cs_hook_install(Dvar_ValueToString, CS_HOOK_TYPE_CTR)) < 0) {
-            return res;
+        if (af_calibrate_bad_address()) {
+            if ((res = cs_hook_install(Dvar_ValueToString, CS_HOOK_TYPE_CTR)) < 0) {
+                return res;
+            }
+        } else {
+            printf(T5ERROR
+                   "Anti-Freeze: a read at 0x%X succeeded, string dvars are not checked.",
+                   AF_UNMAPPED_ADDRESS);
         }
     } else {
         printf(
