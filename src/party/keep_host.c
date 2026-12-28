@@ -100,8 +100,9 @@ static bool is_good_host(int party) {
  * lost.
  */
 static void announce_force_host() {
-    static bool announcing;
-    static system_time_t lastAnnounceTime;
+    static bool announcing;  ///< only for the log line
+    static bool checked;     ///< lastCheckTime is valid
+    static system_time_t lastCheckTime;
     if (!Sys_IsMainThread()) {
         return;
     }
@@ -110,15 +111,18 @@ static void announce_force_host() {
         !host_menu_party_active(T5_LobbyParty) || !PARTY_RUNNING(T5_LobbyParty) ||
         !Com_IsPublicOnlineGame()) {
         announcing = false;
+        checked = false;
         return;
     }
     system_time_t now = sys_time_get_system_time();
-    if (announcing && now - lastAnnounceTime < FORCE_HOST_ANNOUNCE_INTERVAL_US) {
+    if (checked && now - lastCheckTime < FORCE_HOST_ANNOUNCE_INTERVAL_US) {
         return;
     }
+    checked = true;
+    lastCheckTime = now;
     // Neither if the game rates this console as a bad host: Keep Host then sends the
-    // original vote. Checked only when an announcement is due, the check reads the stats,
-    // dvars and the Demonware state.
+    // original vote. Checked only once per interval, also while it fails: the check reads
+    // the stats, dvars and the Demonware state.
     if (!is_good_host(T5_LobbyParty)) {
         announcing = false;
         return;
@@ -131,7 +135,6 @@ static void announce_force_host() {
         announcing = true;
         printf(T5INFO "Keep Host: announcing Force Host to the lobby.");
     }
-    lastAnnounceTime = now;
     for (int i = 0; i < T5_PartyMaxMembers; i++) {
         if (!PARTY_MEMBER_USED(T5_LobbyParty, i) ||
             PARTY_MEMBER_ADDRESS_TYPE(T5_LobbyParty, i) == PARTY_ADDRESS_TYPE_LOCAL) {
