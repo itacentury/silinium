@@ -1201,9 +1201,9 @@ static void af_report_invalid_dvar(const dvar_s* dvar, uint32_t string) {
 }
 
 /**
- * A string dvar whose value points to unmapped memory crashes va("%s") in here (see
- * offsets.h). Only the first byte is checked: a string running into an unmapped page is
- * unlikely and not covered.
+ * A string dvar whose value is NULL or points to unmapped memory crashes va("%s") in here
+ * (see offsets.h). Only the first byte is checked: a string running into an unmapped page
+ * is unlikely and not covered.
  */
 const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
                                     uint64_t value1) {
@@ -1211,6 +1211,7 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
     if (!dvar || dvar->type != DVAR_TYPE_STRING) {
         return Dvar_ValueToString_Trampoline(dvar, value0, value1);
     }
+    // NULL is read as "" too: the game's va("%s") has no NULL check either (0x4C4758).
     if (string) {
         // Only the bad address code blanks it: another error says nothing about the
         // pointer, and a wrongly blanked dvar would affect the whole game.
