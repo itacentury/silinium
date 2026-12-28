@@ -20,6 +20,7 @@ t5nd(void, Cmd_TokenizeStringWithLimit, (const char* text, int maxTokens));
 t5nd(void, Cmd_EndTokenizedString, ());
 t5nd(void*, Sys_GetValue, (int index));
 t5nd(long, game_strtol, (const char* s, char** end, int base));
+t5nd(double, game_atof, (const char* s, char** end, long exponent));
 
 t5nhd(int, CL_CGameNeedsServerCommand, (int localClientNum, int serverCommandNumber));
 t5nhd(int, CL_RelayPacket, (int localClientNum, void* msg));
@@ -38,6 +39,8 @@ t5nhd(void, Party_WriteMembers,
 t5nhd(void, DB_LoadXAssets, (void* zoneInfo, int zoneCount, int sync));
 t5nhd(const char*, Dvar_ValueToString,
       (const dvar_s* dvar, uint64_t value0, uint64_t value1));
+t5nhd(void, Dvar_SetVariant,
+      (dvar_s * dvar, uint64_t value0, uint64_t value1, int source));
 
 int anti_freeze_init();
 /**

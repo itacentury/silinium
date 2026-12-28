@@ -19,8 +19,23 @@
  * - "C <n>" (server command): CG_ServerCommand (0x164BB8) passes strtol(argv1) to
  *   BG_GetWeaponDef (0xC0A98), which indexes the weapon table without a bounds check. A
  *   host sends "C 2026" or "C 44444444444" with SV_GameSendServerCommand.
+ * - "a <n>" (server command, selects a weapon): the same lookup through 0x198330, a
+ *   client crashed on index -1.
+ * - "j <id> <drawType> ..." (server command, seen from a host): 0x28BCA8 indexes the
+ *   dynamic entity lists with both numbers without a check and writes to the entry. The
+ *   position and direction after them reach the physics unchecked too.
  * - "d <index> <value>" (server command): the configstring index is only checked with a
  *   Com_Error above 0xAC1.
+ * - r_stereo3DMode 1: a host can set any dvar of a client, with "v <name> <value> ..."
+ *   (server command, setclientdvar), the dvar configstrings and the systeminfo of the
+ *   gamestate. This one draws the second eye 750 lines further down (0x7906A0,
+ *   0x790934), but the buffers are laid out for it only when the renderer starts
+ *   (0x739188). A client's RSX stopped with a color address violation at that offset, the
+ *   console hung without a PPU exception. That the host set the dvar is inferred. All
+ *   ways end in Dvar_SetVariant, which refuses a mode that doesn't fit the layout. The
+ *   source argument is 0 for the game's menus and for most of a host's ways, it can't
+ *   tell them apart. The game's own option, r_stereo3DOn, restarts the game when it
+ *   changes (inferred from the code), so it is refused while connected to a server.
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
  *   builds them itself with a pointer of its own memory, the renderer (0x798490) uses the
  *   pointer as is. Sent from another console (chat, player name), the bytes after
@@ -673,21 +688,67 @@ static bool af_configstring_ok(const char* cmd) {
 }
 
 /**
- * "C <weapon>" is run by CG_ServerCommand after CL_CGameNeedsServerCommand returned, with
- * the arguments it left tokenized. Like "d", it's matched on argv(0)[0] alone.
+ * "C <weapon>" and "a <weapon>" are run by CG_ServerCommand after
+ * CL_CGameNeedsServerCommand returned, with the arguments it left tokenized. Like "d",
+ * they're matched on argv(0)[0] alone.
  */
 static bool af_weapon_ok() {
-    if (af_cmd_argv(0)[0] != 'C') {
+    char command = af_cmd_argv(0)[0];
+    if (command != 'C' && command != 'a') {
         return true;
     }
 
-    // 0 is skipped by the game itself, BG_GetWeaponDef takes the index unsigned.
+    // 0 is the weapon "none". "C" skips the lookup, "a" does it, which is safe: the entry
+    // is set when the table is built, while the client loads (0xC0EF8 in
+    // CG_RegisterGraphics) or the server starts, and the reset (0xC0CD8) only clears the
+    // count. BG_GetWeaponDef takes the index unsigned.
     int weapon = af_cmd_arg_number(1);
     if (weapon == 0 || (uint32_t)weapon < (uint32_t)BG_GetNumWeapons()) {
         return true;
     }
 
     af_report("a server command with an invalid weapon");
+    return false;
+}
+
+/** Far outside any map, a position or direction beyond it is no real one. */
+#define AF_DYN_ENT_MAX_COORD 131072.0
+
+/**
+ * Whether the position and direction of "j" (argv 3 to 8) are sane. The game turns them
+ * into the impulse on the pieces of a breakable without a check, so NaN and infinity
+ * would get into the physics. Whether that crashes is unverified. A zero direction (also
+ * from missing arguments) is fine: 0x542988 guards against length 0 when it normalizes.
+ */
+static bool af_dyn_ent_floats_ok() {
+    for (int arg = 3; arg <= 8; arg++) {
+        double value = game_atof(af_cmd_argv(arg), NULL, 0);
+        // Written so that NaN, for which every comparison is false, is rejected.
+        if (!(value >= -AF_DYN_ENT_MAX_COORD && value <= AF_DYN_ENT_MAX_COORD)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * "j <id> <drawType> <position> <direction>" is run by CG_ServerCommand like "C", see
+ * af_weapon_ok.
+ */
+static bool af_dyn_ent_ok() {
+    if (af_cmd_argv(0)[0] != 'j') {
+        return true;
+    }
+
+    // The game cuts the id to 16 bits.
+    uint32_t drawType = (uint32_t)af_cmd_arg_number(2);
+    if (drawType < T5_DynEntDrawTypes &&
+        (uint16_t)af_cmd_arg_number(1) < ((const uint16_t*)T5_DynEntCounts)[drawType] &&
+        af_dyn_ent_floats_ok()) {
+        return true;
+    }
+
+    af_report("a server command with an invalid dynamic entity");
     return false;
 }
 
@@ -723,7 +784,7 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
     int res = CL_CGameNeedsServerCommand_Trampoline(localClientNum, serverCommandNumber);
     // On 1 the command is still tokenized for CG_ServerCommand. Returning 0 instead, the
     // caller doesn't end it, so end it here. The game already set the last executed one.
-    if (checked && res && !af_weapon_ok()) {
+    if (checked && res && !(af_weapon_ok() && af_dyn_ent_ok())) {
         Cmd_EndTokenizedString();
         return 0;
     }
@@ -1229,6 +1290,38 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
     return "";
 }
 
+/**
+ * Whether setting dvar to value0 (the first half of a DvarValue) would change the 3D mode
+ * when it must not: the mode away from what the frame buffers are laid out for, or the
+ * game's option while connected to a server. Before the renderer starts the height is 0
+ * and the layout still follows the mode. Both directions are refused: the game's code
+ * only registers and reads the mode, it never sets it, not for split screen either.
+ * Whether a menu or config sets it by name is unverified.
+ */
+static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
+    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode) {
+        int mode = (int)(value0 >> 32);  // value.integer, the first word
+        int height = *(const int*)T5_RendererSceneHeight;
+        return mode != dvar->current.integer &&
+               ((height == T5_RendererSceneHeight2D && mode != 0) ||
+                (height == T5_RendererSceneHeight3D && mode != 1));
+    }
+    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DOn) {
+        bool on = (value0 >> 56) != 0;  // value.enabled, the first byte
+        return on != dvar->current.enabled &&
+               *(const int*)T5_ClientConnectionState >= T5_ClientConnectionStateConnected;
+    }
+    return false;
+}
+
+void Dvar_SetVariant_Hook(dvar_s* dvar, uint64_t value0, uint64_t value1, int source) {
+    if (dvar && af_3d_change_blocked(dvar, value0)) {
+        af_report("a change to the 3D mode");
+        return;
+    }
+    Dvar_SetVariant_Trampoline(dvar, value0, value1, source);
+}
+
 bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     if (I_stricmp(cmd, "say") != 0 && I_stricmp(cmd, "say_team") != 0) {
         return true;
@@ -1330,6 +1423,7 @@ int anti_freeze_init() {
     t5nmi(Cmd_EndTokenizedString);
     t5nmi(Sys_GetValue);
     t5nmi(game_strtol);
+    t5nmi(game_atof);
     t5nmhi(CL_CGameNeedsServerCommand);
     t5nmhi(CL_RelayPacket);
     t5nmhi(Netchan_Process);
@@ -1340,6 +1434,7 @@ int anti_freeze_init() {
     t5nmhi(Party_WriteMembers);
     t5nmhi(DB_LoadXAssets);
     t5nmhi(Dvar_ValueToString);
+    t5nmhi(Dvar_SetVariant);
 
     sys_lwmutex_attribute_t attr;
     sys_lwmutex_attribute_initialize(attr);
@@ -1359,6 +1454,9 @@ int anti_freeze_init() {
         return res;
     }
     if ((res = cs_hook_install(Netchan_Process, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    if ((res = cs_hook_install(Dvar_SetVariant, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     // The text filter reads material pointers and the string dvar check value pointers

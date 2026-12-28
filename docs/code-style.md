@@ -37,7 +37,7 @@ Formatting is owned by `clang-format` (`.clang-format`, checked in CI with versi
 
 - Declare natives with `t5nd` and hooks with `t5nhd` in the module header; initialize them with `t5ni` / `t5nhi`, or `t5nmi` / `t5nmhi` for MP-only ones (`src/defines.h`). Install hooks with `cs_hook_install` in the module's init, called from `init_hooks()`, `init_game()` or `host_menu_init()`.
 - Instruction patches go through an `InstructionPatch` and `apply_instruction_patch` (`src/utils.c`), which checks the original instruction before writing. Don't write code bytes directly.
-- A CTR hook's prehook (`src/cshook.c`) saves r2 in the TOC save slot (`0x28(r1)`) of the frame it is entered with. If game code the module calls reaches a hooked function through tail calls, that is the module's frame: the saved TOC is lost and r2 points at the game's TOC after the call. Restore r2 like `start_host_migration` in `src/party/keep_host.c` (`Party_StartHostMigration` tail-calls into `Party_SendNomination`).
+- A CTR hook's prehook (`src/cshook.c`) saves r2 in the TOC save slot (`0x28(r1)`) of the frame it is entered with. If game code the module calls reaches a hooked function through tail calls, that is the module's frame: the saved TOC is lost and r2 points at the game's TOC after the call. This also goes for a hooked function called through its trampoline and for a chain of several tail calls, so check the ends of every new native and hook for a way into a hooked function. Restore r2 like `start_host_migration` in `src/party/keep_host.c` (`Party_StartHostMigration` tail-calls into `Party_SendNomination`).
 
 **Runtime environment**
 

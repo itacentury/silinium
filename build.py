@@ -68,26 +68,39 @@ CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)
 # Release builds optimize these for size (the last -O wins), which leaves room before the text
 # segment takes another page (see MAX_MODULE_PAGES). -Os can make code slower, so files with hooks
 # the game calls often stay at -O2. These run once, while scripts load, on user input, for texts
-# or about once per frame.
+# or about once per frame. The exception is utils.c: Anti-Freeze calls its sys_dbg_process_read for
+# every string dvar the game formats, but there the syscall is the cost, not the code around it.
+# friend_party.c hooks CG_IsPartyMember, which the game may call often, but the hook is tiny.
+# So are the ones of gameplay/ that run per player and frame (disable_bomb.c, variable_zoom.c).
+# Don't add a helper to utils.c that is called often and does its work in its own code.
 SIZE_OPTIMIZED = {
     "checksums.c",
     "cshook.c",
+    "gameplay/disable_bomb.c",
+    "gameplay/killcam_playercard.c",
+    "gameplay/last_kill_damage.c",
+    "gameplay/no_forfeit.c",
+    "gameplay/variable_zoom.c",
     "hooks.c",
     "host_menu/host_menu_ui.c",
     "main.c",
     "notify.c",
+    "party/friend_party.c",
     "party/keep_host.c",
     "party/local_name.c",
     "party/party_map.c",
     "printf.c",
+    "protection/anti_god_class.c",
     "protection/client_command.c",
     "scrfct.c",
+    "script_fields.c",
     "system/video_record.c",
     "system/voice_chat.c",
     "t5.c",
     "tools/performance.c",
     "tools/player_stats.c",
     "tools/stats_file.c",
+    "utils.c",
 }
 # The linker drops what nothing references, mostly the descriptors of functions whose address is
 # never taken.

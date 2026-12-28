@@ -587,7 +587,16 @@
 #define T5_MsgMaxsizeOffset 0x10
 #define T5_MsgCursizeOffset 0x14
 #define T5_MsgSplitSizeOffset 0x18
-#define T5_BG_GetNumWeapons 0xC0A68 // *(int*)0xBD8778 + 1, BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked
+// *(int*)0xBD8778 + 1. BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked, also for the server commands "C" (0x165A4C)
+// and "a" (0x165C54, through 0x198330).
+#define T5_BG_GetNumWeapons 0xC0A68
+// uint16_t[T5_DynEntDrawTypes], dynamic entities per draw type (0x293AD8 reads it). These belong to the client lists;
+// two more counts, probably the server's, seem to follow (unverified, inferred from the gap to 0x1455C88). The server command
+// "j <id> <drawType> <6 floats>" (0x165C5C) indexes the lists at 0x1455C88 and 0x1455C98 with both numbers unchecked in
+// 0x28BCA8, the id as 16 bits, and writes to the entry. The floats (position, direction) reach the physics impulse in
+// 0x542988 unchecked. Names inferred from the code.
+#define T5_DynEntCounts 0x1455C7E
+#define T5_DynEntDrawTypes 2
 // The client side tokenizer. CL_CGameNeedsServerCommand tokenizes with Cmd_TokenizeString, "d" ends it and tokenizes
 // again with Cmd_TokenizeStringWithLimit(text, 3). CG_ExecuteNewServerCommands ends it only when 1 was returned.
 #define T5_Cmd_TokenizeString 0x39B538
@@ -601,6 +610,7 @@
 #define T5_Sys_GetValue 0x3D2C40
 #define T5_CmdArgsSlot 4
 #define T5_game_strtol 0x44824 // the game's strtol, CG_ServerCommand and "d" read argv1 with (argv1, NULL, 10)
+#define T5_game_atof 0x43D48 // the game's atof, CG_ServerCommand reads the floats of "j" with (argv, NULL, 0)
 // Every 2D text draw (R_AddCmdDrawText and the *WithEffects variants) copies its text into the render command here.
 #define T5_AddBaseDrawTextCmd 0x7538E8
 // (textPool, poolSize, firstChar, charCount, font, x, y, xScale, yScale, color, style), the other builder of the same
@@ -647,6 +657,26 @@
 // Dvar_DisplayableValue inferred). Which dvar it was and how it got the pointer is unknown, a saved register pointed to
 // pool entry 1811 (bo1-re journal 67).
 #define T5_Dvar_ValueToString 0x4C45D0
+// (dvar_t* dvar, DvarValue value, source), value by value in r4/r5, likely per bo1-re. Every setter ends here.
+// The first 4 instructions (cmpwi, mflr, stdu, std) are not PC-relative and no direct branch enters behind the first
+// one, so the CTR hook can replace them and its trampoline replay them. Five small setters (0x4C9278, 0x4C98C0,
+// 0x4C9950, 0x4CB6D0, 0x4CB760) reach it with a tail call: called from the module, directly, through a trampoline or at
+// the end of a chain of tail calls, they would break r2 (see docs/code-style.md). Traced in the disassembly from the
+// entry of every native and hooked function the module declares: none gets here that way, Dvar_SetInt and
+// Dvar_SetStringByName use bl. Check that before adding another native or hook.
+#define T5_Dvar_SetVariant 0x4C8570
+#define T5_DvarPtr_r_stereo3DOn 0x22A97F8 // bool dvar, the game's 3D option, archived; 0 until the renderer registered its dvars
+#define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
+// int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
+// r_stereo3DMode was 1 then, else 0x260
+#define T5_RendererSceneHeight 0x22C7794
+#define T5_RendererSceneHeight2D 0x260
+#define T5_RendererSceneHeight3D 0x21C
+// int, connection state of local client 0 (the next one follows at + 0x1058): 7 from the server's connect response
+// (0x1CCB30) while the gamestate is parsed, 8 while loading (0x1CD8B4), 10 in game, lower without a server (names
+// inferred from usage)
+#define T5_ClientConnectionState 0xD1E264
+#define T5_ClientConnectionStateConnected 7
 #define T5_DvarPool 0x18F01B0 // s_dvarPool, dvar_s[T5_DvarPoolSize]
 #define T5_DvarPoolSize 4096
 #define T5_DvarSize 0x70
