@@ -1133,28 +1133,29 @@ static int af_dvar_index(const dvar_s* dvar) {
     return (int)(offset / T5_DvarSize);
 }
 
-/** Distinct dvar and value pairs whose report is remembered. */
-#define AF_REPORTED_DVARS 16
+/** Lines about invalid string dvars in total, in case much of the pool is overwritten. */
+#define AF_MAX_DVAR_REPORTS 32
 
 /**
- * Whether this dvar and value weren't reported yet, then remembers them. A menu reads a
- * dvar every frame, a shared rate limit would let one bad dvar hide another. Called from
- * the main and the server thread without a lock: a race can only log a pair twice.
+ * Whether the dvar wasn't reported yet, then marks it. A menu reads a dvar every frame, a
+ * shared rate limit would let one bad dvar hide another. Atomic, the main and the server
+ * thread both get here.
  */
-static bool af_dvar_newly_reported(const dvar_s* dvar, uint32_t string) {
-    static const dvar_s* reportedDvars[AF_REPORTED_DVARS];
-    static uint32_t reportedStrings[AF_REPORTED_DVARS];
-    static int reportedNext = 0;
-    for (int i = 0; i < AF_REPORTED_DVARS; i++) {
-        if (reportedDvars[i] == dvar && reportedStrings[i] == string) {
+static bool af_dvar_newly_reported(const dvar_s* dvar) {
+    static uint32_t reportedDvars[T5_DvarPoolSize / 32];
+    int index = af_dvar_index(dvar);
+    if (index >= 0) {
+        uint32_t bit = 1u << (index % 32);
+        if (cellAtomicOr32(&reportedDvars[index / 32], bit) & bit) {
             return false;
         }
     }
-    int slot = reportedNext;
-    reportedNext = (slot + 1) % AF_REPORTED_DVARS;
-    reportedDvars[slot] = dvar;
-    reportedStrings[slot] = string;
-    return true;
+    static uint32_t reports = 0;
+    uint32_t report = cellAtomicIncr32(&reports);  // returns the old value
+    if (report == AF_MAX_DVAR_REPORTS) {
+        printf(T5WARNING "Anti-Freeze: further invalid string dvars are not logged.");
+    }
+    return report < AF_MAX_DVAR_REPORTS;
 }
 
 /** The dvar's name for the log, "?" if it can't be read. */
@@ -1180,8 +1181,7 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
         // pointer, and a wrongly blanked dvar would affect the whole game.
         char first;
         int error = sys_dbg_process_read(string, &first, sizeof(first));
-        if (error != 0 && error != badAddressError &&
-            af_dvar_newly_reported(dvar, string)) {
+        if (error != 0 && error != badAddressError && af_dvar_newly_reported(dvar)) {
             // Before the call: if the game freezes on it, the log still names the dvar.
             char name[64];
             af_dvar_name(dvar, name, (int)sizeof(name));
@@ -1197,7 +1197,7 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
 
     static uint32_t invalidStrings = 0;
     uint32_t count = cellAtomicIncr32(&invalidStrings) + 1;  // returns the old value
-    if (af_dvar_newly_reported(dvar, string)) {
+    if (af_dvar_newly_reported(dvar)) {
         char name[64];
         af_dvar_name(dvar, name, (int)sizeof(name));
         // The value passed in can be a new one being set (Dvar_SetVariant), the stored
