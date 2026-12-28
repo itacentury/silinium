@@ -220,7 +220,6 @@ static void open_mod_modal();
 static float build_info_line(bool inGame, char* line, int size);
 
 // host_menu_input.c
-static bool waitRelease;
 static int fresh_menu(int current, bool inGame);
 static bool option_visible(const HostMenuOption* option, bool inGame);
 static int visible_option_count(int m, bool inGame);

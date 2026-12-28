@@ -123,10 +123,7 @@ static bool can_unban_all(int m, bool inGame) {
            host_menu_ban_count() > 0;
 }
 
-/**
- * Set when the menu opens and by Force Host Migration, cleared once every button is up.
- * The menu ignores the pad until then.
- */
+/** Set when the menu opens, cleared once every button is up. */
 static bool waitRelease;
 
 /** Next (+1) or previous (-1) tab, wrapping around. */
@@ -155,7 +152,7 @@ void host_menu_ui_handle_input() {
         if (host_menu_open_combo(digital1, digital2)) {
             // Back on the tab that was open last.
             hostMenu.current = tabs[tab_index(hostMenu.current)];
-            cellAtomicStore32(&hostMenu.shoulderTaps, 0);
+            cellAtomicStore32(&hostMenu.buttonTaps, 0);
             hostMenu.open = true;
             waitRelease = true;
             wasInGame = Dvar_GetBool("cl_ingame");
@@ -168,9 +165,9 @@ void host_menu_ui_handle_input() {
     }
 
     // Consumed on every poll, so a tap while the menu waits for a release doesn't switch
-    // tabs later.
-    uint32_t shouldersPressed = cellAtomicStore32(&hostMenu.shoulderTaps, 0);
-    int tabStep = shoulder_tab_step(shouldersPressed);
+    // tabs or run an option later.
+    uint32_t pressed = cellAtomicStore32(&hostMenu.buttonTaps, 0);
+    int tabStep = shoulder_tab_step(pressed);
 
     // The open combo includes D-pad left, which would decrement an INT option while held.
     if (waitRelease) {
@@ -200,13 +197,9 @@ void host_menu_ui_handle_input() {
     // Also from a submenu, as the tab bar stays visible there, but not from a modal.
     if (tabStep && !is_modal(m)) {
         switch_tab(m, tabStep);
-    } else if (digital1 & CELL_PAD_CTRL_UP) {
-        move_cursor(m, -1, inGame);
-        sys_timer_usleep(150000);
-    } else if (digital1 & CELL_PAD_CTRL_DOWN) {
-        move_cursor(m, 1, inGame);
-        sys_timer_usleep(150000);
-    } else if (digital2 & CELL_PAD_CTRL_CROSS) {
+    } else if (pressed & CELL_PAD_CTRL_CROSS) {
+        // Before the D-pad: the press is reported only once and would be lost while a
+        // direction is still held.
         if (option_visible(option, inGame)) {
             if (option->type == HOST_MENU_TYPE_BOOL) {
                 *(bool*)option->value ^= 1;
@@ -214,6 +207,14 @@ void host_menu_ui_handle_input() {
             option->func();
         }
         sys_timer_usleep(200000);
+        // A quick double press on a player must not run Kick in the modal it opened.
+        cellAtomicAnd32(&hostMenu.buttonTaps, ~CELL_PAD_CTRL_CROSS);
+    } else if (digital1 & CELL_PAD_CTRL_UP) {
+        move_cursor(m, -1, inGame);
+        sys_timer_usleep(150000);
+    } else if (digital1 & CELL_PAD_CTRL_DOWN) {
+        move_cursor(m, 1, inGame);
+        sys_timer_usleep(150000);
     } else if (digital2 & CELL_PAD_CTRL_CIRCLE) {
         if (is_tab(m)) {
             close_menu();
