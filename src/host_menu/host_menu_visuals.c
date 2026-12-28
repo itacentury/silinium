@@ -424,8 +424,17 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     draw_visual_name(clientNum, origin, hasHead ? head : 0);
 }
 
-/** Green for equipment of the viewer and their team, red for all other. */
+/**
+ * Green for equipment of the viewer and their team, red for all other. With teams the
+ * launch always sets one, so 0 is equipment without an owner (unverified whether there is
+ * any) and white. Without teams 0 is also what client 0 owns.
+ */
 static const float* equipment_color(int cent) {
+    // The viewer is their own teammate unless the mode has no teams.
+    if (!CENTITY_OWNER_TEAM(cent) &&
+        friend_party_is_teammate(viewer.cg, VIEWER_CLIENTNUM)) {
+        return white;
+    }
     int owner = CENTITY_OWNER(cent);
     bool friendly =
         owner == VIEWER_CLIENTNUM ||
