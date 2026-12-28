@@ -76,6 +76,7 @@ SIZE_OPTIMIZED = {
     "host_menu/host_menu_ui.c",
     "main.c",
     "notify.c",
+    "party/keep_host.c",
     "party/party_map.c",
     "printf.c",
     "scrfct.c",
