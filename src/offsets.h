@@ -186,6 +186,11 @@
 #define T5_ClServerId 0xD25EF0 // cl.serverId, UIScript_scriptmenuresponse (0x44BB18) sends it as "cmd mr %i %i %s"
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
+// Bindings of the first local client: pointer to the command text or 0, one entry per key number. Traced statically from
+// unbind (0x1C3598) and unbindall (0x1C32E0), which index 0xD19798 + client * 0x1128 + 0x12C + key * 0x10. MP-only.
+#define T5_KeyBindings 0xD198C4
+#define T5_KeyBindingSize 0x10
+#define T5_KeyLeftStick 16 // BUTTON_LSTICK in the game's key names, BUTTON_RSTICK is 17
 #define T5_VM_Notify 0x5CD370
 // (localClientNum, uiContext). In a match the 2D function of each local client calls it (0xF25EC).
 #define T5_Menu_PaintAll 0x465368
