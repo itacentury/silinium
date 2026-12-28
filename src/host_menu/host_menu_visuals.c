@@ -358,11 +358,12 @@ static void draw_visuals() {
     }
 
     // Looked up every frame, a string id may change with the match. That doesn't leak:
-    // SL_GetString adds no reference for a user that already holds one (0x5B8448).
+    // SL_GetString always looks up for user 1, whatever is passed (0x5B9A68), and adds no
+    // reference if that user already holds one (0x5B8448).
     unsigned int tags[BONE_COUNT];
     bool needsModel = visuals->bones || visuals->boxes || visuals->viewAngles;
     for (int i = 0; needsModel && i < BONE_COUNT; i++) {
-        tags[i] = SL_GetString(boneTags[i], 0, SCRIPTINSTANCE_SERVER);
+        tags[i] = SL_GetString(boneTags[i], 1, SCRIPTINSTANCE_SERVER);
     }
 
     // Only the snapshot's entities: the others keep the position they were last seen at.
