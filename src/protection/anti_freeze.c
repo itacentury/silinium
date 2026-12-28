@@ -1166,6 +1166,41 @@ static void af_dvar_name(const dvar_s* dvar, char* name, int size) {
 }
 
 /**
+ * Logs a string dvar whose value can't be read for another reason than a bad address,
+ * once per dvar. Called before the game gets the value: if it freezes on it, the log
+ * still names the dvar.
+ */
+static void af_report_unread_dvar(const dvar_s* dvar, uint32_t string, int error) {
+    if (!af_dvar_newly_reported(dvar)) {
+        return;
+    }
+    char name[64];
+    af_dvar_name(dvar, name, (int)sizeof(name));
+    printf(T5WARNING
+           "Anti-Freeze: dvar %s (pool index %i) has a string 0x%08X that reads "
+           "with error 0x%08X, passed to the game.",
+           name, af_dvar_index(dvar), string, error);
+}
+
+/**
+ * Logs a string dvar whose value is read as "", once per dvar. The value passed in can
+ * be a new one being set (Dvar_SetVariant), the stored ones show whether the dvar itself
+ * was already bad.
+ */
+static void af_report_invalid_dvar(const dvar_s* dvar, uint32_t string) {
+    if (!af_dvar_newly_reported(dvar)) {
+        return;
+    }
+    char name[64];
+    af_dvar_name(dvar, name, (int)sizeof(name));
+    printf(T5WARNING
+           "Anti-Freeze: dvar %s (pool index %i) was formatted with an invalid string "
+           "0x%08X (current 0x%08X, latched 0x%08X), read as \"\".",
+           name, af_dvar_index(dvar), string, (uint32_t)dvar->current.string,
+           (uint32_t)dvar->latched.string);
+}
+
+/**
  * A string dvar whose value points to unmapped memory crashes va("%s") in here (see
  * offsets.h). Only the first byte is checked: a string running into an unmapped page is
  * unlikely and not covered.
@@ -1181,32 +1216,14 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
         // pointer, and a wrongly blanked dvar would affect the whole game.
         char first;
         int error = sys_dbg_process_read(string, &first, sizeof(first));
-        if (error != 0 && error != badAddressError && af_dvar_newly_reported(dvar)) {
-            // Before the call: if the game freezes on it, the log still names the dvar.
-            char name[64];
-            af_dvar_name(dvar, name, (int)sizeof(name));
-            printf(T5WARNING
-                   "Anti-Freeze: dvar %s (pool index %i) has a string 0x%08X that reads "
-                   "with error 0x%08X, passed to the game.",
-                   name, af_dvar_index(dvar), string, error);
-        }
         if (error != badAddressError) {
+            if (error != 0) {
+                af_report_unread_dvar(dvar, string, error);
+            }
             return Dvar_ValueToString_Trampoline(dvar, value0, value1);
         }
     }
-
-    if (af_dvar_newly_reported(dvar)) {
-        char name[64];
-        af_dvar_name(dvar, name, (int)sizeof(name));
-        // The value passed in can be a new one being set (Dvar_SetVariant), the stored
-        // ones show whether the dvar itself was already bad.
-        printf(
-            T5WARNING
-            "Anti-Freeze: dvar %s (pool index %i) was formatted with an invalid string "
-            "0x%08X (current 0x%08X, latched 0x%08X), read as \"\".",
-            name, af_dvar_index(dvar), string, (uint32_t)dvar->current.string,
-            (uint32_t)dvar->latched.string);
-    }
+    af_report_invalid_dvar(dvar, string);
     return "";
 }
 
