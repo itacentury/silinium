@@ -27,16 +27,18 @@
 #define KEEP_HOST_FLAG 1
 #define KEEP_HOST_BANDWIDTH 0x7FFFFFFF
 
-// party_maxMigrationTime (10 s): the game ends the vote by then.
+/** party_maxMigrationTime (10 s): the game ends the vote by then. */
 #define FORCE_MIGRATION_TIMEOUT_US (10 * 1000 * 1000)
 
-// Own party message, "0" is the id of the LobbyParty. A console without
-// Silinium drops it: the message tables (0x1EBC70, 0x203AD8, 0x216368, 0x1D3FC0) and
-// CL_ConnectionlessPacket (0x1CC320) don't know the name and return 0, which the packet
-// loop ignores (0x3A31B4). Traced statically, not verified on a console.
+/**
+ * Own party message, "0" is the id of the LobbyParty. A console without Silinium drops
+ * it: the message tables (0x1EBC70, 0x203AD8, 0x216368, 0x1D3FC0) and
+ * CL_ConnectionlessPacket (0x1CC320) don't know the name and return 0, which the packet
+ * loop ignores (0x3A31B4). Traced statically, not verified on a console.
+ */
 #define FORCE_HOST_MESSAGE "0siliniumhost"
 #define FORCE_HOST_ANNOUNCE_INTERVAL_US (2 * 1000 * 1000)
-// Two announcements may get lost.
+/** Two announcements may get lost. */
 #define FORCE_HOST_ANNOUNCE_TIMEOUT_US (3 * FORCE_HOST_ANNOUNCE_INTERVAL_US)
 
 #define PARTY_SESSION(party) (*(uint32_t*)((party) + T5_PartySessionOffset))
