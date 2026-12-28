@@ -28,10 +28,12 @@ int friend_party_init();
  */
 void friend_party_refresh(bool inGame);
 /**
- * The client (0..FRIEND_PARTY_MAX_CLIENTS - 1) is on the local player's team, never
- * without teams. The team is read live: a spawn or team switch changes it at once, and a
- * cached team showed the teammate color until the next refresh.
+ * The client (0..FRIEND_PARTY_MAX_CLIENTS - 1) is on the viewer's team, never without
+ * teams. The team is read live: a spawn or team switch changes it at once, and a cached
+ * team showed the teammate color until the next refresh.
+ *
+ * @param cg the cg_t of the local player who looks, 0 if there is none yet
  */
-bool friend_party_is_teammate(int clientNum);
+bool friend_party_is_teammate(int cg, int clientNum);
 
 #endif /* FRIEND_PARTY_H */

@@ -33,16 +33,16 @@ static system_time_t matchStart;
 static int lastMatches = -1;
 static uint32_t lastListCount = UINT32_MAX;
 
-bool friend_party_is_teammate(int clientNum) {
-    if (!CG_CLIENTINFO_BASE) {
+bool friend_party_is_teammate(int cg, int clientNum) {
+    if (!cg) {
         return false;
     }
-    int localClientNum = CG_CLIENTNUM;
-    if (localClientNum < 0 || localClientNum >= FRIEND_PARTY_MAX_CLIENTS) {
+    int viewer = *(int*)(cg + T5_CgClientNumOffset);
+    if (viewer < 0 || viewer >= FRIEND_PARTY_MAX_CLIENTS) {
         return false;
     }
-    int localTeam = CG_CLIENT_TEAM(localClientNum);
-    return localTeam != TEAM_FREE && CG_CLIENT_TEAM(clientNum) == localTeam;
+    int viewerTeam = CG_CLIENT_TEAM(cg, viewer);
+    return viewerTeam != TEAM_FREE && CG_CLIENT_TEAM(cg, clientNum) == viewerTeam;
 }
 
 int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
@@ -55,7 +55,8 @@ int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
     }
     // Teammates only: a friend on the enemy team must not look like a teammate. The name
     // colors check the team themselves, the compass is not verified to.
-    return friendFlags[clientNum] && friend_party_is_teammate(clientNum);
+    return friendFlags[clientNum] &&
+           friend_party_is_teammate(CG_CLIENTINFO_BASE, clientNum);
 }
 
 static void clear_friend_flags() { memset(friendFlags, 0, sizeof(friendFlags)); }
@@ -95,7 +96,7 @@ static void update_friend_flags() {
     for (int i = 0; i < FRIEND_PARTY_MAX_CLIENTS; i++) {
         uint64_t xuid = SESSION_CLIENT_ACTIVE(i) ? SESSION_CLIENT_XUID(i) : 0;
         friendFlags[i] = xuid && is_friend_xuid(xuid);
-        matches += friendFlags[i] && friend_party_is_teammate(i);
+        matches += friendFlags[i] && friend_party_is_teammate(CG_CLIENTINFO_BASE, i);
     }
     // The offsets are unverified, the log shows on the console whether they match.
     uint32_t listCount = FRIEND_LIST_COUNT;

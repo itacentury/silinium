@@ -322,7 +322,7 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
         CG_CLIENT_SKIP(clientNum) || !*CG_CLIENT_NAME(clientNum)) {
         return;
     }
-    bool teammate = friend_party_is_teammate(clientNum);
+    bool teammate = friend_party_is_teammate(CG_CLIENTINFO_BASE, clientNum);
     if (teammate ? !visuals->teammates : !visuals->enemies) {
         return;
     }

@@ -23,8 +23,7 @@
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientRankOffset))
-#define CG_CLIENT_TEAM(i) \
-    (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientTeamOffset))
+#define CG_CLIENT_TEAM(cg, i) (*(int*)((cg) + (i) * 0x5D0 + T5_CgClientTeamOffset))
 #define CG_CLIENT_PRESTIGE(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientPrestigeOffset))
 #define PLAYLIST_ENTRY(i) (T5_PlaylistEntries + (i) * 0x98)
