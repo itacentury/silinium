@@ -1113,6 +1113,30 @@ static int af_dvar_index(const dvar_s* dvar) {
     return (int)(offset / T5_DvarSize);
 }
 
+/** Distinct dvar and value pairs whose report is remembered. */
+#define AF_REPORTED_DVARS 16
+
+/**
+ * Whether this dvar and value weren't reported yet, then remembers them. A menu reads a
+ * dvar every frame, a shared rate limit would let one bad dvar hide another. Called from
+ * the main and the server thread without a lock: a race can only log a pair twice.
+ */
+static bool af_dvar_newly_reported(const dvar_s* dvar, uint32_t string) {
+    static const dvar_s* reportedDvars[AF_REPORTED_DVARS];
+    static uint32_t reportedStrings[AF_REPORTED_DVARS];
+    static int reportedNext = 0;
+    for (int i = 0; i < AF_REPORTED_DVARS; i++) {
+        if (reportedDvars[i] == dvar && reportedStrings[i] == string) {
+            return false;
+        }
+    }
+    int slot = reportedNext;
+    reportedNext = (slot + 1) % AF_REPORTED_DVARS;
+    reportedDvars[slot] = dvar;
+    reportedStrings[slot] = string;
+    return true;
+}
+
 /**
  * A string dvar whose value points to unmapped memory crashes va("%s") in here (see
  * offsets.h). Only the first byte is checked: a string running into an unmapped page is
@@ -1133,18 +1157,21 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
         }
     }
 
-    // Own counter, the dvar is converted on every read (each frame for a menu).
     static uint32_t invalidStrings = 0;
-    uint32_t count = af_log_due(&invalidStrings);
-    if (count) {
+    uint32_t count = cellAtomicIncr32(&invalidStrings) + 1;  // returns the old value
+    if (af_dvar_newly_reported(dvar, string)) {
         char name[64];
         if (!af_read_name((uint32_t)dvar->name, name, (int)sizeof(name))) {
             strcpy(name, "?");
         }
-        printf(T5WARNING
-               "Anti-Freeze: dvar %s (pool index %i) holds an invalid string (0x%08X), "
-               "read as \"\" (%u so far).",
-               name, af_dvar_index(dvar), string, count);
+        // The value passed in can be a new one being set (Dvar_SetVariant), the stored
+        // ones show whether the dvar itself was already bad.
+        printf(
+            T5WARNING
+            "Anti-Freeze: dvar %s (pool index %i) was formatted with an invalid string "
+            "0x%08X (current 0x%08X, latched 0x%08X), read as \"\" (%u so far).",
+            name, af_dvar_index(dvar), string, (uint32_t)dvar->current.string,
+            (uint32_t)dvar->latched.string, count);
     }
     return "";
 }
