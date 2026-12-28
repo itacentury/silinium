@@ -376,9 +376,10 @@
 // while connected to a server breaks anything is untested on console.
 #define T5_LocalUserNpIds 0x2000934
 #define T5_LocalUserNpIdSize 0x24
-// Sign-in info of each local user, indexed by controller: int state (0 signed out, checked at 0x68F228 before a user joins
-// a party), name at +0x4. The userinfo builder (0x3A73C0, via 0x68BF48) sends that name as "name", the party copies it
-// into the local member when it's added (0x207BD0). The game names further users "<name> <controller + 1>" (0x690018).
+// Sign-in info of each local user, indexed by controller: int state (0 signed out, 1 without PSN, 2 with PSN; checked at
+// 0x68F228 before a user joins a party), name at +0x4. The userinfo builder (0x3A73C0, via 0x68BF48) sends that name as
+// "name", the party copies it into the local member when it's added (0x207BD0). A guest gets the state and the name of a
+// signed in user, cut to 13 characters, with "(<controller + 1>)" behind it (0x68D5E8).
 #define T5_LocalUsers 0x2000A10
 #define T5_LocalUserSize 0x48
 #define T5_LocalUserNameOffset 0x4

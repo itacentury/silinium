@@ -10,7 +10,7 @@
  * UI thread, party state is only changed there.
  */
 
-/** In split screen the further players get a number behind the name, like in the game. */
+/** In split screen the further players are called "Name(2)", like in the game. */
 void local_name_change(const char* name);
 /** Gives every player local_name_change renamed their old name back. */
 void local_name_reset();

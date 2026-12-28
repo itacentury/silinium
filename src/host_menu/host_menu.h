@@ -87,6 +87,13 @@
 #define HOST_MENU_MAX_CLIENTS 18
 /** Players on one console, also the number of controllers. */
 #define MAX_LOCAL_CLIENTS 4
+#define LOCAL_USER(controller) (T5_LocalUsers + (controller) * T5_LocalUserSize)
+/**
+ * The first user always counts: the game only leaves them signed out for a moment, during
+ * the start and a PSN sign-in (0x695940, static, unverified).
+ */
+#define LOCAL_USER_ACTIVE(controller) \
+    ((controller) == 0 || *(int*)LOCAL_USER(controller) > 0)
 
 typedef unsigned short char16;  // the game's keyboard uses UTF-16 strings
 typedef void (*KeyboardCallback_t)(int localClientNum, const char16* text, int length);

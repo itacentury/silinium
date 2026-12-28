@@ -6,16 +6,13 @@
 
 #include "host_menu/host_menu.h"
 
-#define LOCAL_USER_COUNT 4
-#define LOCAL_USER(controller) (T5_LocalUsers + (controller) * T5_LocalUserSize)
-#define LOCAL_USER_SIGNED_IN(controller) (*(int*)LOCAL_USER(controller) > 0)
 #define LOCAL_USER_NAME(controller) \
     ((char*)(LOCAL_USER(controller) + T5_LocalUserNameOffset))
 #define LOCAL_USER_NP_ID(controller) \
     ((char*)(T5_LocalUserNpIds + (controller) * T5_LocalUserNpIdSize))
 
 /** By controller, empty while the user has the game's name. */
-static char originalNames[LOCAL_USER_COUNT][T5_LocalUserNameSize];
+static char originalNames[MAX_LOCAL_CLIENTS][T5_LocalUserNameSize];
 
 /** The host index is unverified, so the slot must still hold the old name. */
 static bool is_local_party_member(int party, int member, const char* name, bool guest) {
@@ -66,22 +63,23 @@ static void update_host_name(const char* oldName, const char* name) {
     }
 }
 
-/** Every signed in player gets the name, or without one their original name back. */
+/** Every local player gets the name, or without one their original name back. */
 static void rename_local_users(const char* newName) {
     bool lobbyChanged = false;
     bool gameChanged = false;
-    bool guest = false;  // everyone after the first player
-    for (int i = 0; i < LOCAL_USER_COUNT; i++) {
-        if (!LOCAL_USER_SIGNED_IN(i)) {
+    for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
+        if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
+        bool guest = i > 0;
         char oldName[T5_LocalUserNameSize];
         snprintf(oldName, sizeof(oldName), "%s", LOCAL_USER_NAME(i));
         char name[T5_LocalUserNameSize];
         if (!newName) {
             snprintf(name, sizeof(name), "%s", originalNames[i]);
         } else if (guest) {
-            snprintf(name, sizeof(name), "%s %i", newName, i + 1);  // like the game
+            // Like the game does when a guest signs in (0x68D5E8).
+            snprintf(name, sizeof(name), "%.13s(%i)", newName, i + 1);
         } else {
             snprintf(name, sizeof(name), "%s", newName);
         }
@@ -97,7 +95,6 @@ static void rename_local_users(const char* newName) {
                 rename_local_party_member(T5_LobbyParty, oldName, name, guest);
             gameChanged |= rename_local_party_member(T5_GameParty, oldName, name, guest);
         }
-        guest = true;
     }
     if (lobbyChanged) {
         host_menu_send_private_party_state(T5_LobbyParty);
