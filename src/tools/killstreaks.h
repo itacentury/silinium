@@ -28,6 +28,11 @@ typedef struct PlayerKillstreaks {
 void killstreaks_client_frame(void* ent);
 /** @return the last copy, NULL if the console isn't the host. Any thread. */
 const PlayerKillstreaks* killstreaks_of(int clientNum);
+/**
+ * @return the weapon's WeaponVariantDef, 0 for an index outside the table or an empty
+ * slot (whether there are any is unverified)
+ */
+int killstreaks_weapon_variant(int weapon);
 
 #endif
 

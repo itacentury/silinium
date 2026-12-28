@@ -63,8 +63,7 @@
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
 
 /** The d-pad icon: the kill icon of a killstreak often shows something else. */
-#define WEAPON_DPAD_ICON(weapon) \
-    (*(void**)(((int*)T5_BgWeaponDefs)[weapon] + T5_WeaponVariantDpadIconOffset))
+#define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -253,10 +252,10 @@ static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float 
     void* icons[KILLSTREAKS_EARNED_MAX];
     int count = 0;
     for (int i = 0; i < killstreaks->earnedCount && i < KILLSTREAKS_EARNED_MAX; i++) {
-        int weapon = killstreaks->earned[i];
         // The copy may be from the previous map, whose weapons had other indices.
-        if (weapon > 0 && weapon < BG_GetNumWeapons() && WEAPON_DPAD_ICON(weapon)) {
-            icons[count++] = WEAPON_DPAD_ICON(weapon);
+        int variant = killstreaks_weapon_variant(killstreaks->earned[i]);
+        if (variant && VARIANT_DPAD_ICON(variant)) {
+            icons[count++] = VARIANT_DPAD_ICON(variant);
         }
     }
     float left = centerX - count * KILLSTREAK_ICON_SIZE / 2;
@@ -305,7 +304,8 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
  * @return its height, 0 for an invalid weapon or one without an icon
  */
 static float draw_weapon_icon(int weapon, ScreenPoint top) {
-    if (weapon <= 0 || weapon >= BG_GetNumWeapons()) {
+    // BG_GetWeaponDef reads through the variant without a check.
+    if (!killstreaks_weapon_variant(weapon)) {
         return 0;
     }
     int weaponDef = BG_GetWeaponDef(weapon);
