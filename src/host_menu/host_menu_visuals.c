@@ -134,6 +134,8 @@
 #define KILLSTREAK_ICON_HEIGHT 18.0f
 #define VIEW_DOT_SIZE 6.0f
 #define POINTER_SIZE 12.0f
+#define THREAT_SCALE 2.0f  ///< of the icon, label and arrow of a threat
+#define THREAT_BLINK_US (167 * 1000)
 /** Of the half view, where the arrows to what is outside of it are. */
 #define ARROW_DISTANCE 0.8f
 /** Of the way from an arrow to the center of the view, where its label is. */
@@ -142,6 +144,7 @@
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
 static const float warningColor[4] = {1, 1, 0, 1};
+static const float warningTextColor[4] = {0, 0, 0, 1};
 static const float boneColor[4] = {1, 1, 1, 0.75f};
 static const float nameBackground[4] = {0, 0, 0, 0.5f};
 
@@ -257,7 +260,8 @@ static bool is_in_view(const float* position) {
  *
  * @return its inner end, for a label
  */
-static ScreenPoint draw_direction_arrow(const float* position, const float* color) {
+static ScreenPoint draw_direction_arrow(const float* position, float size,
+                                        const float* color) {
     float view[3];
     world_to_view(position, view);
     float x = -view[1];
@@ -268,9 +272,9 @@ static ScreenPoint draw_direction_arrow(const float* position, const float* colo
     y = length > 0 ? y / length : 1;
     ScreenPoint tip = {(1 + x * ARROW_DISTANCE) * viewer.width / 2,
                        (1 + y * ARROW_DISTANCE) * viewer.height / 2};
-    ScreenPoint end = {tip.x - x * POINTER_SIZE, tip.y - y * POINTER_SIZE};
-    ScreenPoint left = {end.x + y * POINTER_SIZE / 2, end.y - x * POINTER_SIZE / 2};
-    ScreenPoint right = {end.x - y * POINTER_SIZE / 2, end.y + x * POINTER_SIZE / 2};
+    ScreenPoint end = {tip.x - x * size, tip.y - y * size};
+    ScreenPoint left = {end.x + y * size / 2, end.y - x * size / 2};
+    ScreenPoint right = {end.x - y * size / 2, end.y + x * size / 2};
     draw_line(left, tip, color);
     draw_line(right, tip, color);
     return end;
@@ -323,15 +327,19 @@ static void format_distance(const float* target, char* out, int size) {
     snprintf(out, size, "%d.%dm", decimeters / 10, decimeters % 10);
 }
 
+static void draw_label(const char* text, float centerX, float top, float px,
+                       const float* color, const float* background) {
+    float width = small_text_width(text, px);
+    float left = centerX - width / 2;
+    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, px, background,
+                whiteMaterial);
+    draw_small_text(text, left, small_baseline(top, px, px), px, color);
+}
+
 /** Small text on a dark background, one SMALL_TEXT_PX high. */
 static void draw_visual_label(const char* text, float centerX, float top,
                               const float* color) {
-    float width = small_text_width(text, SMALL_TEXT_PX);
-    float left = centerX - width / 2;
-    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, SMALL_TEXT_PX,
-                nameBackground, whiteMaterial);
-    draw_small_text(text, left, small_baseline(top, SMALL_TEXT_PX, SMALL_TEXT_PX),
-                    SMALL_TEXT_PX, color);
+    draw_label(text, centerX, top, SMALL_TEXT_PX, color, nameBackground);
 }
 
 static float killstreak_icon_width(int variant) {
@@ -417,12 +425,18 @@ static int weapon_def(int weapon) {
     return weapon_variant(weapon) ? BG_GetWeaponDef(weapon) : 0;
 }
 
+static bool is_weapon_named(int weapon, const char* name) {
+    int variant = weapon_variant(weapon);
+    const char* weaponName = variant ? WEAPON_VARIANT_NAME(variant) : 0;
+    return weaponName && strcmp(weaponName, name) == 0;
+}
+
 /**
  * The kill icon of a weapon, centered below the point.
  *
  * @return its height, 0 for an invalid weapon or one without an icon
  */
-static float draw_weapon_icon(int weapon, ScreenPoint top) {
+static float draw_weapon_icon(int weapon, ScreenPoint top, float scale) {
     int weaponDef = weapon_def(weapon);
     void* icon = weaponDef ? WEAPON_KILL_ICON(weaponDef) : 0;
     if (!icon) {
@@ -434,6 +448,8 @@ static float draw_weapon_icon(int weapon, ScreenPoint top) {
         ratio == T5_WeaponIconRatio1To1 ? WEAPON_ICON_HEIGHT : WEAPON_ICON_WIDTH;
     float height =
         ratio == T5_WeaponIconRatio4To1 ? WEAPON_ICON_WIDTH / 4 : WEAPON_ICON_HEIGHT;
+    width *= scale;
+    height *= scale;
     draw_shader(top.x - width / 2, top.y, width, height, white, icon);
     return height;
 }
@@ -441,7 +457,7 @@ static float draw_weapon_icon(int weapon, ScreenPoint top) {
 static void draw_visual_weapon(int cent) {
     ScreenPoint point;
     if (world_to_screen_above(CENTITY_ORIGIN(cent), -WEAPON_DROP, &point)) {
-        draw_weapon_icon(CENTITY_WEAPON(cent), point);
+        draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
     }
 }
 
@@ -554,7 +570,7 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     }
     float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
     if (!is_in_view(body)) {
-        draw_direction_arrow(body, color);
+        draw_direction_arrow(body, POINTER_SIZE, color);
     }
     draw_visual_snap_line(origin, color);
     draw_visual_weapon(cent);
@@ -602,15 +618,39 @@ static EntitySide entity_side(int cent) {
     return friendly ? SIDE_FRIENDLY : SIDE_ENEMY;
 }
 
-/** Whether the viewer is in the range of an explosive that isn't their team's. */
+/** The distance from a point to the viewer's body, the line from the eyes to the feet. */
+static float body_distance(const float* position) {
+    const float* eyes = VIEWER_VIEW_ORIGIN;
+    float feet = eyes[2] - EYE_HEIGHT;
+    // At the height of the body only the horizontal distance counts.
+    float height = 0;
+    if (position[2] > eyes[2]) {
+        height = position[2] - eyes[2];
+    } else if (position[2] < feet) {
+        height = feet - position[2];
+    }
+    float offset[3] = {position[0] - eyes[0], position[1] - eyes[1], height};
+    return __fsqrts(dot_product(offset, offset));
+}
+
+/**
+ * Whether the viewer is in the range of an explosive that can hurt them: their own ones
+ * can as well, those of their team can't. Own claymores and C4 don't count, next to them
+ * the warning would never end.
+ */
 static bool is_threat(int cent) {
-    if (CENTITY_TYPE(cent) != T5_EntityTypeMissile ||
-        entity_side(cent) == SIDE_FRIENDLY) {
+    if (CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
         return false;
     }
-    int weaponDef = weapon_def(CENTITY_WEAPON(cent));
+    int weapon = CENTITY_WEAPON(cent);
+    if (entity_side(cent) == SIDE_FRIENDLY &&
+        (!is_own_entity(cent) || is_weapon_named(weapon, CLAYMORE_WEAPON) ||
+         is_weapon_named(weapon, C4_WEAPON))) {
+        return false;
+    }
+    int weaponDef = weapon_def(weapon);
     return weaponDef && WEAPON_EXPLOSION_DAMAGE(weaponDef) > 0 &&
-           view_distance(CENTITY_ORIGIN(cent)) <= WEAPON_EXPLOSION_RADIUS(weaponDef);
+           body_distance(CENTITY_ORIGIN(cent)) <= WEAPON_EXPLOSION_RADIUS(weaponDef);
 }
 
 static const float* entity_color(int cent) {
@@ -624,9 +664,15 @@ static const float* entity_color(int cent) {
     }
 }
 
-/** An unknown side is shown with either option, so nothing is missing unnoticed. */
+/**
+ * An unknown side is shown with either option, so nothing is missing unnoticed, and so is
+ * a threat.
+ */
 static bool is_entity_shown(int cent) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
+    if (is_threat(cent)) {
+        return true;
+    }
     switch (entity_side(cent)) {
         case SIDE_FRIENDLY:
             return visuals->teammates;
@@ -637,7 +683,10 @@ static bool is_entity_shown(int cent) {
     }
 }
 
-/** A label in the color of the entity's side, or highlighted if it is a threat. */
+/** Switches the colors of the threats, all at the same time. */
+static bool is_blink_on() { return frameTime / THREAT_BLINK_US % 2 == 0; }
+
+/** A label in the color of the entity's side, or a large blinking one for a threat. */
 static void draw_entity_label(int cent, const char* text, float centerX, float top) {
     if (!is_threat(cent)) {
         draw_visual_label(text, centerX, top, entity_color(cent));
@@ -645,7 +694,9 @@ static void draw_entity_label(int cent, const char* text, float centerX, float t
     }
     char warning[72];
     snprintf(warning, sizeof(warning), "! %s", text);
-    draw_visual_label(warning, centerX, top, warningColor);
+    bool on = is_blink_on();
+    draw_label(warning, centerX, top, THREAT_SCALE * SMALL_TEXT_PX,
+               on ? warningTextColor : warningColor, on ? warningColor : nameBackground);
 }
 
 /** The distance to the entity below its icon. */
@@ -657,11 +708,13 @@ static void draw_icon_distance(int cent, ScreenPoint point, float iconHeight) {
 
 /** For a threat outside the view, which has no icon to highlight. */
 static void draw_threat_arrow(int cent) {
-    ScreenPoint end = draw_direction_arrow(CENTITY_ORIGIN(cent), warningColor);
+    ScreenPoint end =
+        draw_direction_arrow(CENTITY_ORIGIN(cent), THREAT_SCALE * POINTER_SIZE,
+                             is_blink_on() ? warningColor : white);
     // Toward the center of the view, so the label doesn't cover the arrow.
     end.x += (viewer.width / 2 - end.x) * ARROW_LABEL_SHIFT;
     end.y += (viewer.height / 2 - end.y) * ARROW_LABEL_SHIFT;
-    draw_icon_distance(cent, end, -SMALL_TEXT_PX / 2);
+    draw_icon_distance(cent, end, -THREAT_SCALE * SMALL_TEXT_PX / 2);
 }
 
 /** For entities without an icon: "name [12.3m]". */
@@ -684,7 +737,8 @@ static void draw_weapon_entity(int cent) {
         return;
     }
     int weapon = CENTITY_WEAPON(cent);
-    float iconHeight = draw_weapon_icon(weapon, point);
+    float iconHeight =
+        draw_weapon_icon(weapon, point, is_threat(cent) ? THREAT_SCALE : 1);
     if (iconHeight > 0) {
         draw_icon_distance(cent, point, iconHeight);
         return;
@@ -702,7 +756,7 @@ static void draw_vehicle(int cent) {
     if (is_own_entity(cent) || !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
-    float iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point);
+    float iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
     int index = CENTITY_VEHICLE(cent);
     if (iconHeight <= 0 && index < VEHICLE_DEF_COUNT) {
         int vehicleDef = VEHICLE_DEF(index);
