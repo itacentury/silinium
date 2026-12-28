@@ -36,6 +36,12 @@
  *   (seen on a host: length about -9, the server thread faulted in memcpy). An index of
  *   128..255 sets bits past the 128-bit received mask, and the reassembly writes 4 bytes
  *   more than it checks against the message size.
+ * - String dvars (no known attack): a host froze while a client spammed chat with text
+ *   icons (Anti-Freeze had dropped them, so they are not the cause), in a menu
+ *   expression (dvarInt, inferred) at va("%s") in 0x4C45D0 (Dvar_ValueToString, likely
+ *   per bo1-re): a string dvar's value pointed to unmapped memory. Which dvar and how it
+ *   got there is unknown. Such a value is read as "" and logged with the dvar's name.
+ *   Code that reads the value directly isn't covered.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -287,19 +293,15 @@ static int af_name_length(const char* name, int size) {
 }
 
 /**
- * A real icon points to a loaded material, which is registered under its own name. The
- * memory is read with sys_dbg_process_read, a garbage pointer must not crash here either.
+ * Reads the printable name at namePtr into name with sys_dbg_process_read, so a garbage
+ * pointer can't crash. false if it isn't readable, empty, not printable or doesn't fit.
  */
-static bool af_material_check(uint32_t material) {
-    uint32_t namePtr;
-    if (sys_dbg_process_read(material, &namePtr, sizeof(namePtr)) != 0 || !namePtr) {
+static bool af_read_name(uint32_t namePtr, char* name, int size) {
+    if (!namePtr) {
         return false;
     }
-
     // The first read stops at the page end: a name that ends there is still readable when
     // the next page is not mapped.
-    char name[64];
-    int size = (int)sizeof(name);
     int firstChunk = AF_PAGE_SIZE - (int)(namePtr & (AF_PAGE_SIZE - 1));
     if (firstChunk > size) {
         firstChunk = size;
@@ -315,10 +317,22 @@ static bool af_material_check(uint32_t material) {
         }
         len = af_name_length(name, size);
     }
-    if (len <= 0 || len == size) {
+    return len > 0 && len < size;
+}
+
+/**
+ * A real icon points to a loaded material, which is registered under its own name. The
+ * memory is read with sys_dbg_process_read, a garbage pointer must not crash here either.
+ */
+static bool af_material_check(uint32_t material) {
+    uint32_t namePtr;
+    if (sys_dbg_process_read(material, &namePtr, sizeof(namePtr)) != 0) {
         return false;
     }
-
+    char name[64];
+    if (!af_read_name(namePtr, name, (int)sizeof(name))) {
+        return false;
+    }
     return af_material_registered(name, material);
 }
 
@@ -1073,6 +1087,150 @@ void* R_AddCmdDrawConsoleText_Hook(const char* textPool, int poolSize, int first
                                               y, xScale, yScale, color, style);
 }
 
+/**
+ * Assumed unmapped: the crash's value 0x875cd2dc faulted in this region. The code
+ * sys_dbg_process_read returns for it is taken as "bad address". Measured on a console:
+ * the read fails with 0x8001000D (CELL_EFAULT).
+ */
+#define AF_UNMAPPED_ADDRESS 0x87000000
+
+/** Error of a read at AF_UNMAPPED_ADDRESS, set once before the dvar hook is installed. */
+static int badAddressError = 0;
+
+/** A value of this module the self-tests read back. */
+static volatile const uint32_t readProbe = 0x5AF3E7C1;
+
+/**
+ * Self-test of the string dvar check, which reads single bytes at any address, and
+ * measures badAddressError. Logs why and returns false if the check can't work.
+ */
+static bool af_calibrate_bad_address() {
+    uint8_t byte = 0;
+    if (sys_dbg_process_read((uint32_t)&readProbe + 1, &byte, sizeof(byte)) != 0 ||
+        byte != (uint8_t)(readProbe >> 16)) {
+        printf(T5ERROR
+               "Anti-Freeze: a single byte read failed, string dvars are not checked.");
+        return false;
+    }
+    badAddressError = sys_dbg_process_read(AF_UNMAPPED_ADDRESS, &byte, sizeof(byte));
+    if (badAddressError == 0) {
+        printf(T5ERROR
+               "Anti-Freeze: a read at 0x%X succeeded, string dvars are not checked.",
+               AF_UNMAPPED_ADDRESS);
+        return false;
+    }
+    printf(T5INFO "Anti-Freeze: a bad address reads as 0x%08X.", badAddressError);
+    return true;
+}
+
+// dvar_s must match the pool stride (C99 has no _Static_assert).
+typedef char af_dvar_size_check[sizeof(dvar_s) == T5_DvarSize ? 1 : -1];
+
+/** Index of dvar in the dvar pool, -1 outside of it. */
+static int af_dvar_index(const dvar_s* dvar) {
+    uint32_t offset = (uint32_t)dvar - T5_DvarPool;
+    if (offset >= T5_DvarPoolSize * T5_DvarSize || offset % T5_DvarSize != 0) {
+        return -1;
+    }
+    return (int)(offset / T5_DvarSize);
+}
+
+/** Lines about invalid string dvars in total, in case much of the pool is overwritten. */
+#define AF_MAX_DVAR_REPORTS 32
+
+/**
+ * Whether the dvar wasn't reported yet, then marks it. A menu reads a dvar every frame, a
+ * shared rate limit would let one bad dvar hide another. Atomic, the main and the server
+ * thread both get here.
+ */
+static bool af_dvar_newly_reported(const dvar_s* dvar) {
+    static uint32_t reportedDvars[T5_DvarPoolSize / 32];
+    int index = af_dvar_index(dvar);
+    if (index >= 0) {
+        uint32_t bit = 1u << (index % 32);
+        if (cellAtomicOr32(&reportedDvars[index / 32], bit) & bit) {
+            return false;
+        }
+    }
+    static uint32_t reports = 0;
+    uint32_t report = cellAtomicIncr32(&reports);  // returns the old value
+    if (report == AF_MAX_DVAR_REPORTS) {
+        printf(T5WARNING "Anti-Freeze: further invalid string dvars are not logged.");
+    }
+    return report < AF_MAX_DVAR_REPORTS;
+}
+
+/** The dvar's name for the log, "?" if it can't be read. */
+static void af_dvar_name(const dvar_s* dvar, char* name, int size) {
+    if (!af_read_name((uint32_t)dvar->name, name, size)) {
+        strcpy(name, "?");
+    }
+}
+
+/**
+ * Logs a string dvar whose value can't be read for another reason than a bad address,
+ * once per dvar. Called before the game gets the value: if it freezes on it, the log
+ * still names the dvar.
+ */
+static void af_report_unread_dvar(const dvar_s* dvar, uint32_t string, int error) {
+    if (!af_dvar_newly_reported(dvar)) {
+        return;
+    }
+    char name[64];
+    af_dvar_name(dvar, name, (int)sizeof(name));
+    printf(T5WARNING
+           "Anti-Freeze: dvar %s (pool index %i) has a string 0x%08X that reads "
+           "with error 0x%08X, passed to the game.",
+           name, af_dvar_index(dvar), string, error);
+}
+
+/**
+ * Logs a string dvar whose value is read as "", once per dvar. The value passed in can
+ * be a new one being set (Dvar_SetVariant), the stored ones show whether the dvar itself
+ * was already bad.
+ */
+static void af_report_invalid_dvar(const dvar_s* dvar, uint32_t string) {
+    if (!af_dvar_newly_reported(dvar)) {
+        return;
+    }
+    char name[64];
+    af_dvar_name(dvar, name, (int)sizeof(name));
+    printf(T5WARNING
+           "Anti-Freeze: dvar %s (pool index %i) was formatted with an invalid string "
+           "0x%08X (current 0x%08X, latched 0x%08X), read as \"\".",
+           name, af_dvar_index(dvar), string, (uint32_t)dvar->current.string,
+           (uint32_t)dvar->latched.string);
+}
+
+/**
+ * A string dvar whose value points to unmapped memory crashes va("%s") in here (see
+ * offsets.h), a NULL value may too (unverified: the game's vsnprintf may print it as
+ * "(null)"). Only the first byte is checked: a string running into an unmapped page is
+ * unlikely and not covered.
+ */
+const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
+                                    uint64_t value1) {
+    uint32_t string = (uint32_t)(value0 >> 32);  // value.string, the first word
+    if (!dvar || dvar->type != DVAR_TYPE_STRING) {
+        return Dvar_ValueToString_Trampoline(dvar, value0, value1);
+    }
+    // NULL is read as "" too.
+    if (string) {
+        // Only the bad address code blanks it: another error says nothing about the
+        // pointer, and a wrongly blanked dvar would affect the whole game.
+        char first;
+        int error = sys_dbg_process_read(string, &first, sizeof(first));
+        if (error != badAddressError) {
+            if (error != 0) {
+                af_report_unread_dvar(dvar, string, error);
+            }
+            return Dvar_ValueToString_Trampoline(dvar, value0, value1);
+        }
+    }
+    af_report_invalid_dvar(dvar, string);
+    return "";
+}
+
 bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     if (I_stricmp(cmd, "say") != 0 && I_stricmp(cmd, "say_team") != 0) {
         return true;
@@ -1162,10 +1320,9 @@ void Party_WriteMembers_Hook(int party, int unknown, int firstMember, int target
  * reading anything fails too.
  */
 static bool af_debug_read_works() {
-    static volatile const uint32_t probe = 0x5AF3E7C1;
     uint32_t value = 0;
-    return sys_dbg_process_read((uint32_t)&probe, &value, sizeof(value)) == 0 &&
-           value == probe;
+    return sys_dbg_process_read((uint32_t)&readProbe, &value, sizeof(value)) == 0 &&
+           value == readProbe;
 }
 
 int anti_freeze_init() {
@@ -1184,6 +1341,7 @@ int anti_freeze_init() {
     t5nmhi(SV_GetUserinfo);
     t5nmhi(Party_WriteMembers);
     t5nmhi(DB_LoadXAssets);
+    t5nmhi(Dvar_ValueToString);
 
     sys_lwmutex_attribute_t attr;
     sys_lwmutex_attribute_initialize(attr);
@@ -1205,8 +1363,9 @@ int anti_freeze_init() {
     if ((res = cs_hook_install(Netchan_Process, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    // The text filter reads material pointers with sys_dbg_process_read. Without it every
-    // icon would fail the check and be stripped, button prompts included.
+    // The text filter reads material pointers and the string dvar check value pointers
+    // with sys_dbg_process_read. Without it every icon would fail the check and be
+    // stripped, button prompts included, and every string dvar would read as "".
     if (af_debug_read_works()) {
         if ((res = cs_hook_install(AddBaseDrawTextCmd, CS_HOOK_TYPE_CTR)) < 0) {
             return res;
@@ -1214,9 +1373,16 @@ int anti_freeze_init() {
         if ((res = cs_hook_install(R_AddCmdDrawConsoleText, CS_HOOK_TYPE_CTR)) < 0) {
             return res;
         }
+        if (af_calibrate_bad_address()) {
+            if ((res = cs_hook_install(Dvar_ValueToString, CS_HOOK_TYPE_CTR)) < 0) {
+                return res;
+            }
+        }
     } else {
-        printf(T5ERROR
-               "Anti-Freeze: sys_dbg_process_read failed, text icons are not filtered.");
+        printf(
+            T5ERROR
+            "Anti-Freeze: sys_dbg_process_read failed, text icons and string dvars are "
+            "not checked.");
     }
     if ((res = cs_hook_install(SV_UserinfoChanged, CS_HOOK_TYPE_CTR)) < 0) {
         return res;

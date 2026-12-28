@@ -91,7 +91,7 @@ typedef struct dvar_s {
     const char* name;
     const char* description;
     int hash;
-    unsigned int flags;
+    unsigned short flags;
     dvarType_t type;
     bool modified;
     bool loadedFromSaveGame;
@@ -99,8 +99,9 @@ typedef struct dvar_s {
     DvarValue latched;
     DvarValue reset;
     DvarValue saved;
-    char domain[10];
+    char domain[16];  ///< DvarLimits, 16 bytes (bo1-re)
     struct dvar_s* hashNext;
+    char padding[4];  ///< to 0x70 also where int64_t is 4-aligned
 } dvar_s;
 
 // Customs
