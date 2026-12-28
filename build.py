@@ -68,7 +68,9 @@ CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)
 # Release builds optimize these for size (the last -O wins), which leaves room before the text
 # segment takes another page (see MAX_MODULE_PAGES). -Os can make code slower, so files with hooks
 # the game calls often stay at -O2. These run once, while scripts load, on user input, for texts
-# or about once per frame.
+# or about once per frame. The exception is utils.c: Anti-Freeze calls its sys_dbg_process_read for
+# every string dvar the game formats, but there the syscall is the cost, not the code around it.
+# Don't add a helper to utils.c that is called often and does its work in its own code.
 SIZE_OPTIMIZED = {
     "checksums.c",
     "cshook.c",

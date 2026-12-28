@@ -688,8 +688,10 @@ static bool af_weapon_ok() {
         return true;
     }
 
-    // 0 is no weapon: "C" skips the lookup, for "a" it is the first entry of the table.
-    // BG_GetWeaponDef takes the index unsigned.
+    // 0 is the weapon "none". "C" skips the lookup, "a" does it, which is safe: the entry
+    // is set when the table is built, while the client loads (0xC0EF8 in
+    // CG_RegisterGraphics) or the server starts, and the reset (0xC0CD8) only clears the
+    // count. BG_GetWeaponDef takes the index unsigned.
     int weapon = af_cmd_arg_number(1);
     if (weapon == 0 || (uint32_t)weapon < (uint32_t)BG_GetNumWeapons()) {
         return true;
