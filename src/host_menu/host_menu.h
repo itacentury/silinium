@@ -124,6 +124,7 @@ t5nd(void, GamerProfile_UpdateDvarsFromProfile, (int controller));
 t5nd(void, GamerProfile_UpdateProfileFromDvars, (int controller, int a2));
 t5nd(void, CG_GameMessage, (int localClientNum, const char* msg));
 t5nd(bool, Sys_IsMainThread, ());
+t5nd(int, CL_GetLocalClientActiveCount, ());
 t5nd(void, Scr_Notify, (void* ent, unsigned int stringValue, unsigned int paramcount));
 t5nd(unsigned int, FindEntityId,
      (unsigned int inst, int entnum, classNum_e classnum, unsigned int clientNum));
@@ -133,6 +134,7 @@ t5nhd(int, VM_Notify,
       (unsigned int inst, unsigned int notifyListOwnerId, unsigned int stringValue,
        void* top));
 t5nhd(void, Menu_PaintAll, (int localClientNum, void* uiContext));
+t5nhd(void, SCR_DrawFullScreen, (int localClientNum, int view));
 t5nhd(void, ClientEndFrame, (void* ent, void* a2));
 t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 t5nhd(void, ClanName_Sanitize, ());

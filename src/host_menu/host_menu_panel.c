@@ -2,9 +2,10 @@
  * @file host_menu_panel.c
  * @brief The panel itself and the entry point of the drawing.
  *
- * host_menu_ui_draw, called every frame from the Menu_PaintAll hook, registers the fonts,
- * runs the open / close animation and draws the panel (header, tabs, page, footer), the
- * modal, the overlay bar and the status line. Page switches slide and fade the list.
+ * host_menu_ui_draw, called every frame from the Menu_PaintAll hook (in split screen from
+ * the SCR_DrawFullScreen hook), registers the fonts, runs the open / close animation and
+ * draws the panel (header, tabs, page, footer), the modal, the overlay bar and the status
+ * line. Page switches slide and fade the list.
  */
 
 #include <ppu_intrinsics.h>
@@ -430,7 +431,7 @@ static void draw_panel_animated(float progress) {
     draw_panel(lineGrow, expand);
 }
 
-void host_menu_ui_draw(int localClientNum) {
+static void prepare_drawing() {
     if (!font) {
         font = R_RegisterFont(FONT, 0);
     }
@@ -452,10 +453,18 @@ void host_menu_ui_draw(int localClientNum) {
         displayScaleQueried = true;
         init_display_scale();
     }
-    frameTime = sys_time_get_system_time();
+}
+
 #ifdef SILINIUM_DEBUG
-    draw_visuals(localClientNum);  // first, so the overlay bar and the panel cover it
+void host_menu_ui_draw_visuals(int localClientNum) {
+    prepare_drawing();
+    draw_visuals(localClientNum);
+}
 #endif
+
+void host_menu_ui_draw() {
+    prepare_drawing();
+    frameTime = sys_time_get_system_time();
     // closing first: close_menu() clears it only after open, so a finished close can't
     // read as open for a frame.
     bool closing = hostMenu.closing;

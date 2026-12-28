@@ -5,7 +5,7 @@
  * The color palette, fonts and materials, the display scale (layout units to pixels) and
  * the reveal band that clips everything while the panel opens or closes. Everything else
  * draws through draw_shader and draw_text* here, and in debug builds draw_line, which
- * ignores the reveal band and drawAlpha. Called from the Menu_PaintAll hook.
+ * ignores the reveal band and drawAlpha. Called from the hooks in host_menu.c.
  */
 
 #include <ppu_intrinsics.h>

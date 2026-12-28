@@ -17,7 +17,7 @@
 #include "host_menu_mods.c"     // Change Mod and the mod on the info line
 #include "host_menu_options.c"  // menu structure (host_menu_ui_init), option callbacks
 #include "host_menu_overlay.c"  // status line and overlay bar
-#include "host_menu_panel.c"    // panel layout and host_menu_ui_draw (Menu_PaintAll hook)
+#include "host_menu_panel.c"    // panel layout and host_menu_ui_draw (both draw hooks)
 #include "host_menu_players.c"  // player list, player modal and kicks
 #include "host_menu_stats.c"    // Save / Load / Delete Stats
 #include "host_menu_visuals.c"  // player visuals of the DEBUG tab, debug builds only

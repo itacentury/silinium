@@ -189,6 +189,11 @@
 #define T5_VM_Notify 0x5CD370
 // (localClientNum, uiContext). In a match the 2D function of each local client calls it (0xF25EC).
 #define T5_Menu_PaintAll 0x465368
+// (localClientNum, stereo view?) starts the frame's full screen command list (0x74ECE0) after the views of all local
+// clients. The backend runs it behind them on the whole buffer (0x797B48); the lobby's menus are drawn there too. Called
+// once per frame (0x1DCAEC, 0x1DCDF4). Traced statically, name inferred.
+#define T5_SCR_DrawFullScreen 0x1DC4B0
+#define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in a split screen match
 #define T5_ClientCommand 0x2D6140
 #define T5_ClientEndFrame 0x2BE130
 

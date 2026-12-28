@@ -869,6 +869,9 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
     GamerProfile_UpdateProfileFromDvars(controller, 1);
 }
 
+/** Set in split screen: SCR_DrawFullScreen_Hook has to draw the menu this frame. */
+static bool fullScreenDrawPending;
+
 void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     static bool unbanAllWarned;
     static bool maxPlayersWarned;
@@ -1026,7 +1029,25 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
         open_requested_keyboard();
     }
     party_map_keep_matchmaking_playlist(inGame);
-    host_menu_ui_draw(localClientNum);
+#ifdef SILINIUM_DEBUG
+    host_menu_ui_draw_visuals(localClientNum);
+#endif
+    // In split screen this runs once per player and draws only in that player's part of
+    // the screen, which is too low for the panel.
+    if (CL_GetLocalClientActiveCount() > 1) {
+        fullScreenDrawPending = true;
+    } else {
+        host_menu_ui_draw();
+    }
+}
+
+/** Draws the menu once over the whole screen, after the views of all players. */
+void SCR_DrawFullScreen_Hook(int localClientNum, int view) {
+    SCR_DrawFullScreen_Trampoline(localClientNum, view);
+    if (fullScreenDrawPending) {
+        fullScreenDrawPending = false;
+        host_menu_ui_draw();
+    }
 }
 
 /**
@@ -1238,6 +1259,7 @@ static void init_host_menu_offsets() {
     t5nmi(GamerProfile_UpdateProfileFromDvars);
     t5nmi(CG_GameMessage);
     t5nmi(Sys_IsMainThread);
+    t5nmi(CL_GetLocalClientActiveCount);
     t5nmi(Scr_Notify);
     t5nmi(FindEntityId);
 }
@@ -1246,6 +1268,7 @@ static int init_host_menu_hooks() {
     t5nmhi(PadGetData);
     t5nmhi(VM_Notify);
     t5nmhi(Menu_PaintAll);
+    t5nmhi(SCR_DrawFullScreen);
     t5nmhi(ClientEndFrame);
     t5nmhi(DDL_SetFromString);
     t5nmhi(ClanName_Sanitize);
@@ -1258,6 +1281,9 @@ static int init_host_menu_hooks() {
         return res;
     }
     if ((res = cs_hook_install(Menu_PaintAll, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    if ((res = cs_hook_install(SCR_DrawFullScreen, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     if ((res = client_command_init()) < 0) {
