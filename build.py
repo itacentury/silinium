@@ -63,7 +63,7 @@ CFLAGS = (
     "-Wno-unused-parameter",
 )
 # Debug is -O1: -O0 took 4 code pages (0x30AC8 bytes) and with them all 7 the module may use;
-# -O1 stayed just under 2 code pages, less than -O2, which inlines more. GCC 4.1 has no -Og.
+# -O1 takes 3 (0x20C80 bytes). GCC 4.1 has no -Og.
 CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)}
 # Release builds optimize these for size (the last -O wins), which leaves room before the text
 # segment takes another page (see MAX_MODULE_PAGES). -Os can make code slower, so files with hooks
