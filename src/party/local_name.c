@@ -11,8 +11,8 @@
 #define LOCAL_USER_NP_ID(controller) \
     ((char*)(T5_LocalUserNpIds + (controller) * T5_LocalUserNpIdSize))
 
-/** By controller, empty while the user has the game's name. */
-static char originalNames[MAX_LOCAL_CLIENTS][T5_LocalUserNameSize];
+/** The first player's, empty while they have it. The guests' names derive from it. */
+static char originalName[T5_LocalUserNameSize];
 
 /** The host index is unverified, so the slot must still hold the old name. */
 static bool is_local_party_member(int party, int member, const char* name, bool guest) {
@@ -63,7 +63,7 @@ static void update_host_name(const char* oldName, const char* name) {
     }
 }
 
-/** Every local player gets the name, or without one their original name back. */
+/** Guests get the name with the game's suffix, whether they joined before or after. */
 static void rename_local_users(const char* newName) {
     bool lobbyChanged = false;
     bool gameChanged = false;
@@ -75,26 +75,18 @@ static void rename_local_users(const char* newName) {
         char oldName[T5_LocalUserNameSize];
         snprintf(oldName, sizeof(oldName), "%s", LOCAL_USER_NAME(i));
         char name[T5_LocalUserNameSize];
-        if (!newName) {
-            snprintf(name, sizeof(name), "%s", originalNames[i]);
-        } else if (guest) {
+        if (guest) {
             // Like the game does when a guest signs in (0x68D5E8).
             snprintf(name, sizeof(name), "%.13s(%i)", newName, i + 1);
         } else {
             snprintf(name, sizeof(name), "%s", newName);
         }
-        if (*name) {
-            if (newName && !originalNames[i][0]) {
-                strcpy(originalNames[i], oldName);
-            }
-            set_local_user_name(i, name, guest);
-            if (!guest) {
-                update_host_name(oldName, name);
-            }
-            lobbyChanged |=
-                rename_local_party_member(T5_LobbyParty, oldName, name, guest);
-            gameChanged |= rename_local_party_member(T5_GameParty, oldName, name, guest);
+        set_local_user_name(i, name, guest);
+        if (!guest) {
+            update_host_name(oldName, name);
         }
+        lobbyChanged |= rename_local_party_member(T5_LobbyParty, oldName, name, guest);
+        gameChanged |= rename_local_party_member(T5_GameParty, oldName, name, guest);
     }
     if (lobbyChanged) {
         host_menu_send_private_party_state(T5_LobbyParty);
@@ -112,9 +104,17 @@ static void rename_local_users(const char* newName) {
     }
 }
 
-void local_name_change(const char* name) { rename_local_users(name); }
+void local_name_change(const char* name) {
+    if (!*originalName) {
+        strcpy(originalName, LOCAL_USER_NAME(0));
+    }
+    rename_local_users(name);
+}
 
 void local_name_reset() {
-    rename_local_users(NULL);
-    memset(originalNames, 0, sizeof(originalNames));
+    if (!*originalName) {
+        return;
+    }
+    rename_local_users(originalName);
+    *originalName = '\0';
 }

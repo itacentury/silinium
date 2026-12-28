@@ -10,9 +10,13 @@
  * UI thread, party state is only changed there.
  */
 
-/** In split screen the further players are called "Name(2)", like in the game. */
+/**
+ * In split screen the further players are called "Name(2)", like in the game.
+ *
+ * @param name not empty
+ */
 void local_name_change(const char* name);
-/** Gives every player local_name_change renamed their old name back. */
+/** Undoes local_name_change, also for players who joined after it. */
 void local_name_reset();
 
 #endif /* LOCAL_NAME_H */
