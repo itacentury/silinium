@@ -213,6 +213,26 @@ static void draw_world_line(const float* from, const float* to, const float* col
     draw_view_line(fromView, toView, color);
 }
 
+/** The distance from the view to target as text, like "12.3m". */
+static void format_distance(const float* target, char* out, int size) {
+    const float* view = VIEWER_VIEW_ORIGIN;
+    float offset[3] = {target[0] - view[0], target[1] - view[1], target[2] - view[2]};
+    float distance = __fsqrts(dot_product(offset, offset));
+    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
+    snprintf(out, size, "%d.%dm", decimeters / 10, decimeters % 10);
+}
+
+/** Small text on a dark background, one SMALL_TEXT_PX high. */
+static void draw_visual_label(const char* text, float centerX, float top,
+                              const float* color) {
+    float width = small_text_width(text, SMALL_TEXT_PX);
+    float left = centerX - width / 2;
+    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, SMALL_TEXT_PX,
+                nameBackground, whiteMaterial);
+    draw_small_text(text, left, small_baseline(top, SMALL_TEXT_PX, SMALL_TEXT_PX),
+                    SMALL_TEXT_PX, color);
+}
+
 /**
  * On top of the box, so it follows a crouching or prone player.
  *
@@ -220,44 +240,36 @@ static void draw_world_line(const float* from, const float* to, const float* col
  */
 static void draw_visual_name(int clientNum, const float* origin, const float* head) {
     float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
-    float eyeZ = head ? head[2] : origin[2] + EYE_HEIGHT;
     ScreenPoint point;
     if (!world_to_screen_above(origin, height, &point)) {
         return;
     }
-    const float* view = VIEWER_VIEW_ORIGIN;
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
-    const float* target = head ? head : origin;
-    float offset[3] = {target[0] - view[0], target[1] - view[1], eyeZ - view[2]};
-    float distance = __fsqrts(dot_product(offset, offset));
-    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
+    float eyes[3] = {origin[0], origin[1], origin[2] + EYE_HEIGHT};
+    char distance[16];
+    format_distance(head ? head : eyes, distance, sizeof(distance));
 
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
                       sizeof(name));
     char text[CLIENT_NAME_SIZE + 20];
-    snprintf(text, sizeof(text), "%s [%d.%dm]", name, decimeters / 10, decimeters % 10);
-
-    float width = small_text_width(text, SMALL_TEXT_PX);
-    float left = point.x - width / 2;
-    float top = point.y - SMALL_TEXT_PX;
-    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, SMALL_TEXT_PX,
-                nameBackground, whiteMaterial);
-    draw_small_text(text, left, small_baseline(top, SMALL_TEXT_PX, SMALL_TEXT_PX),
-                    SMALL_TEXT_PX, white);
+    snprintf(text, sizeof(text), "%s [%s]", name, distance);
+    draw_visual_label(text, point.x, point.y - SMALL_TEXT_PX, white);
 }
 
-static void draw_visual_weapon(int cent) {
-    int weapon = CENTITY_WEAPON(cent);
-    ScreenPoint point;
-    if (!weapon || weapon >= BG_GetNumWeapons() ||
-        !world_to_screen_above(CENTITY_ORIGIN(cent), -WEAPON_DROP, &point)) {
-        return;
+/**
+ * The kill icon of a weapon, centered below the point.
+ *
+ * @return its height, 0 for an invalid weapon or one without an icon
+ */
+static float draw_weapon_icon(int weapon, ScreenPoint top) {
+    if (weapon <= 0 || weapon >= BG_GetNumWeapons()) {
+        return 0;
     }
     int weaponDef = BG_GetWeaponDef(weapon);
     void* icon = weaponDef ? WEAPON_KILL_ICON(weaponDef) : 0;
     if (!icon) {
-        return;
+        return 0;
     }
     // The sizes relate like those of the kill feed.
     int ratio = WEAPON_KILL_ICON_RATIO(weaponDef);
@@ -265,7 +277,15 @@ static void draw_visual_weapon(int cent) {
         ratio == T5_WeaponIconRatio1To1 ? WEAPON_ICON_HEIGHT : WEAPON_ICON_WIDTH;
     float height =
         ratio == T5_WeaponIconRatio4To1 ? WEAPON_ICON_WIDTH / 4 : WEAPON_ICON_HEIGHT;
-    draw_shader(point.x - width / 2, point.y, width, height, white, icon);
+    draw_shader(top.x - width / 2, top.y, width, height, white, icon);
+    return height;
+}
+
+static void draw_visual_weapon(int cent) {
+    ScreenPoint point;
+    if (world_to_screen_above(CENTITY_ORIGIN(cent), -WEAPON_DROP, &point)) {
+        draw_weapon_icon(CENTITY_WEAPON(cent), point);
+    }
 }
 
 static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {
