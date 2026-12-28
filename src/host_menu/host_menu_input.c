@@ -144,6 +144,11 @@ static int shoulder_tab_step(uint32_t pressed) {
     return step;
 }
 
+/** Forgets a Cross pressed since the last poll. */
+static void drop_cross_press() {
+    cellAtomicAnd32(&hostMenu.buttonTaps, ~CELL_PAD_CTRL_CROSS);
+}
+
 void host_menu_ui_handle_input() {
     uint16_t digital1 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL1];
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
@@ -198,8 +203,8 @@ void host_menu_ui_handle_input() {
     if (tabStep && !is_modal(m)) {
         switch_tab(m, tabStep);
     } else if (pressed & CELL_PAD_CTRL_CROSS) {
-        // Before the D-pad: the press is reported only once and would be lost while a
-        // direction is still held.
+        // The buttons come before the D-pad: a press is reported only once and would be
+        // lost while a direction is still held.
         if (option_visible(option, inGame)) {
             if (option->type == HOST_MENU_TYPE_BOOL) {
                 *(bool*)option->value ^= 1;
@@ -208,30 +213,30 @@ void host_menu_ui_handle_input() {
         }
         sys_timer_usleep(200000);
         // A quick double press on a player must not run Kick in the modal it opened.
-        cellAtomicAnd32(&hostMenu.buttonTaps, ~CELL_PAD_CTRL_CROSS);
-    } else if (digital1 & CELL_PAD_CTRL_UP) {
-        move_cursor(m, -1, inGame);
-        sys_timer_usleep(150000);
-    } else if (digital1 & CELL_PAD_CTRL_DOWN) {
-        move_cursor(m, 1, inGame);
-        sys_timer_usleep(150000);
-    } else if (digital2 & CELL_PAD_CTRL_CIRCLE) {
+        drop_cross_press();
+    } else if (pressed & CELL_PAD_CTRL_CIRCLE) {
         if (is_tab(m)) {
             close_menu();
         } else {
             hostMenu.current = hostMenu.parent[m];
             sys_timer_usleep(150000);
         }
-    } else if (digital2 & CELL_PAD_CTRL_TRIANGLE) {
+    } else if (pressed & CELL_PAD_CTRL_TRIANGLE) {
         if (can_switch_lists(m, inGame)) {
             hostMenu.lobbyShowGameParty ^= 1;
         }
         sys_timer_usleep(200000);
-    } else if (digital2 & CELL_PAD_CTRL_SQUARE) {
+    } else if (pressed & CELL_PAD_CTRL_SQUARE) {
         if (can_unban_all(m, inGame)) {
             hostMenu.unbanAllPending = true;
         }
         sys_timer_usleep(200000);
+    } else if (digital1 & CELL_PAD_CTRL_UP) {
+        move_cursor(m, -1, inGame);
+        sys_timer_usleep(150000);
+    } else if (digital1 & CELL_PAD_CTRL_DOWN) {
+        move_cursor(m, 1, inGame);
+        sys_timer_usleep(150000);
     } else if (digital1 & CELL_PAD_CTRL_LEFT) {
         if (option->type == HOST_MENU_TYPE_INT) {
             signed char* value = (signed char*)option->value;

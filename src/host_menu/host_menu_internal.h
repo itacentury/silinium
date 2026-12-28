@@ -228,6 +228,7 @@ static bool is_modal(int m);
 static int tab_index(int m);
 static bool can_switch_lists(int m, bool inGame);
 static bool can_unban_all(int m, bool inGame);
+static void drop_cross_press();
 
 // host_menu_list.c
 static void sync_toggles();

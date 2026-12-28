@@ -380,57 +380,53 @@ bool host_menu_open_combo(uint16_t digital1, uint16_t digital2) {
 }
 
 /**
- * L1 / R1 / Cross held at the last pad sample, per port: the game polls every connected
- * port, and a shared value would turn a held button into a new press after each other
- * port.
+ * Buttons of DIGITAL2 held at the last pad sample, per port: the game polls every
+ * connected port, and a shared value would turn a held button into a new press after each
+ * other port.
  */
 static uint16_t lastPadButtons[CELL_PAD_MAX_PORT_NUM];
+
+/**
+ * Buttons of DIGITAL2 the game doesn't get until they are released, per port. So the one
+ * that closed the menu doesn't reach the game, however long it is held.
+ */
+static uint16_t hiddenPadButtons[CELL_PAD_MAX_PORT_NUM];
 
 int PadGetData_Hook(uint32_t port, CellPadData* data) {
     int res = PadGetData_Trampoline(port, data);
 
-    if (res == CELL_PAD_OK && data->len > 0) {
+    if (res == CELL_PAD_OK && data->len > 0 && port < CELL_PAD_MAX_PORT_NUM) {
         memcpy(&hostMenu.pad, data, sizeof(CellPadData));
 
-        // The Triangle of the open combo would open the friends menu in the lobby and
-        // switch the weapon in game. The menu thread only sets hostMenu.open later, so
-        // it is hidden from the game until released. Only the exact combo counts.
-        static bool hideTriangle = false;
         uint16_t digital1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL1];
         uint16_t digital2 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2];
-        if (!(digital2 & CELL_PAD_CTRL_TRIANGLE)) {
-            hideTriangle = false;
-        } else if (!hostMenu.open && host_menu_open_combo(digital1, digital2)) {
-            hideTriangle = true;
-        }
-        if (hideTriangle) {
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] &= ~CELL_PAD_CTRL_TRIANGLE;
-        }
+        uint16_t pressed = digital2 & ~lastPadButtons[port];
+        lastPadButtons[port] = digital2;
+        uint16_t hidden = hiddenPadButtons[port] & digital2;
 
-        // Only while open, so the L1 of the open combo never counts as a tab switch. Taps
-        // from every pad count on purpose (unlike the other buttons, which come from the
-        // last port read), so any of the host's controllers can switch tabs and select.
-        if (port < CELL_PAD_MAX_PORT_NUM) {
-            uint16_t buttons =
-                digital2 & (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_R1 | CELL_PAD_CTRL_CROSS);
-            uint16_t pressed = buttons & ~lastPadButtons[port];
-            lastPadButtons[port] = buttons;
-            if (hostMenu.open && pressed) {
-                cellAtomicOr32(&hostMenu.buttonTaps, pressed);
-            }
-        }
-
-        // Hide all buttons except Select and L3 (sprint) from the game while the menu is
-        // open (sticks stay active).
         if (hostMenu.open) {
+            // Only while open, so the open combo never counts as a press in the menu.
+            // Presses from every pad count on purpose (unlike the D-pad, which comes from
+            // the last port read), so any of the host's controllers can use the menu.
+            cellAtomicOr32(&hostMenu.buttonTaps, pressed);
+
+            // Hide all buttons except Select and L3 (sprint) from the game while the menu
+            // is open (sticks stay active).
+            hidden = digital2;
             data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] &=
                 CELL_PAD_CTRL_SELECT | CELL_PAD_CTRL_L3;
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] = 0;
             for (int i = CELL_PAD_BTN_OFFSET_PRESS_RIGHT;
                  i <= CELL_PAD_BTN_OFFSET_PRESS_R2; i++) {
                 data->button[i] = 0;
             }
+        } else if (host_menu_open_combo(digital1, digital2)) {
+            // The Triangle of the open combo would open the friends menu in the lobby and
+            // switch the weapon in game. The menu thread only sets hostMenu.open later.
+            // Only the exact combo counts.
+            hidden |= CELL_PAD_CTRL_TRIANGLE;
         }
+        hiddenPadButtons[port] = hidden;
+        data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] = digital2 & ~hidden;
     }
     return res;
 }

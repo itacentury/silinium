@@ -287,8 +287,8 @@ static void prestige_unlocks() {
 
 /**
  * Starts the close fade right away and keeps the buttons hidden from the game for a fixed
- * 200 ms, a little longer than the fade (ANIM_CLOSE_US), so the pressed one doesn't reach
- * the game while the panel is still on screen.
+ * 200 ms, a little longer than the fade (ANIM_CLOSE_US), so no press reaches the game
+ * while the panel is still on screen. The pad hook hides the ones still held after that.
  */
 static void close_menu() {
     hostMenu.closing = true;
