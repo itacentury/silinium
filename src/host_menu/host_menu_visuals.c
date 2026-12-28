@@ -18,7 +18,8 @@
  * the team colors, and that nothing is drawn for dead players or while the local player
  * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed
  * killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches clients
- * other than the host, and the eye height without a model.
+ * other than the host, the eye height without a model, and that tomahawks on the ground
+ * are left out.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -60,6 +61,8 @@
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
 #define CENTITY_FLAGS(cent) (*(int*)((cent) + T5_CEntityFlagsOffset))
 #define CENTITY_CLIENT_FLAGS(cent) (*(int*)((cent) + T5_CEntityClientFlagsOffset))
+#define CENTITY_TRAJECTORY_TYPE(cent) \
+    (*(uint8_t*)((cent) + T5_CEntityTrajectoryTypeOffset))
 /** 0 without owner and team, which is also client 0 without a team. */
 #define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
 #define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
@@ -113,6 +116,7 @@
 #define CLAYMORE_WEAPON "claymore_mp"
 #define C4_WEAPON "satchel_charge_mp"
 #define VALKYRIE_WEAPON "m220_tow_mp"
+#define HATCHET_WEAPON "hatchet_mp"
 // What sets off a claymore: scr_weaponobject_radius and scr_weaponobject_coneangle in the
 // PC _weaponobjects.gsc. The host can change them.
 #define CLAYMORE_RADIUS 192.0f
@@ -1146,10 +1150,17 @@ static bool is_own_valkyrie(int cent) {
            is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON);
 }
 
+/** It lies there until someone picks it up, so its icon would never go away. */
+static bool is_landed_tomahawk(int cent) {
+    return CENTITY_TYPE(cent) == T5_EntityTypeMissile &&
+           CENTITY_TRAJECTORY_TYPE(cent) == T5_TrajectoryStationary &&
+           is_weapon_named(CENTITY_WEAPON(cent), HATCHET_WEAPON);
+}
+
 /** For everything in the snapshot that isn't a player. */
 static void draw_entity_visuals(int cent) {
     if ((CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) || !is_entity_shown(cent) ||
-        is_own_valkyrie(cent)) {
+        is_own_valkyrie(cent) || is_landed_tomahawk(cent)) {
         return;
     }
     draw_equipment(cent);

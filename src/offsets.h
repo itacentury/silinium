@@ -950,6 +950,8 @@
 #define T5_CEntityFlagsOffset 0x1E0       // int eFlags
 #define T5_EntityFlagNoDraw 0x20          // missiles with it aren't drawn (0x10216C)
 #define T5_CEntityClientFlagsOffset 0x1E4 // int, bits 0 - 15 are the script's setclientflag (0x31F008)
+#define T5_CEntityTrajectoryTypeOffset 0x1E8 // uint8_t pos.trType, how it moves (unverified on the console)
+#define T5_TrajectoryStationary 0         // G_SetOrigin (0x36F4E8), also for a landed missile (0x2F708C)
 #define T5_CEntityOwnerTeamOffset 0x2B3   // uint8_t, owner's client number << 2 | team: setowner (0x322300), setteam
                                           // (0x321F34) and the launch of a missile (0x2F9000), which sets owner 0 with the
                                           // team if no player fired it. setowner keeps the team bits as they are.
