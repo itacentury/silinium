@@ -10,8 +10,6 @@ Silinium is a PS3 module (PRX/SPRX) for Call of Duty: Black Ops 1 (game version 
 
 See @docs/code-style.md for code style and convention rules (applies on every machine). It also holds rules that crash the game when broken (threads, r2 in hooks).
 
-Markdown files are written without hard line wraps: one line per paragraph or list item, the editor wraps them. This applies to every Markdown file, this one included.
-
 ## Commands
 
 `SCE_PS3_ROOT` must point to the PS3 SDK.

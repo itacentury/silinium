@@ -1,12 +1,7 @@
 # Script loading and checksums
 
 > [!IMPORTANT]
-> The section [Original write-up by iMCSx](#original-write-up-by-imcsx) was written by
-> **[iMCSx](https://github.com/iMCSx)**, not by the Silinium authors. It comes from the
-> [README](https://github.com/iMCSx/T5GSCLoader/blob/750ecd0a6b9ca1ad58902ba0404cb83443c6d7a2/README.md)
-> of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader), which Silinium is a fork of, and is kept
-> word for word (only the heading levels differ). "I" is iMCSx, and the text describes
-> T5GSCLoader, not the current Silinium code.
+> The section [Original write-up by iMCSx](#original-write-up-by-imcsx) was written by **[iMCSx](https://github.com/iMCSx)**, not by the Silinium authors. It comes from the [README](https://github.com/iMCSx/T5GSCLoader/blob/750ecd0a6b9ca1ad58902ba0404cb83443c6d7a2/README.md) of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader), which Silinium is a fork of, and is kept word for word (only the heading levels differ). "I" is iMCSx, and the text describes T5GSCLoader, not the current Silinium code.
 
 ## What Silinium does differently
 

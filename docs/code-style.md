@@ -82,3 +82,7 @@ Applies to the example mods under `tmp/`.
 - Functions and fields are `camelCase` (`onPlayerConnect`, `player.clientId`); stock names stay as they are.
 - Folder and file names in a mod are lowercase: the game requests scripts by their canonical name and the PS3 HDD is case-sensitive. The mod folder's own name comes from the `.mod` file and may have capitals.
 - A script that replaces a stock one starts with a comment naming the replaced script and who calls it.
+
+## Markdown
+
+- Files are written without hard line wraps: one line per paragraph or list item, the editor wraps them. This applies to every Markdown file except iMCSx's text in `docs/script-loading.md`, which stays unchanged.
