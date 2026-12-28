@@ -548,10 +548,6 @@
 #define T5_MaxReliableCommands 128
 #define T5_ServerCommandSize 0x400
 #define T5_MaxConfigstrings 0xAC2 // "d <index> <value>": CL_CGameNeedsServerCommand calls Com_Error above 0xAC1
-// Dvars the host sets through configstrings: 150 names, the value of each is 0x96 further. The handler of "d" (0x1646F0)
-// sets all of them up to the first empty name, whatever the dvar.
-#define T5_DvarNameConfigstrings 0x17
-#define T5_DvarConfigstringCount 0x96
 // (localClientNum?, msg_t* msg), OOB handler for "v" (0x1E1780), "vt" (0x1E04E8) and "relay", called by
 // CL_ConnectionlessPacket (0x1CC320) at 0x1CC3C0 with the packet tokenized in T5_CmdArgsSlot. "relay <n>" uses
 // strtol(argv1) unchecked as party member index (party + 0x1210 + n * 0x220, then 0x1E13C8 reads
@@ -661,6 +657,14 @@
 // Dvar_DisplayableValue inferred). Which dvar it was and how it got the pointer is unknown, a saved register pointed to
 // pool entry 1811 (bo1-re journal 67).
 #define T5_Dvar_ValueToString 0x4C45D0
+// (dvar_t* dvar, DvarValue value, source), value by value in r4/r5, likely per bo1-re. Every setter ends here, only
+// with bl (a tail call would break r2 in a hook, see docs/code-style.md).
+#define T5_Dvar_SetVariant 0x4C8570
+#define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
+// int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
+// r_stereo3DMode was 1 then, else 0x260
+#define T5_RendererSceneHeight 0x22C7794
+#define T5_RendererSceneHeight2D 0x260
 #define T5_DvarPool 0x18F01B0 // s_dvarPool, dvar_s[T5_DvarPoolSize]
 #define T5_DvarPoolSize 4096
 #define T5_DvarSize 0x70

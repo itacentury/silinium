@@ -26,11 +26,15 @@
  *   position and direction after them reach the physics unchecked too.
  * - "d <index> <value>" (server command): the configstring index is only checked with a
  *   Com_Error above 0xAC1.
- * - "v <name> <value> ..." (server command, setclientdvar) and the dvar configstrings set
- *   any dvar. r_stereo3DMode 1 draws the second eye 750 lines further down (0x7906A0,
+ * - r_stereo3DMode 1: a host can set any dvar of a client, with "v <name> <value> ..."
+ *   (server command, setclientdvar), the dvar configstrings and the systeminfo of the
+ *   gamestate. This one draws the second eye 750 lines further down (0x7906A0,
  *   0x790934), but the buffers are laid out for it only when the renderer starts
  *   (0x739188). A client's RSX stopped with a color address violation at that offset, the
- *   console hung without a PPU exception. That the host set the dvar is inferred.
+ *   console hung without a PPU exception. That the host set the dvar is inferred. All
+ *   ways end in Dvar_SetVariant, which refuses it unless the renderer started in 3D. The
+ *   game's own option sets r_stereo3DOn and restarts the game (inferred from the code), a
+ *   host can only be kept from that in server commands (af_rename_3d_dvars).
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
  *   builds them itself with a pointer of its own memory, the renderer (0x798490) uses the
  *   pointer as is. Sent from another console (chat, player name), the bytes after
@@ -661,30 +665,34 @@ static int af_cmd_arg_number(int arg) {
 }
 
 /**
- * Whether the host may set this dvar: not the ones of the 3D mode (r_stereo3DMode,
- * r_stereo3DOn, ...). Mods set other dvars with setclientdvar. Dvar names ignore case.
+ * Turns every "r_stereo3D..." (dvar names ignore case) in a server command into
+ * "_stereo3D...", a dvar nothing reads. The command still runs: "v" sets its other dvars,
+ * and a dvar configstring keeps its slot, the game stops at the first empty name. The
+ * whole text is searched, so chat with such a name is changed and reported too.
+ *
+ * @return true if anything was renamed
  */
-static bool af_host_dvar_ok(const char* name) {
-    static const char blocked[] = "r_stereo3d";
-    for (int i = 0; blocked[i]; i++) {
-        char c = name[i];
-        if (c >= 'A' && c <= 'Z') {
-            c += 'a' - 'A';
+static bool af_rename_3d_dvars(char* s) {
+    static const char prefix[] = "r_stereo3d";
+    bool renamed = false;
+    for (; *s; s++) {
+        int i = 0;
+        // Ignores case. That a few control characters match as well is harmless.
+        while (prefix[i] && (s[i] | 0x20) == (prefix[i] | 0x20)) {
+            i++;
         }
-        if (c != blocked[i]) {
-            return true;
+        if (!prefix[i]) {
+            *s = '_';
+            renamed = true;
         }
     }
-    return false;
+    return renamed;
 }
 
 /**
  * "d <index> <value>" is run inside CL_CGameNeedsServerCommand, before it returns. The
  * game's own tokenizer calls, in the same order as the game, so argv is what it sees.
  * The game switches on argv(0)[0] alone, so "dxyz" is handled as "d" too.
- *
- * Not covered: a long configstring sent in parts ("x", "y", "z"), which the game joins to
- * a "d" itself, and the configstrings of the gamestate.
  */
 static bool af_configstring_ok(const char* cmd) {
     bool ok = true;
@@ -693,10 +701,7 @@ static bool af_configstring_ok(const char* cmd) {
         Cmd_EndTokenizedString();
         Cmd_TokenizeStringWithLimit(cmd, 3);
         // Compared unsigned by the game, a negative index is too big as well.
-        uint32_t index = (uint32_t)af_cmd_arg_number(1);
-        ok = index < T5_MaxConfigstrings &&
-             (index - T5_DvarNameConfigstrings >= T5_DvarConfigstringCount ||
-              af_host_dvar_ok(af_cmd_argv(2)));
+        ok = (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings;
     }
     Cmd_EndTokenizedString();
 
@@ -771,25 +776,6 @@ static bool af_dyn_ent_ok() {
     return false;
 }
 
-/**
- * "v <name> <value> ..." is run by CG_ServerCommand like "C", see af_weapon_ok. One
- * blocked name drops all of its dvars.
- */
-static bool af_set_dvar_ok() {
-    if (af_cmd_argv(0)[0] != 'v') {
-        return true;
-    }
-
-    int argc = af_args_argc((int)Sys_GetValue(T5_CmdArgsSlot));
-    for (int arg = 1; arg < argc; arg += 2) {
-        if (!af_host_dvar_ok(af_cmd_argv(arg))) {
-            af_report("a server command that sets the 3D mode");
-            return false;
-        }
-    }
-    return true;
-}
-
 int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber) {
     int clc = *(int*)T5_ClientConnection;
     bool checked = false;
@@ -809,6 +795,9 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
             if (af_strip_icons(cmd)) {
                 af_report("a text icon in a server command");
             }
+            if (af_rename_3d_dvars(cmd)) {
+                af_report("a server command that sets the 3D mode");
+            }
 
             // 0 makes CG_ExecuteNewServerCommands go on with the next command.
             if (!af_configstring_ok(cmd)) {
@@ -822,7 +811,7 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
     int res = CL_CGameNeedsServerCommand_Trampoline(localClientNum, serverCommandNumber);
     // On 1 the command is still tokenized for CG_ServerCommand. Returning 0 instead, the
     // caller doesn't end it, so end it here. The game already set the last executed one.
-    if (checked && res && !(af_weapon_ok() && af_dyn_ent_ok() && af_set_dvar_ok())) {
+    if (checked && res && !(af_weapon_ok() && af_dyn_ent_ok())) {
         Cmd_EndTokenizedString();
         return 0;
     }
@@ -1328,6 +1317,21 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
     return "";
 }
 
+/**
+ * Refuses to turn on the 3D mode while the frame buffers are laid out without it, whoever
+ * sets it. Before the renderer starts the height is 0 and the layout still follows the
+ * dvar.
+ */
+void Dvar_SetVariant_Hook(dvar_s* dvar, uint64_t value0, uint64_t value1, int source) {
+    if (dvar && dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode &&
+        (uint32_t)(value0 >> 32) == 1 &&  // value.integer, the first word
+        *(const int*)T5_RendererSceneHeight == T5_RendererSceneHeight2D) {
+        af_report("a change to the 3D mode");
+        return;
+    }
+    Dvar_SetVariant_Trampoline(dvar, value0, value1, source);
+}
+
 bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     if (I_stricmp(cmd, "say") != 0 && I_stricmp(cmd, "say_team") != 0) {
         return true;
@@ -1440,6 +1444,7 @@ int anti_freeze_init() {
     t5nmhi(Party_WriteMembers);
     t5nmhi(DB_LoadXAssets);
     t5nmhi(Dvar_ValueToString);
+    t5nmhi(Dvar_SetVariant);
 
     sys_lwmutex_attribute_t attr;
     sys_lwmutex_attribute_initialize(attr);
@@ -1459,6 +1464,9 @@ int anti_freeze_init() {
         return res;
     }
     if ((res = cs_hook_install(Netchan_Process, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
+    if ((res = cs_hook_install(Dvar_SetVariant, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     // The text filter reads material pointers and the string dvar check value pointers
