@@ -16,9 +16,6 @@ static ScriptField scriptFields[SCRIPT_FIELD_COUNT] = {
     [SCRIPT_FIELD_CAC_INITIALIZED] = {"cac_initialized"},
     [SCRIPT_FIELD_CAC_BODY_TYPE] = {"cac_body_type"},
     [SCRIPT_FIELD_MAX_PLAYER_COUNT] = {"maxPlayerCount"},
-#ifdef SILINIUM_DEBUG
-    [SCRIPT_FIELD_PERS] = {"pers"},
-#endif
 };
 
 static ScriptField* find_script_field(unsigned int inst, const char* str) {

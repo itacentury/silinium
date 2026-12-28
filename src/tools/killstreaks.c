@@ -4,6 +4,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "host_menu/host_menu.h"
@@ -47,14 +49,10 @@ static unsigned int variable_object(unsigned int variable) {
                : 0;
 }
 
-/** The array self.pers, 0 before the first spawn. */
-static unsigned int pers_array(int clientNum) {
-    unsigned int name = script_field_name(SCRIPT_FIELD_PERS);
-    unsigned int object =
-        FindEntityId(SCRIPTINSTANCE_SERVER, clientNum, CLASS_NUM_ENTITY, 0);
-    return name && object
-               ? variable_object(FindVariable(SCRIPTINSTANCE_SERVER, object, name))
-               : 0;
+/** The array self.pers, 0 if there is none. */
+static unsigned int pers_array(void* ent) {
+    int gclient = ENT_CLIENT(ent);
+    return gclient ? *(uint16_t*)(gclient + T5_GClientPersOffset) : 0;
 }
 
 static const char* killstreak_weapon_name(const char* killstreak) {
@@ -131,14 +129,21 @@ void killstreaks_client_frame(void* ent) {
         return;
     }
     PlayerKillstreaks* player = &killstreaks[clientNum];
-    unsigned int pers = pers_array(clientNum);
+    unsigned int pers = pers_array(ent);
     if (!pers) {
         player->kills = 0;
         player->earnedCount = 0;
         return;
     }
+    int lastKills = player->kills;
+    int lastEarnedCount = player->earnedCount;
     player->kills = read_kills(pers);
     read_earned(pers, player);
+    if (player->kills != lastKills || player->earnedCount != lastEarnedCount) {
+        printf(T5INFO "Client %d: killstreak %d, %d earned, next weapon %d.", clientNum,
+               player->kills, player->earnedCount,
+               player->earnedCount ? player->earned[0] : 0);
+    }
 }
 
 const PlayerKillstreaks* killstreaks_of(int clientNum) {

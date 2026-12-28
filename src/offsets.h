@@ -938,6 +938,9 @@
 // (weapon field table).
 #define T5_WeaponVariantNameOffset 0x0      // const char*
 #define T5_WeaponVariantDpadIconOffset 0x94 // Material*
+// self.pers is no script variable of the player object: the client field table (0xB32AB0) has it as an object field in
+// the gclient, uint16_t id of the array, 0 if there is none (getter at 0x356378). ClientConnect (0x2C3094) sets it.
+#define T5_GClientPersOffset 0x270C
 // Array elements are variables of the array object: a string key is its string id, an integer key i is
 // (i + 0x800000) & 0xFFFFFF (0x5BD37C).
 #define T5_ArrayIndexBase 0x800000
