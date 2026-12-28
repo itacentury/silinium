@@ -84,6 +84,11 @@
 #define WEAPON_EXPLOSION_DAMAGE(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefExplosionDamageOffset))
 
+#define WEAPON_EXPLOSION_OUTER_DAMAGE(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefExplosionOuterDamageOffset))
+#define WEAPON_DAMAGE_CONE_ANGLE(weaponDef) \
+    (*(float*)((weaponDef) + T5_WeaponDefDamageConeAngleOffset))
+
 /** The d-pad icon: the kill icon of a killstreak often shows something else. */
 #define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
 #define VARIANT_DPAD_ICON_RATIO(variant) \
@@ -114,6 +119,7 @@
 #define RANGE_SHOW_DISTANCE 800.0f  ///< up to which the range of explosives is drawn
 #define RANGE_HEIGHT 2.0f           ///< above the origin of the explosive
 #define RANGE_STEP_DEGREES 15.0f
+#define FULL_HEALTH 100  ///< what the lethal range is for
 // How far a player may look past the viewer and still aim at them: a fixed part for the
 // body and a share of the distance.
 #define AIM_TOLERANCE 40.0f
@@ -814,25 +820,40 @@ static void draw_range(const float* center, float yaw, float halfAngle, float ra
     }
 }
 
-/** Where a claymore is set off, or where C4 does damage: only its owner sets it off. */
+/** Up to where an explosion kills a player with full health, 0 if it never does. */
+static float lethal_radius(int weaponDef) {
+    float radius = WEAPON_EXPLOSION_RADIUS(weaponDef);
+    int inner = WEAPON_EXPLOSION_DAMAGE(weaponDef);
+    int outer = WEAPON_EXPLOSION_OUTER_DAMAGE(weaponDef);
+    if (inner < FULL_HEALTH) {
+        return 0;
+    }
+    return outer >= FULL_HEALTH ? radius
+                                : radius * (inner - FULL_HEALTH) / (inner - outer);
+}
+
+/**
+ * In the color of the side where a claymore is set off, or where C4 does damage: only its
+ * owner sets it off. In yellow where they kill.
+ */
 static void draw_explosive_range(int cent) {
     int weapon = CENTITY_WEAPON(cent);
-    int variant = weapon_variant(weapon);
-    const char* name = variant ? WEAPON_VARIANT_NAME(variant) : 0;
+    bool claymore = is_weapon_named(weapon, CLAYMORE_WEAPON);
+    int weaponDef = weapon_def(weapon);
     const float* origin = CENTITY_ORIGIN(cent);
-    if (!name || view_distance(origin) > RANGE_SHOW_DISTANCE) {
+    if ((!claymore && !is_weapon_named(weapon, C4_WEAPON)) || !weaponDef ||
+        view_distance(origin) > RANGE_SHOW_DISTANCE) {
         return;
     }
     float center[3] = {origin[0], origin[1], origin[2] + RANGE_HEIGHT};
-    if (strcmp(name, CLAYMORE_WEAPON) == 0) {
-        draw_range(center, CENTITY_ANGLES(cent)[1], CLAYMORE_HALF_ANGLE, CLAYMORE_RADIUS,
-                   entity_color(cent));
-    } else if (strcmp(name, C4_WEAPON) == 0) {
-        int weaponDef = weapon_def(weapon);
-        int radius = weaponDef ? WEAPON_EXPLOSION_RADIUS(weaponDef) : 0;
-        if (radius > 0) {
-            draw_range(center, 0, 180, radius, entity_color(cent));
-        }
+    float yaw = CENTITY_ANGLES(cent)[1];
+    draw_range(center, yaw, claymore ? CLAYMORE_HALF_ANGLE : 180,
+               claymore ? CLAYMORE_RADIUS : WEAPON_EXPLOSION_RADIUS(weaponDef),
+               entity_color(cent));
+    float lethal = lethal_radius(weaponDef);
+    float cone = WEAPON_DAMAGE_CONE_ANGLE(weaponDef);
+    if (lethal > 0 && cone > 0) {
+        draw_range(center, yaw, cone < 180 ? cone : 180, lethal, warningColor);
     }
 }
 

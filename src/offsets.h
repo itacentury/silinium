@@ -904,7 +904,10 @@
 #define T5_WeaponDefKillIconRatioOffset 0x57C // int, killIconRatio, read by the kill feed at 0x109B88
 // Of the explosion, 0x694 and 0x6A0 in the weapon field table (unverified on the console).
 #define T5_WeaponDefExplosionRadiusOffset 0x5B0 // int, world units
+// The damage falls linearly from the inner one at the center to the outer one at the radius (0x2DA7C4).
 #define T5_WeaponDefExplosionDamageOffset 0x5BC // int, explosionInnerDamage
+#define T5_WeaponDefExplosionOuterDamageOffset 0x5C0 // int
+#define T5_WeaponDefDamageConeAngleOffset 0x5C4 // float, degrees to each side (0x2F88C4), 180 = all around
 #define T5_WeaponIconRatio1To1 0
 #define T5_WeaponIconRatio2To1 1
 #define T5_WeaponIconRatio4To1 2
