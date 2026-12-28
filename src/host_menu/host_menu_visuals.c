@@ -24,6 +24,7 @@
 
 #include <ppu_intrinsics.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "host_menu_internal.h"
 #include "party/friend_party.h"
@@ -65,6 +66,11 @@
 #define VEHICLE_NAME(vehicleDef) ((const char*)((vehicleDef) + T5_VehicleDefNameOffset))
 #define VEHICLE_COMPASS_ICON(vehicleDef) \
     (*(void**)((vehicleDef) + T5_VehicleDefCompassIconOffset))
+#define CENTITY_MODEL(cent) (*(uint16_t*)((cent) + T5_CEntityModelOffset))
+#define VIEWER_MODEL(i)                                                \
+    (*(int*)(*(int*)T5_CgsArray + viewer.localClientNum * T5_CgsSize + \
+             T5_CgsModelsOffset + (i) * sizeof(int)))
+#define XMODEL_NAME(model) (*(const char**)((model) + T5_XModelNameOffset))
 #define SNAP_NUM_ENTITIES(snap) (*(int*)((snap) + T5_SnapNumEntitiesOffset))
 #define SNAP_ENTITY_NUMBER(snap, i) \
     (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
@@ -77,6 +83,9 @@
 #define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
 #define VARIANT_DPAD_ICON_RATIO(variant) \
     (*(int*)((variant) + T5_WeaponVariantDpadIconRatioOffset))
+
+/** How the crate models of the PC _supplydrop.gsc start (from memory, unverified). */
+#define CARE_PACKAGE_MODEL "mp_supplydrop"
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -557,6 +566,18 @@ static void draw_equipment(int cent) {
     }
 }
 
+/** The crate is a script_model, only its model tells what it is. */
+static bool is_care_package(int cent) {
+    int index = CENTITY_MODEL(cent);
+    if (CENTITY_TYPE(cent) != T5_EntityTypeScriptMover || index <= 0 ||
+        index >= T5_CgsModelCount || !*(int*)T5_CgsArray) {
+        return false;
+    }
+    int model = VIEWER_MODEL(index);
+    const char* name = model ? XMODEL_NAME(model) : 0;
+    return name && strncmp(name, CARE_PACKAGE_MODEL, sizeof(CARE_PACKAGE_MODEL) - 1) == 0;
+}
+
 static void draw_deployed_killstreak(int cent) {
     switch (CENTITY_TYPE(cent)) {
         case T5_EntityTypeTurret:
@@ -569,6 +590,11 @@ static void draw_deployed_killstreak(int cent) {
         case T5_EntityTypeActor:
             // The only actors in multiplayer.
             draw_named_entity(cent, "Dog");
+            break;
+        case T5_EntityTypeScriptMover:
+            if (is_care_package(cent)) {
+                draw_named_entity(cent, "Care Package");
+            }
             break;
     }
 }

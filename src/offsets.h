@@ -948,6 +948,14 @@
 #define T5_VehicleDefCount 0x140C8E4 // int
 #define T5_VehicleDefNameOffset 0x0           // char[64], the vehicle file (0x111434)
 #define T5_VehicleDefCompassIconOffset 0x1C60 // Material*
+// XModel* of a script_model: *T5_CgsArray + localClientNum * T5_CgsSize + T5_CgsModelsOffset + index * 4 (0x100D40). The
+// index comes from G_ModelIndex, which knows 512 models (0x37011C).
+#define T5_CEntityModelOffset 0x29E // uint16_t, the model for the enemies follows at 0x2A4 (setenemymodel)
+#define T5_CgsArray 0xC3DFBC
+#define T5_CgsSize 0x32D0
+#define T5_CgsModelsOffset 0x2AC
+#define T5_CgsModelCount 512
+#define T5_XModelNameOffset 0x0 // const char*, as in the IW engines
 // self.pers is no script variable of the player object: the client field table (0xB32AB0) has it as an object field in
 // the gclient, uint16_t id of the array, 0 if there is none (getter at 0x356378). ClientConnect (0x2C3094) sets it.
 #define T5_GClientPersOffset 0x270C
