@@ -118,26 +118,67 @@ static float dot_product(const float* a, const float* b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-/** The game's own projection (CG_DrawOverheadNames), false behind the camera. */
-static bool world_to_screen(const float* position, ScreenPoint* out) {
+/** Camera space of the game's projection: forward (the depth), left and up. */
+static void world_to_view(const float* position, float* view) {
     const float* origin = CG_VIEW_ORIGIN;
     float offset[3] = {position[0] - origin[0], position[1] - origin[1],
                        position[2] - origin[2]};
-    float depth = dot_product(offset, CG_VIEW_AXIS(0));
-    float scaleX = CG_TAN_HALF_FOV_X * depth;
-    float scaleY = CG_TAN_HALF_FOV_Y * depth;
-    if (depth < NEAR_DISTANCE || scaleX <= 0 || scaleY <= 0) {
+    for (int i = 0; i < 3; i++) {
+        view[i] = dot_product(offset, CG_VIEW_AXIS(i));
+    }
+}
+
+/** The game's own projection (CG_DrawOverheadNames), false behind the near plane. */
+static bool view_to_screen(const float* view, ScreenPoint* out) {
+    float scaleX = CG_TAN_HALF_FOV_X * view[0];
+    float scaleY = CG_TAN_HALF_FOV_Y * view[0];
+    if (view[0] < NEAR_DISTANCE || scaleX <= 0 || scaleY <= 0) {
         return false;
     }
-    out->x = (1 - dot_product(offset, CG_VIEW_AXIS(1)) / scaleX) * LAYOUT_WIDTH / 2;
-    out->y = (1 - dot_product(offset, CG_VIEW_AXIS(2)) / scaleY) * LAYOUT_HEIGHT / 2;
+    out->x = (1 - view[1] / scaleX) * LAYOUT_WIDTH / 2;
+    out->y = (1 - view[2] / scaleY) * LAYOUT_HEIGHT / 2;
     return true;
+}
+
+static bool world_to_screen(const float* position, ScreenPoint* out) {
+    float view[3];
+    world_to_view(position, view);
+    return view_to_screen(view, out);
 }
 
 /** world_to_screen of the point `height` above position. */
 static bool world_to_screen_above(const float* position, float height, ScreenPoint* out) {
     float raised[3] = {position[0], position[1], position[2] + height};
     return world_to_screen(raised, out);
+}
+
+/** Moves a point behind the near plane along the line to `other`, onto the plane. */
+static void clip_to_near(float* view, const float* other) {
+    if (view[0] >= NEAR_DISTANCE) {
+        return;
+    }
+    float share = (NEAR_DISTANCE - view[0]) / (other[0] - view[0]);
+    view[0] = NEAR_DISTANCE;  // exact, a rounded depth could miss the plane
+    view[1] += (other[1] - view[1]) * share;
+    view[2] += (other[2] - view[2]) * share;
+}
+
+/** The part of a line in the world that is in front of the camera. */
+static void draw_world_line(const float* from, const float* to, const float* color) {
+    float fromView[3];
+    float toView[3];
+    world_to_view(from, fromView);
+    world_to_view(to, toView);
+    if (fromView[0] < NEAR_DISTANCE && toView[0] < NEAR_DISTANCE) {
+        return;
+    }
+    clip_to_near(fromView, toView);
+    clip_to_near(toView, fromView);
+    ScreenPoint start;
+    ScreenPoint end;
+    if (view_to_screen(fromView, &start) && view_to_screen(toView, &end)) {
+        draw_line(start, end, color);
+    }
 }
 
 static void draw_visual_name(int clientNum, const float* origin) {
@@ -183,18 +224,16 @@ static void draw_visual_weapon(int cent) {
 }
 
 static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {
-    ScreenPoint points[BONE_COUNT];
-    bool visible[BONE_COUNT];
+    float positions[BONE_COUNT][3];
+    bool found[BONE_COUNT];
     for (int i = 0; i < BONE_COUNT; i++) {
-        float position[3];
-        visible[i] = CG_DObjGetWorldTagPos(cent, dobj, tags[i], position) &&
-                     world_to_screen(position, &points[i]);
+        found[i] = CG_DObjGetWorldTagPos(cent, dobj, tags[i], positions[i]);
     }
     for (int i = 0; i < sizeof(boneLines) / sizeof(*boneLines); i++) {
         int from = boneLines[i][0];
         int to = boneLines[i][1];
-        if (visible[from] && visible[to]) {
-            draw_line(points[from], points[to], boneColor);
+        if (found[from] && found[to]) {
+            draw_world_line(positions[from], positions[to], boneColor);
         }
     }
 }
@@ -219,14 +258,12 @@ static void draw_visual_view(int clientNum, const float* head, const float* colo
     for (int i = 0; i < 3; i++) {
         end[i] = head[i] + forward[i] * VIEW_LINE_LENGTH;
     }
-    ScreenPoint from;
-    ScreenPoint to;
-    if (!world_to_screen(head, &from) || !world_to_screen(end, &to)) {
-        return;
+    draw_world_line(head, end, color);
+    ScreenPoint dot;
+    if (world_to_screen(end, &dot)) {
+        draw_shader(dot.x - VIEW_DOT_SIZE / 2, dot.y - VIEW_DOT_SIZE / 2, VIEW_DOT_SIZE,
+                    VIEW_DOT_SIZE, color, whiteMaterial);
     }
-    draw_line(from, to, color);
-    draw_shader(to.x - VIEW_DOT_SIZE / 2, to.y - VIEW_DOT_SIZE / 2, VIEW_DOT_SIZE,
-                VIEW_DOT_SIZE, color, whiteMaterial);
 }
 
 /** Everything placed by the model's bones. */
