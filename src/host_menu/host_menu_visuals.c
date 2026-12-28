@@ -214,6 +214,7 @@ static void init_visuals() {
     t5nmi(CG_DObjGetWorldTagPos);
     t5nmi(R_AddCmdDrawStretchPicRotateXY);
     t5nmi(BG_GetWeaponDef);
+    t5nmi(CG_LocationalTrace);
     t5nmi(AngleVectors);
 }
 
@@ -532,7 +533,14 @@ static void draw_visual_view(int clientNum, const float* head, const float* colo
     }
 }
 
-/** Whether a player looks at the viewer. Walls in between are not considered. */
+/** Whether nothing solid is between two points. Players don't block it. */
+static bool has_line_of_sight(const float* from, const float* to) {
+    uint8_t results[T5_TraceResultsSize] __attribute__((aligned(16))) = {0};
+    CG_LocationalTrace(results, from, to, T5_EntityNumNone, T5_TraceSightMask, 0, 0);
+    return *(float*)(results + T5_TraceFractionOffset) >= 1;
+}
+
+/** Whether a player looks in the direction of the viewer, also through walls. */
 static bool is_aiming_at_viewer(int clientNum, const float* head) {
     const float* eyes = VIEWER_VIEW_ORIGIN;
     float offset[3] = {eyes[0] - head[0], eyes[1] - head[1],
@@ -564,7 +572,8 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
-    if (!teammate && hasHead && is_aiming_at_viewer(clientNum, head)) {
+    if (!teammate && hasHead && is_aiming_at_viewer(clientNum, head) &&
+        has_line_of_sight(head, VIEWER_VIEW_ORIGIN)) {
         color = warningColor;
     }
     if (dobj) {

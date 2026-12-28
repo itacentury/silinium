@@ -911,6 +911,13 @@
 #define T5_WeaponIconRatio1To1 0
 #define T5_WeaponIconRatio2To1 1
 #define T5_WeaponIconRatio4To1 2
+// (results, start, end, passEntityNum, contentMask, 0, 0), name from the IW engines. The game's overhead names check the
+// line of sight with it while they are drawn (0xF5E78), with the mask 0x280B001. The bits 0x2008000 are the players, which
+// the script's bullettrace adds to hit characters (0x1565A8).
+#define T5_CG_LocationalTrace 0x1A1C98
+#define T5_TraceSightMask 0x803001
+#define T5_TraceResultsSize 0x48 // at most, by the stack of 0x156530; aligned to 16 bytes
+#define T5_TraceFractionOffset 0x10 // float, 1 if nothing was hit
 #define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
 // Split screen: the cg_t of all local clients lie behind each other, and T5_CgEntities holds one pointer per local client.
 #define T5_CgSize 0x6B100 // stride of the cg_t at *T5_CgClientInfoBase
