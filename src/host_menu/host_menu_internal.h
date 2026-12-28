@@ -264,6 +264,22 @@ static void draw_status(bool belowBar);
 static bool draw_overlay_bar(bool showPerformance, bool showControls);
 
 #ifdef SILINIUM_DEBUG
+/** Thickness of draw_line in layout units. */
+#define LINE_THICKNESS 1.5f
+
+/** A position on the screen in layout units. */
+typedef struct ScreenPoint {
+    float x;
+    float y;
+} ScreenPoint;
+
+t5nd(void, R_AddCmdDrawStretchPicRotateXY,
+     (float x, float y, float w, float h, float s0, float t0, float s1, float t1,
+      float angle, const float* color, void* material));
+
+// host_menu_draw.c
+static void draw_line(ScreenPoint from, ScreenPoint to, const float* color);
+
 // host_menu_visuals.c
 static void init_visuals();
 static void draw_visuals();

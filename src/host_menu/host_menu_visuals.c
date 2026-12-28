@@ -56,7 +56,6 @@
 #define DECIMETERS_PER_UNIT 0.254f
 
 // Layout units.
-#define LINE_THICKNESS 1.5f
 #define BOX_HEIGHT_PER_HALF_WIDTH 4.5f
 #define NAME_PADDING 2.0f
 #define WEAPON_ICON_WIDTH 45.0f
@@ -107,17 +106,8 @@ static const uint8_t boneLines[][2] = {
     {BONE_KNEE_RIGHT, BONE_ANKLE_RIGHT},
 };
 
-/** A position on the screen in layout units. */
-typedef struct ScreenPoint {
-    float x;
-    float y;
-} ScreenPoint;
-
 t5nd(void*, Com_GetClientDObj, (int entnum, int localClientNum));
 t5nd(int, CG_DObjGetWorldTagPos, (int cent, void* dobj, unsigned int tag, float* out));
-t5nd(void, R_AddCmdDrawStretchPicRotateXY,
-     (float x, float y, float w, float h, float s0, float t0, float s1, float t1,
-      float angle, const float* color, void* material));
 t5nd(int, BG_GetWeaponDef, (unsigned int weapon));
 t5nd(void, AngleVectors, (const float* angles, float* forward, float* right, float* up));
 
@@ -153,48 +143,6 @@ static bool world_to_screen(const float* position, ScreenPoint* out) {
 static bool world_to_screen_above(const float* position, float height, ScreenPoint* out) {
     float raised[3] = {position[0], position[1], position[2] + height};
     return world_to_screen(raised, out);
-}
-
-/**
- * Slope of a line in degrees, -90..90, clockwise with y pointing down. A polynomial for
- * the arc tangent (error below 0.001 degrees), because libm isn't linked.
- */
-static float line_angle(float dx, float dy) {
-    float width = dx < 0 ? -dx : dx;
-    float height = dy < 0 ? -dy : dy;
-    bool steep = height > width;
-    float longer = steep ? height : width;
-    if (longer <= 0) {
-        return 0;
-    }
-    float t = (steep ? width : height) / longer;
-    float t2 = t * t;
-    float radians =
-        t * (0.99997726f +
-             t2 * (-0.33262347f +
-                   t2 * (0.19354346f +
-                         t2 * (-0.11643287f + t2 * (0.05265332f - 0.01172120f * t2)))));
-    float degrees = radians * 57.29578f;
-    if (steep) {
-        degrees = 90 - degrees;
-    }
-    return (dx < 0) != (dy < 0) ? -degrees : degrees;
-}
-
-/**
- * A white rectangle turned onto the line. Length and angle are measured in layout units:
- * their pixels are square, like those the backend turns it in, the buffer's at 1080p are
- * not (see T5_R_AddCmdDrawStretchPicRotateXY). Ignores the reveal band.
- */
-static void draw_line(ScreenPoint from, ScreenPoint to, const float* color) {
-    float dx = to.x - from.x;
-    float dy = to.y - from.y;
-    float length = __fsqrts(dx * dx + dy * dy);
-    float x = (from.x + to.x - length) / 2;
-    float y = (from.y + to.y - LINE_THICKNESS) / 2;
-    R_AddCmdDrawStretchPicRotateXY(x * displayScaleX, y * displayScaleY,
-                                   length * displayScaleX, LINE_THICKNESS * displayScaleY,
-                                   0, 0, 1, 1, line_angle(dx, dy), color, whiteMaterial);
 }
 
 static void draw_visual_name(int clientNum, const float* origin) {
