@@ -61,10 +61,11 @@ typedef struct HostMenuOption {
 } HostMenuOption;
 
 #ifdef SILINIUM_DEBUG
-/** Whose visuals draw_visuals shows. */
+/** What draw_visuals shows. */
 typedef struct HostMenuVisuals {
     bool enemies;
     bool teammates;
+    bool equipment;  ///< of both teams, grenades and projectiles included
 } HostMenuVisuals;
 #endif
 

@@ -1,8 +1,9 @@
 /**
  * @file host_menu_visuals.c
- * @brief Player visuals of the DEBUG tab: names, bones, boxes, weapons and lines.
+ * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons and lines of players, and
+ *        equipment.
  *
- * Debug builds only. Draws the players of the current snapshot over the game, from the
+ * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
  * it is client side and reads only what the server sent. Sizes and colors follow the
@@ -14,7 +15,7 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p.
+ * is dead. Unverified: 480p and 576p, and the equipment.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -47,6 +48,11 @@
 #define CENTITY_ORIGIN(cent) ((const float*)((cent) + T5_CEntityOriginOffset))
 #define CENTITY_TYPE(cent) (*(uint16_t*)((cent) + T5_CEntityTypeOffset))
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
+#define CENTITY_FLAGS(cent) (*(int*)((cent) + T5_CEntityFlagsOffset))
+#define CENTITY_CLIENT_FLAGS(cent) (*(int*)((cent) + T5_CEntityClientFlagsOffset))
+/** 0 without owner and team, which is also client 0 without a team. */
+#define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
+#define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
 #define SNAP_NUM_ENTITIES(snap) (*(int*)((snap) + T5_SnapNumEntitiesOffset))
 #define SNAP_ENTITY_NUMBER(snap, i) \
     (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
@@ -381,6 +387,65 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     draw_visual_name(clientNum, origin, hasHead ? head : 0);
 }
 
+/** Green for equipment of the viewer and their team, red for all other. */
+static const float* equipment_color(int cent) {
+    int owner = CENTITY_OWNER(cent);
+    bool friendly =
+        owner == VIEWER_CLIENTNUM ||
+        (owner < HOST_MENU_MAX_CLIENTS && friend_party_is_teammate(viewer.cg, owner));
+    return friendly ? teammateColor : enemyColor;
+}
+
+/** The weapon's icon below the entity and the distance below that. */
+static void draw_entity_weapon(int cent, int weapon, const float* color) {
+    const float* origin = CENTITY_ORIGIN(cent);
+    ScreenPoint point;
+    if (!world_to_screen(origin, &point)) {
+        return;
+    }
+    char distance[16];
+    format_distance(origin, distance, sizeof(distance));
+    float iconHeight = draw_weapon_icon(weapon, point);
+    draw_visual_label(distance, point.x, point.y + iconHeight, color);
+}
+
+/**
+ * The scripts replace the thrown tactical insertion with a script_model, which has no
+ * weapon. Vehicles use the same client flag for something else, but have another type.
+ */
+static bool is_tactical_insertion(int cent) {
+    return CENTITY_TYPE(cent) == T5_EntityTypeScriptMover && CENTITY_OWNER_TEAM(cent) &&
+           (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagTacticalInsertion));
+}
+
+static void draw_tactical_insertion(int cent) {
+    const float* origin = CENTITY_ORIGIN(cent);
+    ScreenPoint point;
+    if (!world_to_screen(origin, &point)) {
+        return;
+    }
+    char distance[16];
+    format_distance(origin, distance, sizeof(distance));
+    char text[32];
+    snprintf(text, sizeof(text), "Tac Insert [%s]", distance);
+    draw_visual_label(text, point.x, point.y, equipment_color(cent));
+}
+
+/** For everything in the snapshot that isn't a player. */
+static void draw_entity_visuals(int cent) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    if (CENTITY_FLAGS(cent) & T5_EntityFlagNoDraw) {
+        return;
+    }
+    if (visuals->equipment) {
+        if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+            draw_entity_weapon(cent, CENTITY_WEAPON(cent), equipment_color(cent));
+        } else if (is_tactical_insertion(cent)) {
+            draw_tactical_insertion(cent);
+        }
+    }
+}
+
 /** False while the player has no match to draw. */
 static bool set_viewer(int localClientNum) {
     // cl_ingame turns true during the loading screen, before cg is set.
@@ -401,7 +466,9 @@ static bool set_viewer(int localClientNum) {
 
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
+    bool players = visuals->enemies || visuals->teammates;
+    bool entities = visuals->equipment;
+    if ((!players && !entities) || !set_viewer(localClientNum)) {
         return;
     }
 
@@ -418,8 +485,13 @@ static void draw_visuals(int localClientNum) {
     int count = SNAP_NUM_ENTITIES(snap);
     for (int i = 0; i < count && i < SNAP_MAX_ENTITIES; i++) {
         int number = SNAP_ENTITY_NUMBER(snap, i);
-        if (number >= 0 && number < HOST_MENU_MAX_CLIENTS) {
+        if (number < 0 || number >= T5_EntityNumNone) {
+            continue;
+        }
+        if (number < HOST_MENU_MAX_CLIENTS) {
             draw_player_visuals(number, tags);
+        } else if (entities) {
+            draw_entity_visuals(VIEWER_ENTITY(number));
         }
     }
 }
