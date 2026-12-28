@@ -65,6 +65,8 @@
 #define VARIANT_NAME(variant) (*(const char**)((variant) + T5_WeaponVariantNameOffset))
 /** The d-pad icon: the kill icon of a killstreak often shows something else. */
 #define VARIANT_DPAD_ICON(variant) (*(void**)((variant) + T5_WeaponVariantDpadIconOffset))
+#define VARIANT_DPAD_ICON_RATIO(variant) \
+    (*(int*)((variant) + T5_WeaponVariantDpadIconRatioOffset))
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -89,7 +91,7 @@
 #define NAME_PADDING 2.0f
 #define WEAPON_ICON_WIDTH 45.0f   ///< of a 2:1 or 4:1 icon
 #define WEAPON_ICON_HEIGHT 22.5f  ///< of a 1:1 or 2:1 icon
-#define KILLSTREAK_ICON_SIZE 18.0f
+#define KILLSTREAK_ICON_HEIGHT 18.0f
 #define VIEW_DOT_SIZE 6.0f
 
 static const float enemyColor[4] = {1, 0, 0, 1};
@@ -246,23 +248,38 @@ static void draw_visual_label(const char* text, float centerX, float top,
                     SMALL_TEXT_PX, color);
 }
 
+static float killstreak_icon_width(int variant) {
+    switch (VARIANT_DPAD_ICON_RATIO(variant)) {
+        case T5_WeaponIconRatio2To1:
+            return 2 * KILLSTREAK_ICON_HEIGHT;
+        case T5_WeaponIconRatio4To1:
+            return 4 * KILLSTREAK_ICON_HEIGHT;
+        default:
+            return KILLSTREAK_ICON_HEIGHT;
+    }
+}
+
 /** The earned killstreaks in a row that ends at bottom, the next one to use on the left.
  */
 static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float centerX,
                                     float bottom) {
-    void* icons[KILLSTREAKS_EARNED_MAX];
+    int variants[KILLSTREAKS_EARNED_MAX];
     int count = 0;
+    float rowWidth = 0;
     for (int i = 0; i < killstreaks->earnedCount && i < KILLSTREAKS_EARNED_MAX; i++) {
         // The copy may be from the previous map, whose weapons had other indices.
         int variant = killstreaks_weapon_variant(killstreaks->earned[i]);
         if (variant && VARIANT_DPAD_ICON(variant)) {
-            icons[count++] = VARIANT_DPAD_ICON(variant);
+            variants[count++] = variant;
+            rowWidth += killstreak_icon_width(variant);
         }
     }
-    float left = centerX - count * KILLSTREAK_ICON_SIZE / 2;
+    float left = centerX - rowWidth / 2;
     for (int i = 0; i < count; i++) {
-        draw_shader(left + i * KILLSTREAK_ICON_SIZE, bottom - KILLSTREAK_ICON_SIZE,
-                    KILLSTREAK_ICON_SIZE, KILLSTREAK_ICON_SIZE, white, icons[i]);
+        float width = killstreak_icon_width(variants[i]);
+        draw_shader(left, bottom - KILLSTREAK_ICON_HEIGHT, width, KILLSTREAK_ICON_HEIGHT,
+                    white, VARIANT_DPAD_ICON(variants[i]));
+        left += width;
     }
 }
 

@@ -935,6 +935,8 @@
 // (weapon field table).
 #define T5_WeaponVariantNameOffset 0x0      // const char*
 #define T5_WeaponVariantDpadIconOffset 0x94 // Material*
+// int, dpadIconRatio: T5_WeaponIconRatio*, all icon ratios share the names at 0xB59E9C (1:1, 2:1, 4:1)
+#define T5_WeaponVariantDpadIconRatioOffset 0x98
 // self.pers is no script variable of the player object: the client field table (0xB32AB0) has it as an object field in
 // the gclient, uint16_t id of the array, 0 if there is none (getter at 0x356378). ClientConnect (0x2C3094) sets it.
 #define T5_GClientPersOffset 0x270C
