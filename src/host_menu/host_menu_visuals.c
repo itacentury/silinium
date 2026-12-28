@@ -16,7 +16,8 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the arrows, the equipment and all killstreaks.
+ * is dead. Unverified: 480p and 576p, the arrows, the warnings, the
+ * equipment and all killstreaks.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -96,6 +97,11 @@
 #define BOX_HALF_WIDTH 15.5f
 #define WEAPON_DROP 15.0f  ///< weapon icon below the origin
 #define VIEW_LINE_LENGTH 100.0f
+// How far a player may look past the viewer and still aim at them: a fixed part for the
+// body and a share of the distance.
+#define AIM_TOLERANCE 40.0f
+#define AIM_TOLERANCE_SHARE 0.05f
+#define AIM_BELOW_EYES 20.0f
 /**
  * Standing eye height above the origin, from the IW engines (unverified). Without a
  * model.
@@ -116,6 +122,7 @@
 
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
+static const float warningColor[4] = {1, 1, 0, 1};
 static const float boneColor[4] = {1, 1, 1, 0.75f};
 static const float nameBackground[4] = {0, 0, 0, 0.5f};
 
@@ -469,6 +476,22 @@ static void draw_visual_view(int clientNum, const float* head, const float* colo
     }
 }
 
+/** Whether a player looks at the viewer. Walls in between are not considered. */
+static bool is_aiming_at_viewer(int clientNum, const float* head) {
+    const float* eyes = VIEWER_VIEW_ORIGIN;
+    float offset[3] = {eyes[0] - head[0], eyes[1] - head[1],
+                       eyes[2] - AIM_BELOW_EYES - head[2]};
+    float forward[3];
+    AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
+    float along = dot_product(offset, forward);
+    if (along <= 0) {
+        return false;
+    }
+    float distanceSquared = dot_product(offset, offset);
+    float tolerance = AIM_TOLERANCE + AIM_TOLERANCE_SHARE * __fsqrts(distanceSquared);
+    return distanceSquared - along * along < tolerance * tolerance;
+}
+
 static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     int cent = VIEWER_ENTITY(clientNum);
@@ -485,6 +508,9 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
+    if (!teammate && hasHead && is_aiming_at_viewer(clientNum, head)) {
+        color = warningColor;
+    }
     if (dobj) {
         draw_visual_bones(cent, dobj, tags);
     }
