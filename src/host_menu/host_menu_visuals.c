@@ -67,7 +67,7 @@
 #define VIEW_DOT_SIZE 6.0f
 
 static const float enemyColor[4] = {1, 0, 0, 1};
-static const float friendColor[4] = {0, 1, 0, 1};
+static const float teammateColor[4] = {0, 1, 0, 1};
 static const float boneColor[4] = {1, 1, 1, 0.75f};
 static const float nameBackground[4] = {0, 0, 0, 0.5f};
 
@@ -318,38 +318,30 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
         CG_CLIENT_SKIP(clientNum) || !*CG_CLIENT_NAME(clientNum)) {
         return;
     }
-    bool friendly = friend_party_is_teammate(clientNum);
-    if (friendly ? !visuals->friends : !visuals->enemies) {
+    bool teammate = friend_party_is_teammate(clientNum);
+    if (teammate ? !visuals->teammates : !visuals->enemies) {
         return;
     }
-    const float* color = friendly ? friendColor : enemyColor;
+    const float* color = teammate ? teammateColor : enemyColor;
     const float* origin = CENTITY_ORIGIN(cent);
-    void* dobj = tags ? Com_GetClientDObj(clientNum, 0) : 0;
+    void* dobj = Com_GetClientDObj(clientNum, 0);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
-    if (visuals->bones && dobj) {
+    if (dobj) {
         draw_visual_bones(cent, dobj, tags);
     }
-    if (visuals->boxes && hasHead) {
+    if (hasHead) {
         draw_visual_box(origin, head[2], color);
-    }
-    if (visuals->viewAngles && hasHead) {
         draw_visual_view(clientNum, head, color);
     }
-    if (visuals->snapLines) {
-        draw_visual_snap_line(origin, color);
-    }
-    if (visuals->weapons) {
-        draw_visual_weapon(cent);
-    }
-    if (visuals->names) {
-        draw_visual_name(clientNum, origin, hasHead ? head : 0);
-    }
+    draw_visual_snap_line(origin, color);
+    draw_visual_weapon(cent);
+    draw_visual_name(clientNum, origin, hasHead ? head : 0);
 }
 
 static void draw_visuals() {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    if (!visuals->enemies && !visuals->friends) {
+    if (!visuals->enemies && !visuals->teammates) {
         return;
     }
     // cl_ingame turns true during the loading screen, before cg is set.
@@ -371,9 +363,7 @@ static void draw_visuals() {
     // SL_GetString always looks up for user 1, whatever is passed (0x5B9A68), and adds no
     // reference if that user already holds one (0x5B8448).
     unsigned int tags[BONE_COUNT];
-    bool needsModel =
-        visuals->names || visuals->bones || visuals->boxes || visuals->viewAngles;
-    for (int i = 0; needsModel && i < BONE_COUNT; i++) {
+    for (int i = 0; i < BONE_COUNT; i++) {
         tags[i] = SL_GetString(boneTags[i], 1, SCRIPTINSTANCE_SERVER);
     }
 
@@ -383,7 +373,7 @@ static void draw_visuals() {
     for (int i = 0; i < count && i < SNAP_MAX_ENTITIES; i++) {
         int number = SNAP_ENTITY_NUMBER(snap, i);
         if (number >= 0 && number < HOST_MENU_MAX_CLIENTS) {
-            draw_player_visuals(number, needsModel ? tags : 0);
+            draw_player_visuals(number, tags);
         }
     }
 }
