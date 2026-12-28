@@ -123,7 +123,10 @@ static bool can_unban_all(int m, bool inGame) {
            host_menu_ban_count() > 0;
 }
 
-/** Set when the menu opens, cleared once every button is up. */
+/**
+ * Set when the menu opens and by Force Host Migration, cleared once every button is up.
+ * The menu ignores the pad until then.
+ */
 static bool waitRelease;
 
 /** Next (+1) or previous (-1) tab, wrapping around. */

@@ -314,8 +314,9 @@ static void end_game() {
     hostMenu.endGamePending = true;
 }
 
+/** A held Cross would press it again and report the vote it just started as running. */
 static void force_migration() {
-    close_menu();
+    waitRelease = true;
     hostMenu.forceMigrationPending = true;
 }
 
