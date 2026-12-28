@@ -146,6 +146,11 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   (`init_hooks()` or `host_menu_init()`).
 - Test-only code, such as host menu options to check a UI change (DEBUG tab), goes behind
   `#ifdef SILINIUM_DEBUG`, so release builds and their page budget stay unchanged.
+- A CTR hook's prehook (`cshook.c`) saves r2 in the TOC save slot (`0x28(r1)`) of the
+  frame it is entered with. If game code the module calls reaches a hooked function
+  through tail calls, that is the module's frame: the saved TOC is lost and r2 points at
+  the game's TOC after the call. Restore r2 like `start_host_migration` in `keep_host.c`
+  (`Party_StartHostMigration` tail-calls into `Party_SendNomination`).
 - Code patches always go through `InstructionPatch` / `apply_instruction_patch`,
   which checks the original instruction first.
 - Folder and file names inside a mod must be lowercase (the game requests canonical
@@ -168,8 +173,8 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   3 pages, and No Forfeit the text segment, so about 116 kB should be free now (not
   measured). `build.py` fails the build above `MAX_MODULE_PAGES` (7) pages in total.
   With Keep Host, Force Host Migration and the Anti-Freeze fragment check the release build
-  has 0x225F8 bytes of text in 3 pages (`segment 0`, 0x25F8 past the second page) and
-  0x2138C bytes of data in 3 pages (`segment 1`), so
+  has 0x22628 bytes of text in 3 pages (`segment 0`, 0x2628 past the second page) and
+  0x2139C bytes of data in 3 pages (`segment 1`), so
   6 of 7 pages are used: one more page in either segment is the last that `build.py`
   accepts. Compare its `segment` lines before and after a change. The linker keeps
   unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
