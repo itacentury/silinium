@@ -174,9 +174,10 @@ checksums; mostly iMCSx's original T5GSCLoader text, keep that part unchanged).
   `MAX_MODULE_PAGES` (7) pages in total and warns above `EXPECTED_PAGES`. The release
   build has 0x1FAA0 bytes of text in 2 pages (`segment 0`, only 0x560 = 1376 bytes left)
   and 0x18654 bytes of data in 2 pages (`segment 1`), so 4 of 7 pages are used.
-  A slot of the hook tables
-  (`MAX_HOOKS_FUNCTIONS`) takes 88 bytes of text. Compare the `segment` lines of
-  `build.py` before and after a change. The linker keeps
-  unused functions, and a libc function not used before gets linked in (`strstr` added about 700 bytes).
+  A slot of the hook tables (`MAX_HOOKS_FUNCTIONS`) takes 88 bytes of text. Files whose
+  code rarely runs go into `SIZE_OPTIMIZED` in `build.py` (`-Os` in release builds), new
+  files get `-O2` by default. Compare the `segment` lines of `build.py` before and after a
+  change. The linker keeps unused functions, and a libc function not used before gets
+  linked in (`strstr` added about 700 bytes).
   The debug build (`-O1 -g`) has 0x20700 bytes of text, 3 pages;
   `-O0` needed 4 code pages and hit the limit. `-g` adds no pages, debug info is not loaded.
