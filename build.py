@@ -88,6 +88,7 @@ SIZE_OPTIMIZED = {
     "tools/performance.c",
     "tools/player_stats.c",
     "tools/stats_file.c",
+    "utils.c",
 }
 # The linker drops what nothing references, mostly the descriptors of functions whose address is
 # never taken.
