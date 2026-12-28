@@ -36,10 +36,11 @@
  *   (seen on a host: length about -9, the server thread faulted in memcpy). An index of
  *   128..255 sets bits past the 128-bit received mask, and the reassembly writes 4 bytes
  *   more than it checks against the message size.
- * - String dvars: a host froze while a client spammed chat with text icons, in a menu's
- *   dvarInt, at va("%s") in Dvar_ValueToString (0x4C45D0): a string dvar's value pointed
- *   to unmapped memory. Which dvar and how it got there is unknown. Such a value is read
- *   as "" and logged with the dvar's name.
+ * - String dvars (no known attack): a host froze while a client spammed chat with text
+ *   icons, in a menu expression (dvarInt, inferred) at va("%s") in 0x4C45D0
+ *   (Dvar_ValueToString, likely per bo1-re): a string dvar's value pointed to unmapped
+ *   memory. Which dvar and how it got there is unknown. Such a value is read as "" and
+ *   logged with the dvar's name. Code that reads the value directly isn't covered.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -1315,8 +1316,9 @@ int anti_freeze_init() {
     if ((res = cs_hook_install(Netchan_Process, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    // The text filter reads material pointers with sys_dbg_process_read. Without it every
-    // icon would fail the check and be stripped, button prompts included.
+    // The text filter reads material pointers and the string dvar check value pointers
+    // with sys_dbg_process_read. Without it every icon would fail the check and be
+    // stripped, button prompts included, and every string dvar would read as "".
     if (af_debug_read_works()) {
         if ((res = cs_hook_install(AddBaseDrawTextCmd, CS_HOOK_TYPE_CTR)) < 0) {
             return res;

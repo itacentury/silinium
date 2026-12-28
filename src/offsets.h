@@ -624,10 +624,11 @@
 #define T5_XAssetEntryHeaderOffset 0x4
 #define T5_XAssetEntryNextHashOffset 0xA
 #define T5_AssetTypeMaterial 6
-// (const dvar_t* dvar, DvarValue value), value by value in r4/r5. A string dvar (type 7, 0x4C4758) returns
-// va("%s", value.string): a garbage pointer there crashed a host in strlen, reached from a menu's dvarInt (0x49E280 via
-// Dvar_DisplayableValue 0x4C4880, a tail call). Which dvar it was and how it got the pointer is unknown, a saved
-// register pointed to pool entry 1811.
+// (const dvar_t* dvar, DvarValue value), value by value in r4/r5. Dvar_ValueToString is likely per bo1-re. A string
+// dvar (type 7, 0x4C4758) returns va("%s", value.string): a garbage pointer there crashed a host in strlen, reached
+// from a menu expression function (0x49E280, dvarInt inferred from its code, unnamed in bo1-re) via 0x4C4880 (a tail
+// call, Dvar_DisplayableValue inferred). Which dvar it was and how it got the pointer is unknown, a saved register
+// pointed to pool entry 1811.
 #define T5_Dvar_ValueToString 0x4C45D0
 #define T5_DvarPool 0x18F01B0 // s_dvarPool, dvar_s[T5_DvarPoolSize]
 #define T5_DvarPoolSize 4096
