@@ -52,7 +52,8 @@ static bool installed;  ///< both hooks a vote needs
 // The vote Force Host Migration started. Main thread only.
 static bool grabHost;
 static system_time_t grabStartTime;
-static int grabOldHost;  ///< host member index when the vote started
+static int grabOldHost;    ///< host member index when the vote started
+static bool grabVoteSeen;  ///< the game's migration flag was set during the vote
 
 // The last announcement of Force Host by the lobby's host. Main thread only.
 static bool forceHostAnnounced;
@@ -185,12 +186,19 @@ static void expire_force_migration() {
         // The start of a vote doesn't write the index (static), so this can't disarm the
         // vote before its first nomination.
         reason = "the lobby has a new host";
+    } else if (!PARTY_MIGRATING(T5_LobbyParty) && grabVoteSeen) {
+        // The old host won, the game cleared the flag (see T5_PartyMigratingOffset).
+        reason = "the vote ended";
     } else if (sys_time_get_system_time() - grabStartTime >= FORCE_MIGRATION_TIMEOUT_US) {
         reason = "timed out";
     }
     if (reason) {
         grabHost = false;
         printf(T5INFO "Force Host Migration: vote disarmed, %s.", reason);
+        return;
+    }
+    if (PARTY_MIGRATING(T5_LobbyParty)) {
+        grabVoteSeen = true;
     }
 }
 
@@ -272,7 +280,8 @@ void keep_host_force_migration() {
         return;
     }
     // Another start clears all nominations and restarts the game's migration timer. The
-    // vote may be another console's; the own one can stay armed after the game's ended.
+    // vote may be another console's; the own one stays armed after the game's ended only
+    // if the start didn't set the flag.
     if (grabHost || PARTY_MIGRATING(T5_LobbyParty)) {
         printf(T5WARNING "Force Host Migration: a vote is already running, skipped.");
         host_menu_ui_show_status("A host vote is already running");
@@ -287,6 +296,14 @@ void keep_host_force_migration() {
     grabStartTime = sys_time_get_system_time();
     grabOldHost = PARTY_HOST_INDEX(T5_LobbyParty);
     Party_StartHostMigration_Trampoline(T5_LobbyParty);
+    // The start sets the flag right away (0x21856C, traced statically), else the timeout
+    // disarms the vote.
+    grabVoteSeen = PARTY_MIGRATING(T5_LobbyParty) != 0;
+    if (!grabVoteSeen) {
+        printf(T5WARNING
+               "Force Host Migration: the start didn't set the migration flag, waiting "
+               "for it.");
+    }
 }
 
 int keep_host_init() {
