@@ -920,6 +920,27 @@
 #define T5_CEntityTypeOffset 0x29A   // uint16_t eType
 #define T5_CEntityWeaponOffset 0x2A6 // uint16_t weapon index
 #define T5_EntityTypePlayer 1
+// Equipment, dropped weapons and killstreaks of the visuals. Traced statically, unverified on the console. The entityState
+// lies at centity + 0x1DC and has the layout of the start of gentity_t (eType +0xBE, weapon +0xCA), so the server's writes
+// give the meaning of its fields. The entity types are the cases of the switch at 0x101A34.
+#define T5_EntityTypeItem 3        // set for a dropped weapon at 0x2E6300
+#define T5_EntityTypeMissile 4     // thrown grenades, projectiles and planted equipment
+#define T5_EntityTypeScriptMover 6 // script_model (0x33771C)
+#define T5_CEntityFlagsOffset 0x1E0       // int eFlags
+#define T5_EntityFlagNoDraw 0x20          // items and missiles with it aren't drawn (0x101AB0, 0x10216C)
+#define T5_CEntityClientFlagsOffset 0x1E4 // int, bits 0 - 15 are the script's setclientflag (0x31F008)
+#define T5_CEntityItemOffset 0x274        // int, item index, weapon index + model * T5_ItemWeaponCount (0x101ADC)
+#define T5_ItemWeaponCount 2048
+#define T5_CEntityOwnerTeamOffset 0x2B3   // uint8_t, owner's client number << 2 | team: setowner (0x322300), setteam
+                                          // (0x321F34) and the launch of a missile (0x2F9000)
+#define T5_ClientFlagTacticalInsertion 2  // level.const_flag_tactical_insertion in the PC _clientflags.gsc
+// WeaponVariantDef (T5_BgWeaponDefs), 0xE4 bytes: the name like "radar_mp" (0xA8FA0) and the icon of the d-pad slot
+// (weapon field table).
+#define T5_WeaponVariantNameOffset 0x0      // const char*
+#define T5_WeaponVariantDpadIconOffset 0x94 // Material*
+// Array elements are variables of the array object: a string key is its string id, an integer key i is
+// (i + 0x800000) & 0xFFFFFF (0x5BD37C).
+#define T5_ArrayIndexBase 0x800000
 #define T5_CgNextSnapOffset 0x2C // pointer, see T5_CgSnapOffset
 // Entities of a snapshot: count and array, each starts with its entity number (loop at 0xF5684).
 #define T5_SnapNumEntitiesOffset 0x2704
