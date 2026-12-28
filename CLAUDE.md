@@ -48,85 +48,21 @@ Commit messages never get a `Co-Authored-By` trailer (or any other AI attributio
 
 ## Architecture
 
-All sources are in `src/`. The root holds the core (entry, hooks, offsets, helpers); the
-features are grouped into subfolders: `host_menu/`, `protection/` (anti_freeze,
-anti_god_class, client_command), `party/` (party_map, friend_party, keep_host, np_cache),
-`gameplay/` (variable_zoom, last_kill_damage, disable_bomb, killcam_playercard, no_forfeit),
-`system/` (voice_chat, video_record) and `tools/` (performance, stats_file). Includes across
-folders use the path relative to `src/`.
+All sources are in `src/`: the core (entry, hooks, offsets, helpers) in the root, the
+features in subfolders. Includes across folders use the path relative to `src/`. What a
+module does and why is documented in its header or source file, not here: read it before
+changing the module, and keep it up to date.
 
-- `main.c`: module entry. The patched EBOOT starts the module right before the game's
-  main; `start()` calls `init_boot()` there, then starts a launcher thread that waits
-  until the eboot's modules are loaded (so import OPDs are resolved) and calls `init_game()`.
-- `t5.c` / `t5.h`: `init_boot()` detects MP/ZM (`isMultiplayer`) and runs the voice chat
-  and video recording removals before any game code. `init_game()` sets the native
-  offsets (`init_offsets()`), installs the core hooks (`init_hooks()`), applies
-  the instruction patches (`apply_patches()`) and resolves the active mod path.
-- `hooks.c`: the core hooks. `Scr_LoadRawFile_FastFile` serves replaced files from
-  the mod folder, `Scr_GetChecksum` returns the stock checksums from
-  `checksums.c`, `Scr_GetFunction` exposes the custom GSC functions from
-  `scrfct.c` (e.g. `setMemory`).
-- `host_menu/`: the host menu. `host_menu.c`: logic and its hooks (`PadGetData`,
-  `ClientCommand`, `VM_Notify`, ...), installed by `host_menu_init()`. `host_menu_ui.h`
-  is the UI's interface; its implementation is split by topic (`host_menu_options.c`:
-  menu structure and option callbacks, `host_menu_input.c`: pad input in the menu thread,
-  `host_menu_panel.c`: `host_menu_ui_draw`, plus players, stats, mods, list, modal,
-  overlay, draw and anim). `host_menu_ui.c` includes and lists these files and is the only
-  one compiled (unity build, `build.py` skips a `.c` that another `.c` includes), so what
-  they share in `host_menu_internal.h` is `static`: compiled one by one, the module took a
-  page more. A new UI file goes into that include list.
-- `np_cache.c`: caches `sceNpBasicGetFriendPresenceByNpId` on the main thread, which the
-  friends menu calls per friend per frame (it stalled the host's server).
-  `performance.c`: Show Performance overlay, frame and server wait times via the
-  `SV_WakeServer` / `SV_WaitServer` hooks (all MP only).
-- `voice_chat.c`: removes voice chat (MP and ZM): the voice init no longer loads libvoice,
-  the cellVoice import stubs return 0 and the chat restriction flag stays set. Applied
-  from `init_boot()`, before the game's main, so it always precedes the voice init.
-- `video_record.c`: no longer loads the video recording module cellRec (sysmodule 0x35,
-  MP only), whose recording paths look unreachable in the retail game; its stubs return 0.
-- `party_map.c`: sends the map / gametype picked in the select menus the host menu
-  opens to the party (playlist rotation and switch) and handles the wager gametypes
-  (MP only, driven from `Menu_PaintAll_Hook`).
-- `friend_party.c`: Friends As Party, shows PSN friends in the party color by hooking
-  `CG_IsPartyMember` (MP only, friends list refreshed from `Menu_PaintAll_Hook`).
-- `keep_host.c`: part of Force Host, keeps the local player host of the lobby. Skips the
-  host's own search for a better host (`Party_StartHostMigration`) and votes for the local
-  player when a member starts a migration (`Party_SendNomination`; MP only), but only if
-  the good-host check (0x697B20) passes, because `Party_StayHost` ends the lobby after a won
-  vote if it fails. `force_host()` in `host_menu_options.c` skips its NAT type, bandwidth
-  and allow-host checks, and the migration `SV_ServerThread` starts when most players lag
-  out. The host ratio and a running Demonware connection are still checked. Also runs Force
-  Host Migration: as a member it starts a migration and votes for the local player, for 10
-  seconds at most. A host with Force Host announces it to a public lobby with its own
-  party message (`0siliniumhost`) while the good-host check passes; a member that got it
-  doesn't start the migration.
-- `variable_zoom.c`: keeps each player's variable zoom level per weapon across
-  respawns for the whole match (MP host only, hooks `PM_UpdateVariableZoom` and
-  `G_GivePlayerWeapon`, cleared by its `G_InitGame` hook when a new map loads).
-- `last_kill_damage.c`: One-Shot Sniper Last Kill, hooks the GSC builtin
-  `finishPlayerDamage` and raises the damage parameter on the script stack for the
-  last kill of SnD / TDM / FFA (MP host only).
-- `disable_bomb.c`: Disable Bomb, hooks `Player_UpdateCursorHints` and drops the usable
-  entity it picked if that is a plant trigger, so nobody can plant (MP host only). Search
-  and Destroy only: Demolition defuses with the plant trigger.
-- `killcam_playercard.c`: shows the killer's own playercard in the killcam through the dvar
-  `killcam_final` (MP only, driven from `Menu_PaintAll_Hook`); the host sends it to every
-  client on the `begin` notify.
-- `no_forfeit.c`: keeps a match running without opponents. Answers the script notify
-  "forfeit in progress" with "abort forfeit" in the next `ClientEndFrame_Hook` and drops
-  the countdown's `announcement` (MP host only, driven from the host menu's hooks). Also
-  sets `level.maxPlayerCount` to 1, or One in the Chamber ends with one player alive.
-- `stats_file.c`: Save/Load Stats files (`/dev_hdd0/tmp/Silinium/stats/<name>.bin`),
-  also loads the raw stats dumps of the Inphect Package.
-  `notify.c`: PS3 notifications through webMAN, over the game's `sys_net` import stubs.
-- `offsets.h`: all game addresses (`T5_<Name>` / `T5_<Name>_ZM`).
-- `defines.h`: the `t5nd` / `t5nhd` / `t5ni` / `t5nmi` declaration macros and game
-  structs.
-- `script_fields.c`: finds fields of server script objects by name. Their ids only exist
-  while the scripts compile, so it hooks `SL_TransferToCanonicalString` (MP only).
-- `cshook.c`: iMCSx's hook library. `utils.c`: `sys_dbg_process_write`,
-  `apply_instruction_patch` and helpers. `printf.c`: own `printf`, the module is
-  linked with `-nodefaultlibs`.
+- Startup: the patched EBOOT starts the module right before the game's main. `start()`
+  (`main.c`) runs `init_boot()` there, before any game code; a launcher thread waits for
+  the eboot's modules, so import OPDs are resolved, and then runs `init_game()` (`t5.c`).
+- `hooks.c` has the script hooks (file replacement, checksums, custom GSC functions).
+- `host_menu/host_menu.c` holds the menu's logic and the hooks that also drive other
+  features every frame (`Menu_PaintAll_Hook`, `ClientEndFrame_Hook`).
+- The host menu UI is a unity build: `host_menu_ui.c` includes the other UI files and is
+  the only one compiled (`build.py` skips a `.c` that another `.c` includes). A new UI file
+  goes into that include list; what the files share in `host_menu_internal.h` is `static`.
+- `offsets.h` holds all game addresses and most of the reverse engineering notes.
 
 `tmp/` holds an example mod for MP and ZM; `docs/` holds the style guide,
 `building.md` (build, HEN signing, development setup) and `script-loading.md` (script
