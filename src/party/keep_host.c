@@ -269,12 +269,14 @@ void keep_host_force_migration() {
         printf(
             T5WARNING
             "Force Host Migration: only as a member of a public online lobby, skipped.");
+        host_menu_ui_show_status("Only as a member of a public lobby");
         return;
     }
     // Another start clears all nominations and restarts the game's migration timer. The
     // vote may be another console's; the own one can stay armed after the game's ended.
     if (grabHost || PARTY_MIGRATING(T5_LobbyParty)) {
         printf(T5WARNING "Force Host Migration: a vote is already running, skipped.");
+        host_menu_ui_show_status("A host vote is already running");
         return;
     }
     if (host_has_force_host()) {
