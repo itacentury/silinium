@@ -193,5 +193,9 @@ void host_menu_ui_run_stats_actions(bool inGame) {
     } else if (action == HOST_MENU_STATS_DELETE) {
         run_delete_stats();
     }
+    if (action != HOST_MENU_STATS_NONE) {
+        // The file access takes a moment, a press meanwhile was meant for the old list.
+        drop_cross_press();
+    }
     hostMenu.statsAction = HOST_MENU_STATS_NONE;
 }

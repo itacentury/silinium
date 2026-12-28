@@ -78,11 +78,11 @@ typedef struct HostMenu {
 
     CellPadData pad;  ///< last pad state, written by the cellPadGetData hook
     /**
-     * L1 / R1 pressed since the menu thread last polled, latched by the cellPadGetData
-     * hook: a tap can start and end while the menu thread sleeps. 32 bits for
-     * cellAtomic*.
+     * Buttons of DIGITAL2 pressed since the menu thread last polled, latched by the
+     * cellPadGetData hook: a tap can start and end while the menu thread sleeps, and a
+     * held button counts only once. 32 bits for cellAtomic*.
      */
-    uint32_t shoulderTaps;
+    uint32_t buttonTaps;
     bool open;
     bool closing;  ///< the close fade runs while buttons are still hidden from the game
     bool showControls;

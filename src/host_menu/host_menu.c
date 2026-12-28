@@ -374,65 +374,6 @@ static bool is_gametype_tdm() {
     return dvar && dvar->current.string && strcmp(dvar->current.string, "tdm") == 0;
 }
 
-bool host_menu_open_combo(uint16_t digital1, uint16_t digital2) {
-    return digital1 == CELL_PAD_CTRL_LEFT &&
-           digital2 == (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_TRIANGLE);
-}
-
-/**
- * L1 / R1 held at the last pad sample, per port: the game polls every connected port, and
- * a shared value would turn a held button into a new press after each other port.
- */
-static uint16_t lastPadShoulders[CELL_PAD_MAX_PORT_NUM];
-
-int PadGetData_Hook(uint32_t port, CellPadData* data) {
-    int res = PadGetData_Trampoline(port, data);
-
-    if (res == CELL_PAD_OK && data->len > 0) {
-        memcpy(&hostMenu.pad, data, sizeof(CellPadData));
-
-        // The Triangle of the open combo would open the friends menu in the lobby and
-        // switch the weapon in game. The menu thread only sets hostMenu.open later, so
-        // it is hidden from the game until released. Only the exact combo counts.
-        static bool hideTriangle = false;
-        uint16_t digital1 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL1];
-        uint16_t digital2 = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2];
-        if (!(digital2 & CELL_PAD_CTRL_TRIANGLE)) {
-            hideTriangle = false;
-        } else if (!hostMenu.open && host_menu_open_combo(digital1, digital2)) {
-            hideTriangle = true;
-        }
-        if (hideTriangle) {
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] &= ~CELL_PAD_CTRL_TRIANGLE;
-        }
-
-        // Only while open, so the L1 of the open combo never counts as a tab switch. Taps
-        // from every pad count on purpose (unlike Up/Down/Cross, which come from the last
-        // port read), so any of the host's controllers can switch tabs.
-        if (port < CELL_PAD_MAX_PORT_NUM) {
-            uint16_t shoulders = data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] &
-                                 (CELL_PAD_CTRL_L1 | CELL_PAD_CTRL_R1);
-            uint16_t pressed = shoulders & ~lastPadShoulders[port];
-            lastPadShoulders[port] = shoulders;
-            if (hostMenu.open && pressed) {
-                cellAtomicOr32(&hostMenu.shoulderTaps, pressed);
-            }
-        }
-
-        // Hide all buttons except Select from the game while the menu is open (sticks
-        // stay active).
-        if (hostMenu.open) {
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] &= CELL_PAD_CTRL_SELECT;
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] = 0;
-            for (int i = CELL_PAD_BTN_OFFSET_PRESS_RIGHT;
-                 i <= CELL_PAD_BTN_OFFSET_PRESS_R2; i++) {
-                data->button[i] = 0;
-            }
-        }
-    }
-    return res;
-}
-
 // Kill feed messages, queued on the server thread and shown on the UI thread once the
 // host has spawned, so they don't scroll by behind the loading screen or the class menu.
 // Only the server thread moves the head and only the UI thread the tail; a producer on

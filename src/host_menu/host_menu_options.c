@@ -287,8 +287,8 @@ static void prestige_unlocks() {
 
 /**
  * Starts the close fade right away and keeps the buttons hidden from the game for a fixed
- * 200 ms, a little longer than the fade (ANIM_CLOSE_US), so the pressed one doesn't reach
- * the game while the panel is still on screen.
+ * 200 ms, a little longer than the fade (ANIM_CLOSE_US), so no press reaches the game
+ * while the panel is still on screen. The pad hook hides the ones still held after that.
  */
 static void close_menu() {
     hostMenu.closing = true;
@@ -314,10 +314,7 @@ static void end_game() {
     hostMenu.endGamePending = true;
 }
 
-static void force_migration() {
-    close_menu();
-    hostMenu.forceMigrationPending = true;
-}
+static void force_migration() { hostMenu.forceMigrationPending = true; }
 
 static const char* dlcDvars[] = {"ui_showDLCMaps", "dlc2", "dlc3", "dlc4", "dlc5"};
 #define DLC_DVAR_COUNT (sizeof(dlcDvars) / sizeof(*dlcDvars))
