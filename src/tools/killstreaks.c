@@ -112,13 +112,15 @@ static void read_earned(unsigned int pers, PlayerKillstreaks* out,
     }
 
     int count = 0;
-    for (int i = size - 1; i >= 0 && count < KILLSTREAKS_EARNED_MAX; i--) {
+    for (int i = size - 1; i >= 0; i--) {
         unsigned int element = array_element(array, i);
         if (SERVER_VARIABLE_TYPE(element) != T5_VarString) {
             continue;
         }
-        out->earned[count] = find_earned_weapon(SERVER_VARIABLE_VALUE(element),
-                                                out->earned[count], &missing[count]);
+        if (count < KILLSTREAKS_EARNED_MAX) {
+            out->earned[count] = find_earned_weapon(SERVER_VARIABLE_VALUE(element),
+                                                    out->earned[count], &missing[count]);
+        }
         count++;
     }
     out->earnedCount = count;

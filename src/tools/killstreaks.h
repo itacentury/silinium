@@ -13,11 +13,11 @@
 
 #ifdef SILINIUM_DEBUG
 
-/** The most earned killstreaks a player is shown with. */
-#define KILLSTREAKS_EARNED_MAX 5
+/** The most earned killstreaks a player is shown with, the others are only counted. */
+#define KILLSTREAKS_EARNED_MAX 3
 
 typedef struct PlayerKillstreaks {
-    int earnedCount;                     ///< entries in earned
+    int earnedCount;                     ///< all of them, also those not in earned
     int earned[KILLSTREAKS_EARNED_MAX];  ///< weapon indices, the next one to use first
 } PlayerKillstreaks;
 

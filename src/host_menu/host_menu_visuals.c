@@ -345,7 +345,10 @@ static float killstreak_icon_width(int variant) {
     }
 }
 
-/** The earned killstreaks in a row above bottom, the next one to use on the left. */
+/**
+ * The earned killstreaks in a row above bottom, the next one to use on the left. Those
+ * that aren't drawn as an icon are counted behind them ("+2").
+ */
 static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float centerX,
                                     float bottom) {
     int variants[KILLSTREAKS_EARNED_MAX];
@@ -359,12 +362,23 @@ static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float 
             rowWidth += killstreak_icon_width(variant);
         }
     }
-    float left = centerX - rowWidth / 2;
+    int others = killstreaks->earnedCount - count;
+    char othersText[8] = "";
+    float othersWidth = 0;
+    if (others > 0) {
+        snprintf(othersText, sizeof(othersText), "+%d", others);
+        othersWidth = small_text_width(othersText, SMALL_TEXT_PX) + 2 * NAME_PADDING;
+    }
+    float left = centerX - (rowWidth + othersWidth) / 2;
     for (int i = 0; i < count; i++) {
         float width = killstreak_icon_width(variants[i]);
         draw_shader(left, bottom - KILLSTREAK_ICON_HEIGHT, width, KILLSTREAK_ICON_HEIGHT,
                     white, VARIANT_DPAD_ICON(variants[i]));
         left += width;
+    }
+    if (others > 0) {
+        float top = bottom - (KILLSTREAK_ICON_HEIGHT + SMALL_TEXT_PX) / 2;
+        draw_visual_label(othersText, left + othersWidth / 2, top, white);
     }
 }
 
