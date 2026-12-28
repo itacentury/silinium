@@ -123,8 +123,7 @@ static int read_kills(unsigned int pers) {
                : 0;
 }
 
-/** self.pers["killstreaks"], names in the order they were earned. The last is used first.
- */
+/** self.pers["killstreaks"], names in the order they were earned, the last is next. */
 static void read_earned(unsigned int pers, PlayerKillstreaks* out,
                         MissingWeapon* missing) {
     unsigned int array = variable_object(array_field(pers, "killstreaks"));

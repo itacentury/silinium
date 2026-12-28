@@ -6,8 +6,9 @@
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
- * it is client side and reads only what the server sent. Sizes and colors follow the
- * "Visuals Menu" of another menu.
+ * it is client side and reads only what the server sent, except for the killstreaks: they
+ * come from the host's script variables (tools/killstreaks.h). Sizes and colors follow
+ * the "Visuals Menu" of another menu.
  *
  * In split screen the game calls it once per local player. 2D positions then count from
  * the corner of that player's part of the screen, and the renderer's viewport cuts off
@@ -15,8 +16,8 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the equipment and
- * the killstreaks.
+ * is dead. Unverified: 480p and 576p, the equipment and the
+ * killstreaks.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -259,8 +260,7 @@ static float killstreak_icon_width(int variant) {
     }
 }
 
-/** The earned killstreaks in a row that ends at bottom, the next one to use on the left.
- */
+/** The earned killstreaks in a row above bottom, the next one to use on the left. */
 static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float centerX,
                                     float bottom) {
     int variants[KILLSTREAKS_EARNED_MAX];
