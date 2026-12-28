@@ -657,8 +657,12 @@
 // Dvar_DisplayableValue inferred). Which dvar it was and how it got the pointer is unknown, a saved register pointed to
 // pool entry 1811 (bo1-re journal 67).
 #define T5_Dvar_ValueToString 0x4C45D0
-// (dvar_t* dvar, DvarValue value, source), value by value in r4/r5, likely per bo1-re. Every setter ends here, only
-// with bl (a tail call would break r2 in a hook, see docs/code-style.md).
+// (dvar_t* dvar, DvarValue value, source), value by value in r4/r5, likely per bo1-re. Every setter ends here.
+// The first 4 instructions (cmpwi, mflr, stdu, std) are not PC-relative and no direct branch enters behind the first
+// one, so the CTR hook can replace them and its trampoline replay them. Five small setters (0x4C9278, 0x4C98C0,
+// 0x4C9950, 0x4CB6D0, 0x4CB760) reach it with a tail call: called from the module they would break r2 (see
+// docs/code-style.md). It calls neither them nor a function that tail-calls them, Dvar_SetInt and Dvar_SetStringByName
+// use bl. Check that before adding another native that sets a dvar.
 #define T5_Dvar_SetVariant 0x4C8570
 #define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
 // int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
