@@ -89,7 +89,8 @@
 #define VARIANT_DPAD_ICON_RATIO(variant) \
     (*(int*)((variant) + T5_WeaponVariantDpadIconRatioOffset))
 
-/** How the crate models of the PC _supplydrop.gsc start (from memory, unverified). */
+/** How the crate models start: _ally, _axis and _boobytrapped in the PC _supplydrop.gsc.
+ */
 #define CARE_PACKAGE_MODEL "mp_supplydrop"
 
 #define CLAYMORE_WEAPON "claymore_mp"
