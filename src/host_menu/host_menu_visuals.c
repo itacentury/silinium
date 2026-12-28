@@ -52,7 +52,10 @@
 #define BOX_HALF_WIDTH 15.5f
 #define WEAPON_DROP 15.0f  ///< weapon icon below the origin
 #define VIEW_LINE_LENGTH 100.0f
-/** Standing eye height above the origin, from the IW engines (unverified). */
+/**
+ * Standing eye height above the origin, from the IW engines (unverified). Without a
+ * model.
+ */
 #define EYE_HEIGHT 60.0f
 /** A unit is an inch, going by the game's dvar descriptions (bg_gravity, r_dof_*). */
 #define DECIMETERS_PER_UNIT 0.254f
@@ -189,16 +192,22 @@ static void draw_world_line(const float* from, const float* to, const float* col
     draw_view_line(fromView, toView, color);
 }
 
-/** @param height bottom of the name above the origin */
-static void draw_visual_name(int clientNum, const float* origin, float height) {
+/**
+ * On top of the box, so it follows a crouching or prone player.
+ *
+ * @param head position of the head, NULL without a model
+ */
+static void draw_visual_name(int clientNum, const float* origin, const float* head) {
+    float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
+    float eyeZ = head ? head[2] : origin[2] + EYE_HEIGHT;
     ScreenPoint point;
     if (!world_to_screen_above(origin, height, &point)) {
         return;
     }
     const float* view = CG_VIEW_ORIGIN;
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
-    float offset[3] = {origin[0] - view[0], origin[1] - view[1],
-                       origin[2] + EYE_HEIGHT - view[2]};
+    const float* target = head ? head : origin;
+    float offset[3] = {target[0] - view[0], target[1] - view[1], eyeZ - view[2]};
     float distance = __fsqrts(dot_product(offset, offset));
     int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
 
@@ -334,9 +343,7 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
         draw_visual_weapon(cent);
     }
     if (visuals->names) {
-        // On top of the box, so it follows a crouching or prone player.
-        float height = hasHead ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
-        draw_visual_name(clientNum, origin, height);
+        draw_visual_name(clientNum, origin, hasHead ? head : 0);
     }
 }
 
