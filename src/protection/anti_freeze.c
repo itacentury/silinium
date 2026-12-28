@@ -1095,11 +1095,29 @@ void* R_AddCmdDrawConsoleText_Hook(const char* textPool, int poolSize, int first
 /** Error of a read at AF_UNMAPPED_ADDRESS, set once before the dvar hook is installed. */
 static int badAddressError = 0;
 
-/** false if a read at AF_UNMAPPED_ADDRESS succeeds, there is no bad address code then. */
+/** A value of this module the self-tests read back. */
+static volatile const uint32_t readProbe = 0x5AF3E7C1;
+
+/**
+ * Self-test of the string dvar check, which reads single bytes at any address, and
+ * measures badAddressError. Logs why and returns false if the check can't work.
+ */
 static bool af_calibrate_bad_address() {
-    uint8_t byte;
+    uint8_t byte = 0;
+    if (sys_dbg_process_read((uint32_t)&readProbe + 1, &byte, sizeof(byte)) != 0 ||
+        byte != (uint8_t)(readProbe >> 16)) {
+        printf(T5ERROR
+               "Anti-Freeze: a single byte read failed, string dvars are not checked.");
+        return false;
+    }
     badAddressError = sys_dbg_process_read(AF_UNMAPPED_ADDRESS, &byte, sizeof(byte));
-    return badAddressError != 0;
+    if (badAddressError == 0) {
+        printf(T5ERROR
+               "Anti-Freeze: a read at 0x%X succeeded, string dvars are not checked.",
+               AF_UNMAPPED_ADDRESS);
+        return false;
+    }
+    return true;
 }
 
 // dvar_s must match the pool stride (C99 has no _Static_assert).
@@ -1266,16 +1284,9 @@ void Party_WriteMembers_Hook(int party, int unknown, int firstMember, int target
  * reading anything fails too.
  */
 static bool af_debug_read_works() {
-    static volatile const uint32_t probe = 0x5AF3E7C1;
     uint32_t value = 0;
-    if (sys_dbg_process_read((uint32_t)&probe, &value, sizeof(value)) != 0 ||
-        value != probe) {
-        return false;
-    }
-    // The string dvar check reads single bytes at any address.
-    uint8_t byte = 0;
-    return sys_dbg_process_read((uint32_t)&probe + 1, &byte, sizeof(byte)) == 0 &&
-           byte == (uint8_t)(probe >> 16);
+    return sys_dbg_process_read((uint32_t)&readProbe, &value, sizeof(value)) == 0 &&
+           value == readProbe;
 }
 
 int anti_freeze_init() {
@@ -1330,10 +1341,6 @@ int anti_freeze_init() {
             if ((res = cs_hook_install(Dvar_ValueToString, CS_HOOK_TYPE_CTR)) < 0) {
                 return res;
             }
-        } else {
-            printf(T5ERROR
-                   "Anti-Freeze: a read at 0x%X succeeded, string dvars are not checked.",
-                   AF_UNMAPPED_ADDRESS);
         }
     } else {
         printf(
