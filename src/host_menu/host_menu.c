@@ -420,10 +420,11 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
             }
         }
 
-        // Hide all buttons except Select from the game while the menu is open (sticks
-        // stay active).
+        // Hide all buttons except Select and L3 (sprint) from the game while the menu is
+        // open (sticks stay active).
         if (hostMenu.open) {
-            data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] &= CELL_PAD_CTRL_SELECT;
+            data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] &=
+                CELL_PAD_CTRL_SELECT | CELL_PAD_CTRL_L3;
             data->button[CELL_PAD_BTN_OFFSET_DIGITAL2] = 0;
             for (int i = CELL_PAD_BTN_OFFSET_PRESS_RIGHT;
                  i <= CELL_PAD_BTN_OFFSET_PRESS_R2; i++) {
