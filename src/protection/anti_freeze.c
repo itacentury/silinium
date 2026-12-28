@@ -1195,8 +1195,6 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
         }
     }
 
-    static uint32_t invalidStrings = 0;
-    uint32_t count = cellAtomicIncr32(&invalidStrings) + 1;  // returns the old value
     if (af_dvar_newly_reported(dvar)) {
         char name[64];
         af_dvar_name(dvar, name, (int)sizeof(name));
@@ -1205,9 +1203,9 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
         printf(
             T5WARNING
             "Anti-Freeze: dvar %s (pool index %i) was formatted with an invalid string "
-            "0x%08X (current 0x%08X, latched 0x%08X), read as \"\" (%u so far).",
+            "0x%08X (current 0x%08X, latched 0x%08X), read as \"\".",
             name, af_dvar_index(dvar), string, (uint32_t)dvar->current.string,
-            (uint32_t)dvar->latched.string, count);
+            (uint32_t)dvar->latched.string);
     }
     return "";
 }
