@@ -273,6 +273,10 @@ typedef struct ScreenPoint {
     float y;
 } ScreenPoint;
 
+t5nd(void*, Com_GetClientDObj, (int entnum, int localClientNum));
+t5nd(int, CG_DObjGetWorldTagPos, (int cent, void* dobj, unsigned int tag, float* out));
+t5nd(int, BG_GetWeaponDef, (unsigned int weapon));
+t5nd(void, AngleVectors, (const float* angles, float* forward, float* right, float* up));
 t5nd(void, R_AddCmdDrawStretchPicRotateXY,
      (float x, float y, float w, float h, float s0, float t0, float s1, float t1,
       float angle, const float* color, void* material));

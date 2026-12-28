@@ -106,11 +106,6 @@ static const uint8_t boneLines[][2] = {
     {BONE_KNEE_RIGHT, BONE_ANKLE_RIGHT},
 };
 
-t5nd(void*, Com_GetClientDObj, (int entnum, int localClientNum));
-t5nd(int, CG_DObjGetWorldTagPos, (int cent, void* dobj, unsigned int tag, float* out));
-t5nd(int, BG_GetWeaponDef, (unsigned int weapon));
-t5nd(void, AngleVectors, (const float* angles, float* forward, float* right, float* up));
-
 static void init_visuals() {
     t5nmi(Com_GetClientDObj);
     t5nmi(CG_DObjGetWorldTagPos);
