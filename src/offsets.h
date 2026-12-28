@@ -409,7 +409,10 @@
 #define T5_DvarPtr_BBA19C 0xBBA19C // bool dvar, default true (probably jump_slowdownEnable)
 #define T5_DvarPtr_BBA1A4 0xBBA1A4 // float dvar, default 300 (probably bg_fallDamageMaxHeight)
 
-#define T5_Stats_Base 0x208B600 // start of the local stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
+// Stats of the first local user. Each controller has a block of its own (0x6B1E98), which starts with the live buffer.
+// A guest gets a copy of the first user's stats when they sign in (0x6ABCC0).
+#define T5_LocalStatsSize 0x26694
+#define T5_Stats_Base 0x208B600 // start of the live stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
 #define T5_Stats_CodPoints 0x20942D1 // little endian
 #define T5_Stats_RankXp 0x20946E5 // little endian, the rank follows from it
 #define T5_Stats_Prestige 0x20946DD

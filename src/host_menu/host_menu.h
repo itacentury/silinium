@@ -148,7 +148,6 @@ t5nhd(int, VM_Notify,
 t5nhd(void, Menu_PaintAll, (int localClientNum, void* uiContext));
 t5nhd(void, SCR_DrawFullScreen, (int localClientNum, int view));
 t5nhd(void, ClientEndFrame, (void* ent, void* a2));
-t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 t5nhd(void, ClanName_Sanitize, ());
 
 int host_menu_init();
@@ -192,9 +191,6 @@ int host_menu_ban_count();
 bool host_menu_client_command_ok(int clientNum, const char* cmd);
 /** Called once per server script load, after the scripts are compiled. */
 void host_menu_on_server_scripts_loaded();
-/** Writes level 50, COD points and pro perks into the local stats. */
-void host_menu_write_recovery();
-void host_menu_write_prestige(int prestige);
 /**
  * Shows a message in the kill feed of the local player, in game only. Called from the
  * server thread; queued until the host has spawned, dropped while the queue is full.

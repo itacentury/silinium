@@ -25,6 +25,7 @@
 #include "script_fields.h"
 #include "t5.h"
 #include "tools/performance.h"
+#include "tools/player_stats.h"
 #include "utils.h"
 
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
@@ -368,26 +369,6 @@ static void enforce_game_party_bans() {
     }
 }
 
-static void write_stat_u8(int addr, uint8_t value) { *(uint8_t*)addr = value; }
-
-static void write_stat_u32(int addr, uint32_t value) { *(uint32_t*)addr = value; }
-
-void host_menu_write_recovery() {
-    write_stat_u32(T5_Stats_CodPoints, 0x00E1F505);  // 100000000
-    write_stat_u32(T5_Stats_RankXp, 0x7F969800);     // 9999999, level 50
-    write_stat_u32(T5_Stats_Rank, 0x31000000);  // 49, the menus show the level from it
-
-    // Which items are perks is only in the stats table, so every item gets the pro bits.
-    for (int i = 0; i < T5_Stats_ItemStatsCount; i++) {
-        int bit = T5_Stats_ItemStatsBit + i * T5_Stats_ItemStatsBits;
-        ddl_write_bits((uint8_t*)T5_Stats_ItemStats, bit, 3, 0x7);  // the three pro bits
-    }
-}
-
-void host_menu_write_prestige(int prestige) {
-    write_stat_u8(T5_Stats_Prestige, prestige);
-}
-
 static bool is_gametype_tdm() {
     dvar_s* dvar = Dvar_FindVar("g_gametype");
     return dvar && dvar->current.string && strcmp(dvar->current.string, "tdm") == 0;
@@ -450,54 +431,6 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
         }
     }
     return res;
-}
-
-/**
- * A menu script runs "statWriteDDL ... 0" on the prestige camos and the clan tag color
- * when joining a lobby. The menus themselves never write 0 to these fields with it
- * (deselecting goes through DDL_SetInt), so with Prestige Unlocks these writes are
- * dropped.
- *
- * @return the field index (20 camos, then the clan tag color), -1 for other bits
- */
-static int prestige_unlock_field(int bit) {
-    if (bit == T5_Stats_ClanTagSelectedBit) {
-        return 20;
-    }
-    for (int c = 0; c < 5; c++) {
-        int custom = T5_Stats_CustomClassCamoBit + c * T5_Stats_ClassBits;
-        int prestige = T5_Stats_PrestigeClassCamoBit + c * T5_Stats_ClassBits;
-        if (bit == custom) {
-            return c * 2;
-        }
-        if (bit == custom + T5_Stats_SecondaryCamoBits) {
-            return c * 2 + 1;
-        }
-        if (bit == prestige) {
-            return 10 + c * 2;
-        }
-        if (bit == prestige + T5_Stats_SecondaryCamoBits) {
-            return 10 + c * 2 + 1;
-        }
-    }
-    return -1;
-}
-
-int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
-    static int logged;  // fields already logged, one bit each
-    if (hostMenu.prestigeUnlocks && (int)buffer == T5_Stats_Base && value &&
-        strcmp(value, "0") == 0) {
-        int field = prestige_unlock_field(*(int*)state);
-        if (field >= 0) {
-            if (!(logged & (1 << field))) {
-                printf(T5INFO "Prestige Unlocks: kept DDL bit 0x%X (statWriteDDL 0).",
-                       *(int*)state);
-            }
-            logged |= 1 << field;
-            return 1;
-        }
-    }
-    return DDL_SetFromString_Trampoline(state, value, buffer);
 }
 
 // Kill feed messages, queued on the server thread and shown on the UI thread once the
@@ -1219,7 +1152,6 @@ static int init_host_menu_hooks() {
     t5nmhi(Menu_PaintAll);
     t5nmhi(SCR_DrawFullScreen);
     t5nmhi(ClientEndFrame);
-    t5nmhi(DDL_SetFromString);
     t5nmhi(ClanName_Sanitize);
 
     int res;
@@ -1241,7 +1173,7 @@ static int init_host_menu_hooks() {
     if ((res = cs_hook_install(ClientEndFrame, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    if ((res = cs_hook_install(DDL_SetFromString, CS_HOOK_TYPE_CTR)) < 0) {
+    if ((res = player_stats_init()) < 0) {
         return res;
     }
     if ((res = cs_hook_install(ClanName_Sanitize, CS_HOOK_TYPE_CTR)) < 0) {

@@ -20,6 +20,7 @@
 #include "party/local_name.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
+#include "tools/player_stats.h"
 #include "utils.h"
 
 HostMenu hostMenu;
@@ -372,7 +373,7 @@ static bool disable_bomb_visible(const HostMenuOption* option, bool inGame) {
     return disable_bomb_available();
 }
 
-static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
+static void set_prestige() { player_stats_write_prestige(hostMenu.prestige); }
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
@@ -547,7 +548,7 @@ int host_menu_ui_init() {
 
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               host_menu_write_recovery)
+               player_stats_write_recovery)
         ->lobbyOnly = true;
     add_option(HOST_MENU_ACCOUNT, "Prestige Unlocks", HOST_MENU_TYPE_BOOL,
                &hostMenu.prestigeUnlocks, 0, 0, prestige_unlocks);

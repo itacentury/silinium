@@ -6,6 +6,7 @@
 #include <sys/fs_external.h>
 
 #include "defines.h"
+#include "host_menu/host_menu.h"
 #include "offsets.h"
 #include "utils.h"
 
@@ -85,7 +86,9 @@ static const DdlField protectedFields[] = {
     {T5_Stats_PlayerStatBit(T5_PlayerStat_WeeklyTimestamp), T5_Stats_PlayerStatBits},
 };
 
-static uint8_t* stats_buffer() { return (uint8_t*)T5_Stats_Base; }
+static uint8_t* stats_buffer(int controller) {
+    return (uint8_t*)(T5_Stats_Base + controller * T5_LocalStatsSize);
+}
 
 void stats_file_sanitize_name(const char* text, char* out) {
     int length = 0;
@@ -254,7 +257,7 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
     file.header.flags = flags;
     file.header.profile = *profile;
     terminate_profile(&file.header.profile);
-    memcpy(file.stats, stats_buffer(), sizeof(file.stats));
+    memcpy(file.stats, stats_buffer(0), sizeof(file.stats));
     // Files get shared and load restores these fields from the live stats anyway, so the
     // saver's XUID, console info and tokens never end up in a file.
     for (int i = 0; i < sizeof(protectedFields) / sizeof(*protectedFields); i++) {
@@ -374,10 +377,10 @@ int stats_file_load(const char* name, StatsFileProfile* profile, uint32_t* flags
     return 0;
 }
 
-void stats_file_apply_loaded() {
+static void apply_loaded(int controller) {
     // Only the loaded part is taken over: the DDL data, or the range of an Inphect file.
     // The game's header stays.
-    uint8_t* stats = stats_buffer();
+    uint8_t* stats = stats_buffer(controller);
     // The file's own protected fields are replaced with the live ones right before the
     // copy, on the thread the game updates them on, so no value changed since the load is
     // written back and the live stats change in a single copy.
@@ -387,6 +390,14 @@ void stats_file_apply_loaded() {
     }
     memcpy(stats + loadedStart, file.stats + loadedStart, loadedEnd - loadedStart);
     stats[T5_StatsDirtyOffset] |= T5_StatsDirtyFlag;
+}
+
+void stats_file_apply_loaded() {
+    for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
+        if (LOCAL_USER_ACTIVE(i)) {
+            apply_loaded(i);
+        }
+    }
 }
 
 int stats_file_delete(const char* name) {

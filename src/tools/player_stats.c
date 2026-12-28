@@ -1,0 +1,101 @@
+#include "player_stats.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "cshook.h"
+#include "host_menu/host_menu.h"
+#include "host_menu/host_menu_ui.h"
+#include "utils.h"
+
+void player_stats_write_recovery() {
+    for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
+        if (!LOCAL_USER_ACTIVE(i)) {
+            continue;
+        }
+        int offset = i * T5_LocalStatsSize;
+        *(uint32_t*)(T5_Stats_CodPoints + offset) = 0x00E1F505;  // 100000000
+        *(uint32_t*)(T5_Stats_RankXp + offset) = 0x7F969800;     // 9999999, level 50
+        // 49, the menus show the level from it
+        *(uint32_t*)(T5_Stats_Rank + offset) = 0x31000000;
+
+        // Which items are perks is only in the stats table, so every item gets the pro
+        // bits.
+        for (int item = 0; item < T5_Stats_ItemStatsCount; item++) {
+            int bit = T5_Stats_ItemStatsBit + item * T5_Stats_ItemStatsBits;
+            ddl_write_bits((uint8_t*)(T5_Stats_ItemStats + offset), bit, 3, 0x7);
+        }
+    }
+}
+
+void player_stats_write_prestige(int prestige) {
+    for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
+        if (LOCAL_USER_ACTIVE(i)) {
+            *(uint8_t*)(T5_Stats_Prestige + i * T5_LocalStatsSize) = prestige;
+        }
+    }
+}
+
+static bool is_local_stats_buffer(int buffer) {
+    for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
+        if (buffer == T5_Stats_Base + i * T5_LocalStatsSize) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * A menu script runs "statWriteDDL ... 0" on the prestige camos and the clan tag color
+ * when joining a lobby. The menus themselves never write 0 to these fields with it
+ * (deselecting goes through DDL_SetInt), so with Prestige Unlocks these writes are
+ * dropped.
+ *
+ * @return the field index (20 camos, then the clan tag color), -1 for other bits
+ */
+static int prestige_unlock_field(int bit) {
+    if (bit == T5_Stats_ClanTagSelectedBit) {
+        return 20;
+    }
+    for (int c = 0; c < 5; c++) {
+        int custom = T5_Stats_CustomClassCamoBit + c * T5_Stats_ClassBits;
+        int prestige = T5_Stats_PrestigeClassCamoBit + c * T5_Stats_ClassBits;
+        if (bit == custom) {
+            return c * 2;
+        }
+        if (bit == custom + T5_Stats_SecondaryCamoBits) {
+            return c * 2 + 1;
+        }
+        if (bit == prestige) {
+            return 10 + c * 2;
+        }
+        if (bit == prestige + T5_Stats_SecondaryCamoBits) {
+            return 10 + c * 2 + 1;
+        }
+    }
+    return -1;
+}
+
+int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
+    static int logged;  // fields already logged, one bit each
+    if (hostMenu.prestigeUnlocks && is_local_stats_buffer((int)buffer) && value &&
+        strcmp(value, "0") == 0) {
+        int field = prestige_unlock_field(*(int*)state);
+        if (field >= 0) {
+            if (!(logged & (1 << field))) {
+                printf(T5INFO "Prestige Unlocks: kept DDL bit 0x%X (statWriteDDL 0).",
+                       *(int*)state);
+            }
+            logged |= 1 << field;
+            return 1;
+        }
+    }
+    return DDL_SetFromString_Trampoline(state, value, buffer);
+}
+
+int player_stats_init() {
+    t5nmhi(DDL_SetFromString);
+    return cs_hook_install(DDL_SetFromString, CS_HOOK_TYPE_CTR);
+}
