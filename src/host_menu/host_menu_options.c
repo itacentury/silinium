@@ -17,6 +17,7 @@
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_internal.h"
 #include "party/keep_host.h"
+#include "party/local_name.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
 #include "utils.h"
@@ -375,9 +376,6 @@ static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
-    if (!hostMenu.originalName[0]) {
-        strcpy(hostMenu.originalName, (char*)T5_PlayerName2);
-    }
     close_menu();
     hostMenu.changeNamePending = true;
 }
@@ -426,7 +424,7 @@ static void keyboard_callback(int localClientNum, const char16* text, int length
         return;
     }
 
-    host_menu_set_local_name(name);
+    local_name_change(name);
 }
 
 void host_menu_ui_open_name_keyboard() {

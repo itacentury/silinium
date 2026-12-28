@@ -41,11 +41,8 @@
 /** Two announcements may get lost. */
 #define FORCE_HOST_ANNOUNCE_TIMEOUT_US (3 * FORCE_HOST_ANNOUNCE_INTERVAL_US)
 
-#define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
-    (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
 #define PARTY_MEMBER_ADDRESS(party, i) \
     (*(uint32_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressOffset))
-#define PARTY_ADDRESS_TYPE_LOCAL 2
 
 static bool installed;  ///< both hooks a vote needs
 

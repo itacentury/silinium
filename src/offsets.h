@@ -361,7 +361,8 @@
                                       // bytes, the COD points follow at +0x64. I_strncpyz'd with 5 by NetMsg_clan
                                       // (0x212918), 4 bytes are sent
 #define T5_PartyMemberClanSize 8
-#define T5_PartyMemberAddressTypeOffset 0x68 // int, 2 is skipped when sending (0x218864), probably the local console
+#define T5_PartyMemberAddressTypeOffset 0x68 // int, 2 for the local console's members (0x207D74), skipped when sending
+                                             // (0x218864)
 #define T5_PartyMemberAddressOffset 0x74 // uint32, passed to T5_Party_SendMessage
 #define T5_PartyMemberClanFeatureOffset 0xF8 // int, clan tag feature index (mp/clantagfeatures.csv), read at 0x222AA4
 // Set from the party message "rank <rankId> <prestige> <codpoints>" (sent at 0x1FB768, handled at 0x2122F0)
@@ -371,14 +372,20 @@
 // it's full: name with MSG_WriteString, clan tag with MSG_WriteData. Only called by the host's partystate sender
 // (0x208DB0, "%ipartystate"), at 0x209404, 0x209538 and 0x2096FC.
 #define T5_Party_WriteMembers 0x204820
-// Local player 0. PlayerName1 is the SceNpId the userinfo sends as "npid" (online id first, 0x24 bytes per local
-// client); PlayerName2 is the name the userinfo builder (0x3A73C0, via 0x68BF48) sends as "name" and the party copies
-// into the local member when it's added (0x207BD0). A rename writes both; whether changing the npid while connected to
-// a server breaks anything is untested on console.
-#define T5_PlayerName1 0x2000934
-#define T5_PlayerName2 0x2000A14
+// SceNpId of each local user, indexed by controller. The userinfo sends it as "npid" (online id first). Whether changing it
+// while connected to a server breaks anything is untested on console.
+#define T5_LocalUserNpIds 0x2000934
+#define T5_LocalUserNpIdSize 0x24
+// Sign-in info of each local user, indexed by controller: int state (0 signed out, checked at 0x68F228 before a user joins
+// a party), name at +0x4. The userinfo builder (0x3A73C0, via 0x68BF48) sends that name as "name", the party copies it
+// into the local member when it's added (0x207BD0). The game names further users "<name> <controller + 1>" (0x690018).
+#define T5_LocalUsers 0x2000A10
+#define T5_LocalUserSize 0x48
+#define T5_LocalUserNameOffset 0x4
+#define T5_LocalUserNameSize 0x24 // next field at +0x28
 // dvar_modifiedFlags: Dvar_SetVariant ORs the flags of a changed dvar in (0x4C8788). While connected the client frame
-// (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set, then clears it (0x1C7B48).
+// (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set. It runs for all four local clients before the
+// flag is cleared (0x3A44B8), so one flag covers every split screen player.
 #define T5_DvarModifiedFlags 0x18F019C
 #define T5_PlaylistEntries 0x18950B8 // 64 entries of 0x98: +0x00 rule string
 // int, the playlist key "maxparty" (parser 0x445CD0): the largest party that may search for the playlist, read only

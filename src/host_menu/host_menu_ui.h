@@ -102,7 +102,6 @@ typedef struct HostMenu {
     bool antiGodClassCheckPending;
     /** Max Players was applied with the menu, the TDM scorelimit follows it */
     bool maxPlayersSet;
-    char originalName[33];
 
     bool forceHost;
     bool depatchBounces;

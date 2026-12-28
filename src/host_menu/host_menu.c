@@ -17,6 +17,7 @@
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
 #include "party/keep_host.h"
+#include "party/local_name.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
@@ -83,33 +84,7 @@ int host_menu_lobby_party() {
     return party && host_menu_party_is_local_host(party) ? party : 0;
 }
 
-/**
- * The party copies the name into the local member only when it's added; members only
- * see the new one with the next partystate (see send_private_lobby_party_state). The host
- * index is unverified, so the slot must still hold the old name.
- */
-static bool rename_local_party_member(int party, const char* oldName, const char* name) {
-    if (!host_menu_party_is_local_host(party)) {
-        return false;
-    }
-    int member = PARTY_HOST_INDEX(party);
-    if (member < 0 || member >= T5_PartyMaxMembers || !PARTY_MEMBER_USED(party, member) ||
-        strcmp(PARTY_MEMBER_NAME(party, member), oldName) != 0) {
-        return false;
-    }
-    snprintf(PARTY_MEMBER_NAME_BUFFER(party, member), T5_PartyMemberNameSize, "%s", name);
-    return true;
-}
-
-/**
- * Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
- * ui_gametype into the party before sending.
- * In a private match those are the stock map / mode selection the stock lobby menus send
- * on load anyway; in other lobbies they may not be what the party advertises, so the
- * change only shows up with the next partystate there. That xblive_privatematch marks the
- * private match on 1.13 is unverified; without the dvar nothing is sent.
- */
-static void send_private_lobby_party_state(int party) {
+void host_menu_send_private_party_state(int party) {
     if (Dvar_GetBool("cl_ingame") || !Dvar_GetBool("xblive_privatematch")) {
         return;
     }
@@ -193,32 +168,9 @@ static void apply_max_players(bool inGame) {
         send_lobby_party_state(T5_LobbyParty);
     }
     if (host_menu_party_is_local_host(T5_GameParty)) {
-        send_private_lobby_party_state(T5_GameParty);
+        host_menu_send_private_party_state(T5_GameParty);
     }
     refresh_lobby_player_count();
-}
-
-void host_menu_set_local_name(const char* name) {
-    char oldName[T5_PartyMemberNameSize];
-    snprintf(oldName, sizeof(oldName), "%s", (const char*)T5_PlayerName2);
-
-    strcpy((char*)T5_PlayerName1, name);
-    strcpy((char*)T5_PlayerName2, name);
-
-    if (rename_local_party_member(T5_LobbyParty, oldName, name)) {
-        send_private_lobby_party_state(T5_LobbyParty);
-    }
-    if (rename_local_party_member(T5_GameParty, oldName, name)) {
-        send_private_lobby_party_state(T5_GameParty);
-    }
-
-    // The userinfo takes the name from PlayerName2; the flag makes the client send it
-    // again, the server then updates the name for everyone. The |= is not atomic: it is
-    // only safe because the keyboard callback and Menu_PaintAll presumably run on the
-    // same thread as the client frame (0x1CDE70) that clears the flag (unverified).
-    if (Dvar_GetBool("cl_ingame")) {
-        *(int*)T5_DvarModifiedFlags |= DVAR_USERINFO;
-    }
 }
 
 #define PARTY_REMOVE_COOLDOWN_US (1000 * 1000)
@@ -949,10 +901,7 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     }
     if (hostMenu.resetNamePending) {
         hostMenu.resetNamePending = false;
-        if (hostMenu.originalName[0]) {
-            host_menu_set_local_name(hostMenu.originalName);
-        }
-        hostMenu.originalName[0] = 0;
+        local_name_reset();
     }
     // Also back in the lobby after a match that capped it: a private match may never run
     // the playlist rules that hold the full value.

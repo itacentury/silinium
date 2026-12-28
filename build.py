@@ -77,6 +77,7 @@ SIZE_OPTIMIZED = {
     "main.c",
     "notify.c",
     "party/keep_host.c",
+    "party/local_name.c",
     "party/party_map.c",
     "printf.c",
     "scrfct.c",

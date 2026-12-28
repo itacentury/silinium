@@ -37,6 +37,9 @@
     ((const char*)(PARTY_MEMBER(party, i) + T5_PartyMemberNameOffset))
 #define PARTY_MEMBER_NAME_BUFFER(party, i) \
     ((char*)(PARTY_MEMBER(party, i) + T5_PartyMemberNameOffset))
+#define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
+    (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
+#define PARTY_ADDRESS_TYPE_LOCAL 2
 #define PARTY_MEMBER_CLAN(party, i) \
     ((const char*)(PARTY_MEMBER(party, i) + T5_PartyMemberClanOffset))
 #define PARTY_MEMBER_CLAN_FEATURE(party, i) \
@@ -205,11 +208,14 @@ typedef enum {
 void host_menu_report_client(int clientNum, const char* name, HostMenuReport report);
 struct StatsFileProfile;
 /**
- * Renames the local player: in the hosted parties' member lists (sent to the members
- * right away in a private match lobby) and, in game, through the userinfo. On the UI
- * thread, party state is only changed there.
+ * Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
+ * ui_gametype into the party before sending.
+ * In a private match those are the stock map / mode selection the stock lobby menus send
+ * on load anyway; in other lobbies they may not be what the party advertises, so the
+ * change only shows up with the next partystate there. That xblive_privatematch marks the
+ * private match on 1.13 is unverified; without the dvar nothing is sent.
  */
-void host_menu_set_local_name(const char* name);
+void host_menu_send_private_party_state(int party);
 /**
  * Reads the clan tag and class names from their dvars, for Save Stats. On the UI thread.
  */
