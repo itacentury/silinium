@@ -126,6 +126,11 @@
 #define AIM_TOLERANCE_SHARE 0.05f
 #define AIM_BELOW_EYES 20.0f
 /**
+ * Cosine of 40 degrees, about half of the horizontal view at 16:9 with the default cg_fov
+ * of 65. Zoom and a changed field of view don't count.
+ */
+#define SIGHT_HALF_ANGLE_COS 0.766f
+/**
  * Standing eye height above the origin, from the IW engines (unverified). Without a
  * model.
  */
@@ -150,6 +155,8 @@
 static const float enemyColor[4] = {1, 0, 0, 1};
 static const float teammateColor[4] = {0, 1, 0, 1};
 static const float warningColor[4] = {1, 1, 0, 1};
+static const float sightColor[4] = {1, 1, 0, 1};
+static const float aimColor[4] = {1, 0.5f, 0, 1};
 static const float warningTextColor[4] = {0, 0, 0, 1};
 static const float boneColor[4] = {1, 1, 1, 0.75f};
 static const float nameBackground[4] = {0, 0, 0, 0.5f};
@@ -556,6 +563,36 @@ static bool is_aiming_at_viewer(int clientNum, const float* head) {
     return distanceSquared - along * along < tolerance * tolerance;
 }
 
+/** Whether the viewer is in a player's field of view, also through walls. */
+static bool is_facing_viewer(int clientNum, const float* head) {
+    const float* eyes = VIEWER_VIEW_ORIGIN;
+    float offset[3] = {eyes[0] - head[0], eyes[1] - head[1], eyes[2] - head[2]};
+    float forward[3];
+    AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
+    return dot_product(offset, forward) >=
+           SIGHT_HALF_ANGLE_COS * __fsqrts(dot_product(offset, offset));
+}
+
+/**
+ * Orange for an enemy who aims at the viewer, yellow if one of the two sees the other.
+ * The angles are checked first, they are cheaper than a trace.
+ *
+ * @param chest NULL if the model has no such bone
+ */
+static const float* enemy_sight_color(int clientNum, const float* head,
+                                      const float* chest) {
+    bool aiming = is_aiming_at_viewer(clientNum, head);
+    if ((aiming || is_facing_viewer(clientNum, head) || is_in_view(head)) &&
+        has_line_of_sight(head, VIEWER_VIEW_ORIGIN)) {
+        return aiming ? aimColor : sightColor;
+    }
+    // The viewer may see the body of an enemy whose head is covered.
+    if (chest && is_in_view(chest) && has_line_of_sight(VIEWER_VIEW_ORIGIN, chest)) {
+        return sightColor;
+    }
+    return enemyColor;
+}
+
 static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     int cent = VIEWER_ENTITY(clientNum);
@@ -572,9 +609,10 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
-    if (!teammate && hasHead && is_aiming_at_viewer(clientNum, head) &&
-        has_line_of_sight(head, VIEWER_VIEW_ORIGIN)) {
-        color = warningColor;
+    if (!teammate && hasHead) {
+        float chest[3];
+        bool hasChest = CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_SPINE], chest);
+        color = enemy_sight_color(clientNum, head, hasChest ? chest : 0);
     }
     if (dobj) {
         draw_visual_bones(cent, dobj, tags);
