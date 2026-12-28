@@ -202,6 +202,11 @@ static void strip_color_codes(const char* text, int size, char* out, int outSize
             c += 4 + (unsigned char)text[c + 4];
             continue;
         }
+        // What was removed after a '^' would join it to a new color code or icon.
+        bool joins = (text[c] >= '0' && text[c] <= '9') || text[c] == 1 || text[c] == 2;
+        if (joins && length > 0 && out[length - 1] == '^') {
+            continue;
+        }
         out[length++] = text[c];
     }
     out[length] = 0;
