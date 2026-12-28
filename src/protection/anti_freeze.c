@@ -19,6 +19,8 @@
  * - "C <n>" (server command): CG_ServerCommand (0x164BB8) passes strtol(argv1) to
  *   BG_GetWeaponDef (0xC0A98), which indexes the weapon table without a bounds check. A
  *   host sends "C 2026" or "C 44444444444" with SV_GameSendServerCommand.
+ * - "a <n>" (server command, selects a weapon): the same lookup through 0x198330, a
+ *   client crashed on index -1.
  * - "d <index> <value>" (server command): the configstring index is only checked with a
  *   Com_Error above 0xAC1.
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
@@ -673,15 +675,18 @@ static bool af_configstring_ok(const char* cmd) {
 }
 
 /**
- * "C <weapon>" is run by CG_ServerCommand after CL_CGameNeedsServerCommand returned, with
- * the arguments it left tokenized. Like "d", it's matched on argv(0)[0] alone.
+ * "C <weapon>" and "a <weapon>" are run by CG_ServerCommand after
+ * CL_CGameNeedsServerCommand returned, with the arguments it left tokenized. Like "d",
+ * they're matched on argv(0)[0] alone.
  */
 static bool af_weapon_ok() {
-    if (af_cmd_argv(0)[0] != 'C') {
+    char command = af_cmd_argv(0)[0];
+    if (command != 'C' && command != 'a') {
         return true;
     }
 
-    // 0 is skipped by the game itself, BG_GetWeaponDef takes the index unsigned.
+    // 0 is no weapon: "C" skips the lookup, for "a" it is the first entry of the table.
+    // BG_GetWeaponDef takes the index unsigned.
     int weapon = af_cmd_arg_number(1);
     if (weapon == 0 || (uint32_t)weapon < (uint32_t)BG_GetNumWeapons()) {
         return true;
