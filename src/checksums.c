@@ -21,8 +21,8 @@ int jenkins_hash(const char* key) {
 // Precomputed GSC opcode checksums of the unmodified scripts: a row per map, a column per
 // gametype, both found by the jenkins_hash of their name. Names were recovered by hashing
 // known map and gametype names; every entry resolved.
-// A map without a row fails the build. A gametype without its column does not, its
-// entries would silently be zero.
+// A map without a row fails the build. A gametype without its column does not: the
+// later columns shift and the last one is zero.
 // clang-format off
 static const int mapHashesSp[] = {
     (int)0x50E4D67A, // zombie_theater
