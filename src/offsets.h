@@ -920,6 +920,7 @@
 #define T5_ScreenPlacementViewSizeOffset 0x40 // float[2], width and height in pixels of the buffer
 #define T5_CEntitySize 0x31C
 #define T5_CEntityOriginOffset 0x30  // vec3, the interpolated position
+#define T5_CEntityAnglesOffset 0x3C  // vec3, 0x100104 turns it into the axis of the model
 #define T5_CEntityTypeOffset 0x29A   // uint16_t eType
 #define T5_CEntityWeaponOffset 0x2A6 // uint16_t weapon index
 #define T5_EntityTypePlayer 1

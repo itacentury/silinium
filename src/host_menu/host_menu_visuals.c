@@ -52,6 +52,7 @@
     ((const float*)(viewer.cg + (i) * 0x5D0 + T5_CgClientViewAnglesOffset))
 #define VIEWER_ENTITY(i) (viewer.entities + (i) * T5_CEntitySize)
 #define CENTITY_ORIGIN(cent) ((const float*)((cent) + T5_CEntityOriginOffset))
+#define CENTITY_ANGLES(cent) ((const float*)((cent) + T5_CEntityAnglesOffset))
 #define CENTITY_TYPE(cent) (*(uint16_t*)((cent) + T5_CEntityTypeOffset))
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
 #define CENTITY_FLAGS(cent) (*(int*)((cent) + T5_CEntityFlagsOffset))
@@ -91,6 +92,13 @@
 /** How the crate models of the PC _supplydrop.gsc start (from memory, unverified). */
 #define CARE_PACKAGE_MODEL "mp_supplydrop"
 
+#define CLAYMORE_WEAPON "claymore_mp"
+#define C4_WEAPON "satchel_charge_mp"
+// What sets off a claymore: scr_weaponobject_radius and scr_weaponobject_coneangle in the
+// PC _weaponobjects.gsc. The host can change them.
+#define CLAYMORE_RADIUS 192.0f
+#define CLAYMORE_HALF_ANGLE 70.0f
+
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
 #define SNAP_MAX_ENTITIES 1024
@@ -102,6 +110,9 @@
 #define BOX_HALF_WIDTH 15.5f
 #define WEAPON_DROP 15.0f  ///< weapon icon below the origin
 #define VIEW_LINE_LENGTH 100.0f
+#define RANGE_SHOW_DISTANCE 800.0f  ///< up to which the range of explosives is drawn
+#define RANGE_HEIGHT 2.0f           ///< above the origin of the explosive
+#define RANGE_STEP_DEGREES 15.0f
 // How far a player may look past the viewer and still aim at them: a fixed part for the
 // body and a share of the distance.
 #define AIM_TOLERANCE 40.0f
@@ -707,8 +718,62 @@ static bool is_tactical_insertion(int cent) {
            (CENTITY_CLIENT_FLAGS(cent) & (1 << T5_ClientFlagTacticalInsertion));
 }
 
+/** The point at an angle on a flat circle around the center. */
+static void circle_point(const float* center, float yaw, float radius, float* out) {
+    // Saves linking sin and cos.
+    float angles[3] = {0, yaw, 0};
+    float forward[3];
+    AngleVectors(angles, forward, 0, 0);
+    out[0] = center[0] + forward[0] * radius;
+    out[1] = center[1] + forward[1] * radius;
+    out[2] = center[2];
+}
+
+/** A flat circle in the world, or a sector of it if halfAngle is less than 180. */
+static void draw_range(const float* center, float yaw, float halfAngle, float radius,
+                       const float* color) {
+    int steps = (int)(2 * halfAngle / RANGE_STEP_DEGREES + 0.5f);
+    float previous[3];
+    circle_point(center, yaw - halfAngle, radius, previous);
+    if (halfAngle < 180) {
+        draw_world_line(center, previous, color);
+    }
+    for (int i = 1; i <= steps; i++) {
+        float next[3];
+        circle_point(center, yaw - halfAngle + 2 * halfAngle * i / steps, radius, next);
+        draw_world_line(previous, next, color);
+        memcpy(previous, next, sizeof(previous));
+    }
+    if (halfAngle < 180) {
+        draw_world_line(previous, center, color);
+    }
+}
+
+/** Where a claymore is set off, or where C4 does damage: only its owner sets it off. */
+static void draw_explosive_range(int cent) {
+    int weapon = CENTITY_WEAPON(cent);
+    int variant = weapon_variant(weapon);
+    const char* name = variant ? WEAPON_VARIANT_NAME(variant) : 0;
+    const float* origin = CENTITY_ORIGIN(cent);
+    if (!name || view_distance(origin) > RANGE_SHOW_DISTANCE) {
+        return;
+    }
+    float center[3] = {origin[0], origin[1], origin[2] + RANGE_HEIGHT};
+    if (strcmp(name, CLAYMORE_WEAPON) == 0) {
+        draw_range(center, CENTITY_ANGLES(cent)[1], CLAYMORE_HALF_ANGLE, CLAYMORE_RADIUS,
+                   entity_color(cent));
+    } else if (strcmp(name, C4_WEAPON) == 0) {
+        int weaponDef = weapon_def(weapon);
+        int radius = weaponDef ? WEAPON_EXPLOSION_RADIUS(weaponDef) : 0;
+        if (radius > 0) {
+            draw_range(center, 0, 180, radius, entity_color(cent));
+        }
+    }
+}
+
 static void draw_equipment(int cent) {
     if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
+        draw_explosive_range(cent);
         if (is_threat(cent) && !is_in_view(CENTITY_ORIGIN(cent))) {
             draw_threat_arrow(cent);
             return;
