@@ -397,7 +397,7 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
                            : "Not in any playlist, players keep the old mode");
         }
     }
-    // Unlike send_private_lobby_party_state not limited to private matches: the host
+    // Unlike host_menu_send_private_party_state not limited to private matches: the host
     // picked this map / mode on purpose through the host menu. Outside a private match
     // the members only see it through the rotation ring above.
     if (lobbyHosted) {
