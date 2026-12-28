@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "host_menu/host_menu.h"
@@ -103,14 +102,6 @@ static int find_earned_weapon(unsigned int nameId, int last, unsigned int* missi
     return weapon;
 }
 
-/** self.pers["cur_kill_streak"] */
-static int read_kills(unsigned int pers) {
-    unsigned int field = array_field(pers, "cur_kill_streak");
-    return field && SERVER_VARIABLE_TYPE(field) == T5_VarInteger
-               ? (int)SERVER_VARIABLE_VALUE(field)
-               : 0;
-}
-
 /** self.pers["killstreaks"], names in the order they were earned, the last is next. */
 static void read_earned(unsigned int pers, PlayerKillstreaks* out,
                         unsigned int* missing) {
@@ -147,19 +138,10 @@ void killstreaks_client_frame(void* ent) {
     bool shown = hostMenu.visuals.enemies || hostMenu.visuals.teammates;
     unsigned int pers = shown ? pers_array(ent) : 0;
     if (!pers) {
-        player->kills = 0;
         player->earnedCount = 0;
         return;
     }
-    int lastKills = player->kills;
-    int lastEarnedCount = player->earnedCount;
-    player->kills = read_kills(pers);
     read_earned(pers, player, missingWeapons[clientNum]);
-    if (player->kills != lastKills || player->earnedCount != lastEarnedCount) {
-        printf(T5INFO "Client %d: killstreak %d, %d earned, next weapon %d.", clientNum,
-               player->kills, player->earnedCount,
-               player->earnedCount ? player->earned[0] : 0);
-    }
 }
 
 const PlayerKillstreaks* killstreaks_of(int clientNum) {

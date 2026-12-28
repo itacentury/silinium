@@ -388,12 +388,8 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
                       sizeof(name));
     const PlayerKillstreaks* killstreaks = killstreaks_of(clientNum);
-    char kills[16] = "";
-    if (killstreaks && killstreaks->kills > 0) {
-        snprintf(kills, sizeof(kills), " x%d", killstreaks->kills);
-    }
-    char text[CLIENT_NAME_SIZE + 40];
-    snprintf(text, sizeof(text), "%s [%s]%s", name, distance, kills);
+    char text[CLIENT_NAME_SIZE + 24];
+    snprintf(text, sizeof(text), "%s [%s]", name, distance);
     float top = point.y - SMALL_TEXT_PX;
     draw_visual_label(text, point.x, top, white);
     if (killstreaks) {

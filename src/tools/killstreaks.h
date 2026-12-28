@@ -3,7 +3,8 @@
 
 /**
  * @file killstreaks.h
- * @brief The killstreaks of all players for the visuals of the DEBUG tab (MP only).
+ * @brief The earned killstreaks of all players for the visuals of the DEBUG tab (MP
+ * only).
  *
  * Debug builds only. The server keeps them in script variables (self.pers) and sends them
  * to nobody, so they are only known on the host. A mod with killstreaks of its own may
@@ -16,7 +17,6 @@
 #define KILLSTREAKS_EARNED_MAX 5
 
 typedef struct PlayerKillstreaks {
-    int kills;                           ///< the current killstreak, 0 after a death
     int earnedCount;                     ///< entries in earned
     int earned[KILLSTREAKS_EARNED_MAX];  ///< weapon indices, the next one to use first
 } PlayerKillstreaks;
