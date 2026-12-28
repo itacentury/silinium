@@ -1,7 +1,7 @@
 /**
  * @file host_menu_visuals.c
  * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons and lines of players, and
- *        equipment.
+ *        equipment and dropped weapons.
  *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
@@ -15,7 +15,8 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, and the equipment.
+ * is dead. Unverified: 480p and 576p, the equipment and the
+ * dropped weapons.
  */
 
 #ifdef SILINIUM_DEBUG
@@ -50,6 +51,7 @@
 #define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
 #define CENTITY_FLAGS(cent) (*(int*)((cent) + T5_CEntityFlagsOffset))
 #define CENTITY_CLIENT_FLAGS(cent) (*(int*)((cent) + T5_CEntityClientFlagsOffset))
+#define CENTITY_ITEM(cent) (*(int*)((cent) + T5_CEntityItemOffset))
 /** 0 without owner and team, which is also client 0 without a team. */
 #define CENTITY_OWNER_TEAM(cent) (*(uint8_t*)((cent) + T5_CEntityOwnerTeamOffset))
 #define CENTITY_OWNER(cent) (CENTITY_OWNER_TEAM(cent) >> 2)
@@ -444,6 +446,9 @@ static void draw_entity_visuals(int cent) {
             draw_tactical_insertion(cent);
         }
     }
+    if (visuals->groundWeapons && CENTITY_TYPE(cent) == T5_EntityTypeItem) {
+        draw_entity_weapon(cent, CENTITY_ITEM(cent) % T5_ItemWeaponCount, white);
+    }
 }
 
 /** False while the player has no match to draw. */
@@ -467,7 +472,7 @@ static bool set_viewer(int localClientNum) {
 static void draw_visuals(int localClientNum) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     bool players = visuals->enemies || visuals->teammates;
-    bool entities = visuals->equipment;
+    bool entities = visuals->equipment || visuals->groundWeapons;
     if ((!players && !entities) || !set_viewer(localClientNum)) {
         return;
     }
