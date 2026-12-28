@@ -4,9 +4,11 @@
  *
  * The color palette, fonts and materials, the display scale (layout units to pixels) and
  * the reveal band that clips everything while the panel opens or closes. Everything else
- * draws through draw_shader and draw_text* here. Called from the Menu_PaintAll hook.
+ * draws through draw_shader and draw_text* here, and in debug builds draw_line, which
+ * ignores the reveal band and drawAlpha. Called from the hooks in host_menu.c.
  */
 
+#include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <sysutil/sysutil_sysparam.h>
 
@@ -61,6 +63,10 @@ static void reset_reveal_band() {
 static float displayScaleX = 1;
 static float displayScaleY = 1;
 static bool displayScaleQueried = false;
+#ifdef SILINIUM_DEBUG
+/** Height to width of a display pixel, as the backend takes it for rotated pictures. */
+static float pixelAspect = 1;
+#endif
 
 /**
  * The video out resolution is the size of the game's buffer, not of the output: at 1080p
@@ -82,6 +88,9 @@ static void init_display_scale() {
     }
     displayScaleX = resolution.width / LAYOUT_WIDTH;
     displayScaleY = resolution.height / LAYOUT_HEIGHT;
+#ifdef SILINIUM_DEBUG
+    pixelAspect = resolution.height == 1080 ? 2.0f / 3 : 1;
+#endif
     printf(T5INFO "Host menu: display %ux%u.", resolution.width, resolution.height);
 }
 
@@ -131,6 +140,51 @@ static void draw_outline(float x, float y, float w, float h, float thickness,
     draw_shader(x, y, thickness, h, color, whiteMaterial);                  // left
     draw_shader(x + w - thickness, y, thickness, h, color, whiteMaterial);  // right
 }
+
+#ifdef SILINIUM_DEBUG
+/**
+ * Slope of a line in degrees, -90..90, clockwise with y pointing down. A polynomial for
+ * the arc tangent (error below 0.001 degrees), because libm isn't linked.
+ */
+static float line_angle(float dx, float dy) {
+    float width = dx < 0 ? -dx : dx;
+    float height = dy < 0 ? -dy : dy;
+    bool steep = height > width;
+    float longer = steep ? height : width;
+    if (longer <= 0) {
+        return 0;
+    }
+    float t = (steep ? width : height) / longer;
+    float t2 = t * t;
+    float radians =
+        t * (0.99997726f +
+             t2 * (-0.33262347f +
+                   t2 * (0.19354346f +
+                         t2 * (-0.11643287f + t2 * (0.05265332f - 0.01172120f * t2)))));
+    float degrees = radians * 57.29578f;
+    if (steep) {
+        degrees = 90 - degrees;
+    }
+    return (dx < 0) != (dy < 0) ? -degrees : degrees;
+}
+
+/**
+ * A white rectangle turned onto the line. Length and angle are measured in the square
+ * pixels the backend turns it in (see T5_R_AddCmdDrawStretchPicRotateXY). Ignores the
+ * reveal band and drawAlpha.
+ */
+static void draw_line(ScreenPoint from, ScreenPoint to, const float* color) {
+    float dx = (to.x - from.x) * displayScaleX / pixelAspect;
+    float dy = (to.y - from.y) * displayScaleY;
+    float length = __fsqrts(dx * dx + dy * dy);
+    float w = length * pixelAspect;
+    float h = LINE_THICKNESS * displayScaleY;
+    float x = ((from.x + to.x) * displayScaleX - w) / 2;
+    float y = ((from.y + to.y) * displayScaleY - h) / 2;
+    R_AddCmdDrawStretchPicRotateXY(x, y, w, h, 0, 0, 1, 1, line_angle(dx, dy), color,
+                                   whiteMaterial);
+}
+#endif
 
 static float text_width_font(const char* text, void* textFont, float scale) {
     return R_TextWidth(text, 0x7FFFFFFF, textFont) * scale;

@@ -63,6 +63,8 @@ int import_stub_return_zero_patches(int firstStub, int count, int oris,
  *         yet (its library is not loaded)
  */
 popd32 resolve_import_stub(uint32_t stub);
+/** The character after '^' in a color code, as the draw loop reads it ('F': 0x798FD8). */
+static inline bool is_color_char(char c) { return (c >= '0' && c <= '9') || c == 'F'; }
 size_t get_file_size(char* filePath);
 void hex_str_to_padded_hex_str(char* out, char* hexStr);
 void hex_str_to_buffer(char* out, char* hexStr, size_t hexLen);

@@ -23,6 +23,7 @@
 #define CG_CLIENT_CLAN(i) ((const char*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + 0x5DB50))
 #define CG_CLIENT_RANK(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientRankOffset))
+#define CG_CLIENT_TEAM(cg, i) (*(int*)((cg) + (i) * 0x5D0 + T5_CgClientTeamOffset))
 #define CG_CLIENT_PRESTIGE(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientPrestigeOffset))
 #define PLAYLIST_ENTRY(i) (T5_PlaylistEntries + (i) * 0x98)
@@ -36,6 +37,9 @@
     ((const char*)(PARTY_MEMBER(party, i) + T5_PartyMemberNameOffset))
 #define PARTY_MEMBER_NAME_BUFFER(party, i) \
     ((char*)(PARTY_MEMBER(party, i) + T5_PartyMemberNameOffset))
+#define PARTY_MEMBER_ADDRESS_TYPE(party, i) \
+    (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberAddressTypeOffset))
+#define PARTY_ADDRESS_TYPE_LOCAL 2
 #define PARTY_MEMBER_CLAN(party, i) \
     ((const char*)(PARTY_MEMBER(party, i) + T5_PartyMemberClanOffset))
 #define PARTY_MEMBER_CLAN_FEATURE(party, i) \
@@ -81,6 +85,15 @@
     (*(uint64_t*)(SESSION_CLIENT(i) + T5_SessionClientXuidOffset))
 
 #define HOST_MENU_MAX_CLIENTS 18
+/** Players on one console, also the number of controllers. */
+#define MAX_LOCAL_CLIENTS 4
+#define LOCAL_USER(controller) (T5_LocalUsers + (controller) * T5_LocalUserSize)
+/**
+ * The first user always counts: the game only leaves them signed out for a moment, during
+ * the start and a PSN sign-in (0x695940, static, unverified).
+ */
+#define LOCAL_USER_ACTIVE(controller) \
+    ((controller) == 0 || *(int*)LOCAL_USER(controller) > 0)
 
 typedef unsigned short char16;  // the game's keyboard uses UTF-16 strings
 typedef void (*KeyboardCallback_t)(int localClientNum, const char16* text, int length);
@@ -123,6 +136,7 @@ t5nd(void, GamerProfile_UpdateDvarsFromProfile, (int controller));
 t5nd(void, GamerProfile_UpdateProfileFromDvars, (int controller, int a2));
 t5nd(void, CG_GameMessage, (int localClientNum, const char* msg));
 t5nd(bool, Sys_IsMainThread, ());
+t5nd(int, CL_GetLocalClientActiveCount, ());
 t5nd(void, Scr_Notify, (void* ent, unsigned int stringValue, unsigned int paramcount));
 t5nd(unsigned int, FindEntityId,
      (unsigned int inst, int entnum, classNum_e classnum, unsigned int clientNum));
@@ -131,9 +145,9 @@ t5nhd(int, PadGetData, (uint32_t port, CellPadData* data));
 t5nhd(int, VM_Notify,
       (unsigned int inst, unsigned int notifyListOwnerId, unsigned int stringValue,
        void* top));
-t5nhd(void, Menu_PaintAll, (void* a1, void* uiContext));
+t5nhd(void, Menu_PaintAll, (int localClientNum, void* uiContext));
+t5nhd(void, SCR_DrawFullScreen, (int localClientNum, int view));
 t5nhd(void, ClientEndFrame, (void* ent, void* a2));
-t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 t5nhd(void, ClanName_Sanitize, ());
 
 int host_menu_init();
@@ -177,9 +191,6 @@ int host_menu_ban_count();
 bool host_menu_client_command_ok(int clientNum, const char* cmd);
 /** Called once per server script load, after the scripts are compiled. */
 void host_menu_on_server_scripts_loaded();
-/** Writes level 50, COD points and pro perks into the local stats. */
-void host_menu_write_recovery();
-void host_menu_write_prestige(int prestige);
 /**
  * Shows a message in the kill feed of the local player, in game only. Called from the
  * server thread; queued until the host has spawned, dropped while the queue is full.
@@ -202,11 +213,14 @@ typedef enum {
 void host_menu_report_client(int clientNum, const char* name, HostMenuReport report);
 struct StatsFileProfile;
 /**
- * Renames the local player: in the hosted parties' member lists (sent to the members
- * right away in a private match lobby) and, in game, through the userinfo. On the UI
- * thread, party state is only changed there.
+ * Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
+ * ui_gametype into the party before sending.
+ * In a private match those are the stock map / mode selection the stock lobby menus send
+ * on load anyway; in other lobbies they may not be what the party advertises, so the
+ * change only shows up with the next partystate there. That xblive_privatematch marks the
+ * private match on 1.13 is unverified; without the dvar nothing is sent.
  */
-void host_menu_set_local_name(const char* name);
+void host_menu_send_private_party_state(int party);
 /**
  * Reads the clan tag and class names from their dvars, for Save Stats. On the UI thread.
  */

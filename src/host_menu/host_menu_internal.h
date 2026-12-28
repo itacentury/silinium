@@ -6,7 +6,8 @@
  * @brief Shared by the host menu's UI files, not part of its interface (host_menu_ui.h).
  *
  * host_menu_ui.c includes the UI files and lists them; they are compiled only through it,
- * as one translation unit, so everything declared here is static.
+ * as one translation unit, so everything declared here is static, except the natives
+ * (t5nd), which are globals.
  */
 
 #include <stdbool.h>
@@ -149,6 +150,8 @@ static float drawAlpha;
 static float revealTop;
 static float revealBottom;
 static void reset_reveal_band();
+static float displayScaleX;
+static float displayScaleY;
 static bool displayScaleQueried;
 static void init_display_scale();
 static void draw_shader(float x, float y, float w, float h, const float* color,
@@ -262,5 +265,31 @@ static sys_lwmutex_t statusMutex;
 static void show_status(const char* text);
 static void draw_status(bool belowBar);
 static bool draw_overlay_bar(bool showPerformance, bool showControls);
+
+#ifdef SILINIUM_DEBUG
+/** Thickness of draw_line in layout units. */
+#define LINE_THICKNESS 1.5f
+
+/** A position in the view of the local player who is drawn for, in layout units. */
+typedef struct ScreenPoint {
+    float x;
+    float y;
+} ScreenPoint;
+
+t5nd(void*, Com_GetClientDObj, (int entnum, int localClientNum));
+t5nd(int, CG_DObjGetWorldTagPos, (int cent, void* dobj, unsigned int tag, float* out));
+t5nd(int, BG_GetWeaponDef, (unsigned int weapon));
+t5nd(void, AngleVectors, (const float* angles, float* forward, float* right, float* up));
+t5nd(void, R_AddCmdDrawStretchPicRotateXY,
+     (float x, float y, float w, float h, float s0, float t0, float s1, float t1,
+      float angle, const float* color, void* material));
+
+// host_menu_draw.c
+static void draw_line(ScreenPoint from, ScreenPoint to, const float* color);
+
+// host_menu_visuals.c
+static void init_visuals();
+static void draw_visuals(int localClientNum);
+#endif
 
 #endif /* HOST_MENU_INTERNAL_H */

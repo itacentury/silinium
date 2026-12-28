@@ -1,0 +1,407 @@
+/**
+ * @file host_menu_visuals.c
+ * @brief Player visuals of the DEBUG tab: names, bones, boxes, weapons and lines.
+ *
+ * Debug builds only. Draws the players of the current snapshot over the game, from the
+ * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
+ * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
+ * it is client side and reads only what the server sent. Sizes and colors follow the
+ * "Visuals Menu" of another menu.
+ *
+ * In split screen the game calls it once per local player. 2D positions then count from
+ * the corner of that player's part of the screen, and the renderer's viewport cuts off
+ * what leaves it, so only the size of the part matters here.
+ *
+ * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
+ * the team colors, and that nothing is drawn for dead players or while the local player
+ * is dead. Unverified: 480p and 576p.
+ */
+
+#ifdef SILINIUM_DEBUG
+
+#include <ppu_intrinsics.h>
+#include <stdio.h>
+
+#include "host_menu_internal.h"
+#include "party/friend_party.h"
+#include "protection/anti_freeze.h"
+
+#define LOCAL_ENTITIES(localClientNum) (((int*)T5_CgEntities)[localClientNum])
+#define LOCAL_VIEW_SIZE(localClientNum)                                               \
+    ((const float*)(T5_ScreenPlacements + (localClientNum) * T5_ScreenPlacementSize + \
+                    T5_ScreenPlacementViewSizeOffset))
+// Of the local player the visuals are drawn for.
+#define VIEWER_CLIENTNUM (*(int*)(viewer.cg + T5_CgClientNumOffset))
+#define VIEWER_CLIENT_NAME(i) ((const char*)(viewer.cg + (i) * 0x5D0 + 0x5DB04))
+#define VIEWER_NEXT_SNAP (*(int*)(viewer.cg + T5_CgNextSnapOffset))
+#define VIEWER_HEALTH (*(int*)(viewer.cg + T5_CgHealthOffset))
+#define VIEWER_TAN_HALF_FOV_X (*(float*)(viewer.cg + T5_CgTanHalfFovXOffset))
+#define VIEWER_TAN_HALF_FOV_Y (*(float*)(viewer.cg + T5_CgTanHalfFovYOffset))
+#define VIEWER_VIEW_ORIGIN ((const float*)(viewer.cg + T5_CgViewOriginOffset))
+#define VIEWER_VIEW_AXIS(i) \
+    ((const float*)(viewer.cg + T5_CgViewAxisOffset + (i) * 3 * sizeof(float)))
+#define VIEWER_CLIENT_SKIP(i) (*(int*)(viewer.cg + (i) * 0x5D0 + T5_CgClientSkipOffset))
+#define VIEWER_CLIENT_VIEW_ANGLES(i) \
+    ((const float*)(viewer.cg + (i) * 0x5D0 + T5_CgClientViewAnglesOffset))
+#define VIEWER_ENTITY(i) (viewer.entities + (i) * T5_CEntitySize)
+#define CENTITY_ORIGIN(cent) ((const float*)((cent) + T5_CEntityOriginOffset))
+#define CENTITY_TYPE(cent) (*(uint16_t*)((cent) + T5_CEntityTypeOffset))
+#define CENTITY_WEAPON(cent) (*(uint16_t*)((cent) + T5_CEntityWeaponOffset))
+#define SNAP_NUM_ENTITIES(snap) (*(int*)((snap) + T5_SnapNumEntitiesOffset))
+#define SNAP_ENTITY_NUMBER(snap, i) \
+    (*(int*)((snap) + T5_SnapEntitiesOffset + (i) * T5_SnapEntitySize))
+#define WEAPON_KILL_ICON(weaponDef) (*(void**)((weaponDef) + T5_WeaponDefKillIconOffset))
+#define WEAPON_KILL_ICON_RATIO(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
+
+#define CLIENT_NAME_SIZE 0x20
+/** More than any snapshot holds, against a wrong count. */
+#define SNAP_MAX_ENTITIES 1024
+
+// World units.
+#define NEAR_DISTANCE 1.0f
+#define NAME_HEIGHT 70.0f     ///< above the origin, without a model
+#define HEAD_TOP_OFFSET 5.0f  ///< j_head to the top of the box
+#define BOX_HALF_WIDTH 15.5f
+#define WEAPON_DROP 15.0f  ///< weapon icon below the origin
+#define VIEW_LINE_LENGTH 100.0f
+/**
+ * Standing eye height above the origin, from the IW engines (unverified). Without a
+ * model.
+ */
+#define EYE_HEIGHT 60.0f
+/** A unit is an inch, going by the game's dvar descriptions (bg_gravity, r_dof_*). */
+#define DECIMETERS_PER_UNIT 0.254f
+
+// Layout units.
+#define NAME_PADDING 2.0f
+#define WEAPON_ICON_WIDTH 45.0f   ///< of a 2:1 or 4:1 icon
+#define WEAPON_ICON_HEIGHT 22.5f  ///< of a 1:1 or 2:1 icon
+#define VIEW_DOT_SIZE 6.0f
+
+static const float enemyColor[4] = {1, 0, 0, 1};
+static const float teammateColor[4] = {0, 1, 0, 1};
+static const float boneColor[4] = {1, 1, 1, 0.75f};
+static const float nameBackground[4] = {0, 0, 0, 0.5f};
+
+/** The local player the visuals are drawn for, set by each draw_visuals. */
+static struct {
+    int localClientNum;
+    int cg;        ///< the player's cg_t
+    int entities;  ///< the player's centity_t array
+    float width;   ///< of the player's part of the screen, in layout units
+    float height;
+} viewer;
+
+typedef enum VisualBone {
+    BONE_HEAD,
+    BONE_NECK,
+    BONE_SPINE,
+    BONE_ELBOW_LEFT,
+    BONE_ELBOW_RIGHT,
+    BONE_WRIST_LEFT,
+    BONE_WRIST_RIGHT,
+    BONE_HIP_LEFT,
+    BONE_HIP_RIGHT,
+    BONE_KNEE_LEFT,
+    BONE_KNEE_RIGHT,
+    BONE_ANKLE_LEFT,
+    BONE_ANKLE_RIGHT,
+    BONE_COUNT  ///< number of bones, keep last
+} VisualBone;
+
+/** The model tags in the order of VisualBone. */
+static const char* const boneTags[BONE_COUNT] = {
+    "j_head",     "j_neck",     "j_spineupper", "j_elbow_le", "j_elbow_ri",
+    "j_wrist_le", "j_wrist_ri", "j_hip_le",     "j_hip_ri",   "j_knee_le",
+    "j_knee_ri",  "j_ankle_le", "j_ankle_ri",
+};
+
+static const uint8_t boneLines[][2] = {
+    {BONE_HEAD, BONE_NECK},
+    {BONE_NECK, BONE_ELBOW_LEFT},
+    {BONE_NECK, BONE_ELBOW_RIGHT},
+    {BONE_ELBOW_LEFT, BONE_WRIST_LEFT},
+    {BONE_NECK, BONE_SPINE},
+    {BONE_ELBOW_RIGHT, BONE_WRIST_RIGHT},
+    {BONE_SPINE, BONE_HIP_LEFT},
+    {BONE_SPINE, BONE_HIP_RIGHT},
+    {BONE_HIP_LEFT, BONE_KNEE_LEFT},
+    {BONE_HIP_RIGHT, BONE_KNEE_RIGHT},
+    {BONE_KNEE_LEFT, BONE_ANKLE_LEFT},
+    {BONE_KNEE_RIGHT, BONE_ANKLE_RIGHT},
+};
+
+static void init_visuals() {
+    t5nmi(Com_GetClientDObj);
+    t5nmi(CG_DObjGetWorldTagPos);
+    t5nmi(R_AddCmdDrawStretchPicRotateXY);
+    t5nmi(BG_GetWeaponDef);
+    t5nmi(AngleVectors);
+}
+
+static float dot_product(const float* a, const float* b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/** Camera space of the game's projection: forward (the depth), left and up. */
+static void world_to_view(const float* position, float* view) {
+    const float* origin = VIEWER_VIEW_ORIGIN;
+    float offset[3] = {position[0] - origin[0], position[1] - origin[1],
+                       position[2] - origin[2]};
+    for (int i = 0; i < 3; i++) {
+        view[i] = dot_product(offset, VIEWER_VIEW_AXIS(i));
+    }
+}
+
+/** The game's own projection (CG_DrawOverheadNames), false behind the near plane. */
+static bool view_to_screen(const float* view, ScreenPoint* out) {
+    float scaleX = VIEWER_TAN_HALF_FOV_X * view[0];
+    float scaleY = VIEWER_TAN_HALF_FOV_Y * view[0];
+    if (view[0] < NEAR_DISTANCE || scaleX <= 0 || scaleY <= 0) {
+        return false;
+    }
+    out->x = (1 - view[1] / scaleX) * viewer.width / 2;
+    out->y = (1 - view[2] / scaleY) * viewer.height / 2;
+    return true;
+}
+
+static bool world_to_screen(const float* position, ScreenPoint* out) {
+    float view[3];
+    world_to_view(position, view);
+    return view_to_screen(view, out);
+}
+
+/** world_to_screen of the point `height` above position. */
+static bool world_to_screen_above(const float* position, float height, ScreenPoint* out) {
+    float raised[3] = {position[0], position[1], position[2] + height};
+    return world_to_screen(raised, out);
+}
+
+/** Moves a point behind the near plane along the line to `other`, onto the plane. */
+static void clip_to_near(float* view, const float* other) {
+    if (view[0] >= NEAR_DISTANCE) {
+        return;
+    }
+    float share = (NEAR_DISTANCE - view[0]) / (other[0] - view[0]);
+    view[0] = NEAR_DISTANCE;  // exact, a rounded depth could miss the plane
+    view[1] += (other[1] - view[1]) * share;
+    view[2] += (other[2] - view[2]) * share;
+}
+
+/** The part of a line in camera space that is in front of the camera. */
+static void draw_view_line(const float* from, const float* to, const float* color) {
+    if (from[0] < NEAR_DISTANCE && to[0] < NEAR_DISTANCE) {
+        return;
+    }
+    float fromView[3] = {from[0], from[1], from[2]};
+    float toView[3] = {to[0], to[1], to[2]};
+    clip_to_near(fromView, toView);
+    clip_to_near(toView, fromView);
+    ScreenPoint start;
+    ScreenPoint end;
+    if (view_to_screen(fromView, &start) && view_to_screen(toView, &end)) {
+        draw_line(start, end, color);
+    }
+}
+
+static void draw_world_line(const float* from, const float* to, const float* color) {
+    float fromView[3];
+    float toView[3];
+    world_to_view(from, fromView);
+    world_to_view(to, toView);
+    draw_view_line(fromView, toView, color);
+}
+
+/**
+ * On top of the box, so it follows a crouching or prone player.
+ *
+ * @param head position of the head, NULL without a model
+ */
+static void draw_visual_name(int clientNum, const float* origin, const float* head) {
+    float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
+    float eyeZ = head ? head[2] : origin[2] + EYE_HEIGHT;
+    ScreenPoint point;
+    if (!world_to_screen_above(origin, height, &point)) {
+        return;
+    }
+    const float* view = VIEWER_VIEW_ORIGIN;
+    // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
+    const float* target = head ? head : origin;
+    float offset[3] = {target[0] - view[0], target[1] - view[1], eyeZ - view[2]};
+    float distance = __fsqrts(dot_product(offset, offset));
+    int decimeters = (int)(distance * DECIMETERS_PER_UNIT + 0.5f);
+
+    char name[CLIENT_NAME_SIZE];
+    strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
+                      sizeof(name));
+    char text[CLIENT_NAME_SIZE + 20];
+    snprintf(text, sizeof(text), "%s [%d.%dm]", name, decimeters / 10, decimeters % 10);
+
+    float width = small_text_width(text, SMALL_TEXT_PX);
+    float left = point.x - width / 2;
+    float top = point.y - SMALL_TEXT_PX;
+    draw_shader(left - NAME_PADDING, top, width + 2 * NAME_PADDING, SMALL_TEXT_PX,
+                nameBackground, whiteMaterial);
+    draw_small_text(text, left, small_baseline(top, SMALL_TEXT_PX, SMALL_TEXT_PX),
+                    SMALL_TEXT_PX, white);
+}
+
+static void draw_visual_weapon(int cent) {
+    int weapon = CENTITY_WEAPON(cent);
+    ScreenPoint point;
+    if (!weapon || weapon >= BG_GetNumWeapons() ||
+        !world_to_screen_above(CENTITY_ORIGIN(cent), -WEAPON_DROP, &point)) {
+        return;
+    }
+    int weaponDef = BG_GetWeaponDef(weapon);
+    void* icon = weaponDef ? WEAPON_KILL_ICON(weaponDef) : 0;
+    if (!icon) {
+        return;
+    }
+    // The sizes relate like those of the kill feed.
+    int ratio = WEAPON_KILL_ICON_RATIO(weaponDef);
+    float width =
+        ratio == T5_WeaponIconRatio1To1 ? WEAPON_ICON_HEIGHT : WEAPON_ICON_WIDTH;
+    float height =
+        ratio == T5_WeaponIconRatio4To1 ? WEAPON_ICON_WIDTH / 4 : WEAPON_ICON_HEIGHT;
+    draw_shader(point.x - width / 2, point.y, width, height, white, icon);
+}
+
+static void draw_visual_bones(int cent, void* dobj, const unsigned int* tags) {
+    float positions[BONE_COUNT][3];
+    bool found[BONE_COUNT];
+    for (int i = 0; i < BONE_COUNT; i++) {
+        found[i] = CG_DObjGetWorldTagPos(cent, dobj, tags[i], positions[i]);
+    }
+    for (int i = 0; i < sizeof(boneLines) / sizeof(*boneLines); i++) {
+        int from = boneLines[i][0];
+        int to = boneLines[i][1];
+        if (found[from] && found[to]) {
+            draw_world_line(positions[from], positions[to], boneColor);
+        }
+    }
+}
+
+/**
+ * A rectangle in the world that faces the camera, upright from the origin to the top of
+ * the head. The width doesn't depend on the height, so the box of a prone player gets low
+ * but not narrow.
+ */
+static void draw_visual_box(const float* origin, float headZ, const float* color) {
+    float top[3] = {origin[0], origin[1], headZ + HEAD_TOP_OFFSET};
+    float topView[3];
+    float bottomView[3];
+    world_to_view(top, topView);
+    world_to_view(origin, bottomView);
+    float topLeft[3] = {topView[0], topView[1] + BOX_HALF_WIDTH, topView[2]};
+    float topRight[3] = {topView[0], topView[1] - BOX_HALF_WIDTH, topView[2]};
+    float bottomLeft[3] = {bottomView[0], bottomView[1] + BOX_HALF_WIDTH, bottomView[2]};
+    float bottomRight[3] = {bottomView[0], bottomView[1] - BOX_HALF_WIDTH, bottomView[2]};
+    draw_view_line(topLeft, topRight, color);
+    draw_view_line(bottomLeft, bottomRight, color);
+    draw_view_line(topLeft, bottomLeft, color);
+    draw_view_line(topRight, bottomRight, color);
+}
+
+/**
+ * From the bottom center of the view to the player's feet. Not clipped at the near
+ * plane: if the feet are behind it with the head in view, the line would run from the
+ * bottom edge downwards, off the screen.
+ */
+static void draw_visual_snap_line(const float* origin, const float* color) {
+    ScreenPoint feet;
+    if (world_to_screen(origin, &feet)) {
+        ScreenPoint viewBottom = {viewer.width / 2, viewer.height};
+        draw_line(viewBottom, feet, color);
+    }
+}
+
+/** From the head along the player's view, with a dot at the far end. */
+static void draw_visual_view(int clientNum, const float* head, const float* color) {
+    float forward[3];
+    AngleVectors(VIEWER_CLIENT_VIEW_ANGLES(clientNum), forward, 0, 0);
+    float end[3];
+    for (int i = 0; i < 3; i++) {
+        end[i] = head[i] + forward[i] * VIEW_LINE_LENGTH;
+    }
+    draw_world_line(head, end, color);
+    ScreenPoint dot;
+    if (world_to_screen(end, &dot)) {
+        draw_shader(dot.x - VIEW_DOT_SIZE / 2, dot.y - VIEW_DOT_SIZE / 2, VIEW_DOT_SIZE,
+                    VIEW_DOT_SIZE, color, whiteMaterial);
+    }
+}
+
+static void draw_player_visuals(int clientNum, const unsigned int* tags) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    int cent = VIEWER_ENTITY(clientNum);
+    if (clientNum == VIEWER_CLIENTNUM || CENTITY_TYPE(cent) != T5_EntityTypePlayer ||
+        VIEWER_CLIENT_SKIP(clientNum) || !*VIEWER_CLIENT_NAME(clientNum)) {
+        return;
+    }
+    bool teammate = friend_party_is_teammate(viewer.cg, clientNum);
+    if (teammate ? !visuals->teammates : !visuals->enemies) {
+        return;
+    }
+    const float* color = teammate ? teammateColor : enemyColor;
+    const float* origin = CENTITY_ORIGIN(cent);
+    void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
+    float head[3];
+    bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
+    if (dobj) {
+        draw_visual_bones(cent, dobj, tags);
+    }
+    if (hasHead) {
+        draw_visual_box(origin, head[2], color);
+        draw_visual_view(clientNum, head, color);
+    }
+    draw_visual_snap_line(origin, color);
+    draw_visual_weapon(cent);
+    draw_visual_name(clientNum, origin, hasHead ? head : 0);
+}
+
+/** False while the player has no match to draw. */
+static bool set_viewer(int localClientNum) {
+    // cl_ingame turns true during the loading screen, before cg is set.
+    if (localClientNum < 0 || localClientNum >= MAX_LOCAL_CLIENTS ||
+        !Dvar_GetBool("cl_ingame") || !CG_CLIENTINFO_BASE ||
+        !LOCAL_ENTITIES(localClientNum)) {
+        return false;
+    }
+    const float* viewSize = LOCAL_VIEW_SIZE(localClientNum);
+    viewer.localClientNum = localClientNum;
+    viewer.cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
+    viewer.entities = LOCAL_ENTITIES(localClientNum);
+    viewer.width = viewSize[0] / displayScaleX;
+    viewer.height = viewSize[1] / displayScaleY;
+    return VIEWER_NEXT_SNAP && VIEWER_HEALTH > 0 && VIEWER_CLIENTNUM >= 0 &&
+           VIEWER_CLIENTNUM < HOST_MENU_MAX_CLIENTS;
+}
+
+static void draw_visuals(int localClientNum) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
+        return;
+    }
+
+    // Looked up every frame, a string id may change with the match. That doesn't leak:
+    // SL_GetString always looks up for user 1, whatever is passed (0x5B9A68), and adds no
+    // reference if that user already holds one (0x5B8448).
+    unsigned int tags[BONE_COUNT];
+    for (int i = 0; i < BONE_COUNT; i++) {
+        tags[i] = SL_GetString(boneTags[i], 1, SCRIPTINSTANCE_SERVER);
+    }
+
+    // Only the snapshot's entities: the others keep the position they were last seen at.
+    int snap = VIEWER_NEXT_SNAP;
+    int count = SNAP_NUM_ENTITIES(snap);
+    for (int i = 0; i < count && i < SNAP_MAX_ENTITIES; i++) {
+        int number = SNAP_ENTITY_NUMBER(snap, i);
+        if (number >= 0 && number < HOST_MENU_MAX_CLIENTS) {
+            draw_player_visuals(number, tags);
+        }
+    }
+}
+
+#endif

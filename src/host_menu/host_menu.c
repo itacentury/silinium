@@ -17,6 +17,7 @@
 #include "host_menu_ui.h"
 #include "party/friend_party.h"
 #include "party/keep_host.h"
+#include "party/local_name.h"
 #include "party/np_cache.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
@@ -24,6 +25,7 @@
 #include "script_fields.h"
 #include "t5.h"
 #include "tools/performance.h"
+#include "tools/player_stats.h"
 #include "utils.h"
 
 bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
@@ -83,33 +85,7 @@ int host_menu_lobby_party() {
     return party && host_menu_party_is_local_host(party) ? party : 0;
 }
 
-/**
- * The party copies the name into the local member only when it's added; members only
- * see the new one with the next partystate (see send_private_lobby_party_state). The host
- * index is unverified, so the slot must still hold the old name.
- */
-static bool rename_local_party_member(int party, const char* oldName, const char* name) {
-    if (!host_menu_party_is_local_host(party)) {
-        return false;
-    }
-    int member = PARTY_HOST_INDEX(party);
-    if (member < 0 || member >= T5_PartyMaxMembers || !PARTY_MEMBER_USED(party, member) ||
-        strcmp(PARTY_MEMBER_NAME(party, member), oldName) != 0) {
-        return false;
-    }
-    snprintf(PARTY_MEMBER_NAME_BUFFER(party, member), T5_PartyMemberNameSize, "%s", name);
-    return true;
-}
-
-/**
- * Used by the rename and Max Players. Party_UpdateState also copies ui_mapname /
- * ui_gametype into the party before sending.
- * In a private match those are the stock map / mode selection the stock lobby menus send
- * on load anyway; in other lobbies they may not be what the party advertises, so the
- * change only shows up with the next partystate there. That xblive_privatematch marks the
- * private match on 1.13 is unverified; without the dvar nothing is sent.
- */
-static void send_private_lobby_party_state(int party) {
+void host_menu_send_private_party_state(int party) {
     if (Dvar_GetBool("cl_ingame") || !Dvar_GetBool("xblive_privatematch")) {
         return;
     }
@@ -193,32 +169,9 @@ static void apply_max_players(bool inGame) {
         send_lobby_party_state(T5_LobbyParty);
     }
     if (host_menu_party_is_local_host(T5_GameParty)) {
-        send_private_lobby_party_state(T5_GameParty);
+        host_menu_send_private_party_state(T5_GameParty);
     }
     refresh_lobby_player_count();
-}
-
-void host_menu_set_local_name(const char* name) {
-    char oldName[T5_PartyMemberNameSize];
-    snprintf(oldName, sizeof(oldName), "%s", (const char*)T5_PlayerName2);
-
-    strcpy((char*)T5_PlayerName1, name);
-    strcpy((char*)T5_PlayerName2, name);
-
-    if (rename_local_party_member(T5_LobbyParty, oldName, name)) {
-        send_private_lobby_party_state(T5_LobbyParty);
-    }
-    if (rename_local_party_member(T5_GameParty, oldName, name)) {
-        send_private_lobby_party_state(T5_GameParty);
-    }
-
-    // The userinfo takes the name from PlayerName2; the flag makes the client send it
-    // again, the server then updates the name for everyone. The |= is not atomic: it is
-    // only safe because the keyboard callback and Menu_PaintAll presumably run on the
-    // same thread as the client frame (0x1CDE70) that clears the flag (unverified).
-    if (Dvar_GetBool("cl_ingame")) {
-        *(int*)T5_DvarModifiedFlags |= DVAR_USERINFO;
-    }
 }
 
 #define PARTY_REMOVE_COOLDOWN_US (1000 * 1000)
@@ -416,26 +369,6 @@ static void enforce_game_party_bans() {
     }
 }
 
-static void write_stat_u8(int addr, uint8_t value) { *(uint8_t*)addr = value; }
-
-static void write_stat_u32(int addr, uint32_t value) { *(uint32_t*)addr = value; }
-
-void host_menu_write_recovery() {
-    write_stat_u32(T5_Stats_CodPoints, 0x00E1F505);  // 100000000
-    write_stat_u32(T5_Stats_RankXp, 0x7F969800);     // 9999999, level 50
-    write_stat_u32(T5_Stats_Rank, 0x31000000);  // 49, the menus show the level from it
-
-    // Which items are perks is only in the stats table, so every item gets the pro bits.
-    for (int i = 0; i < T5_Stats_ItemStatsCount; i++) {
-        int bit = T5_Stats_ItemStatsBit + i * T5_Stats_ItemStatsBits;
-        ddl_write_bits((uint8_t*)T5_Stats_ItemStats, bit, 3, 0x7);  // the three pro bits
-    }
-}
-
-void host_menu_write_prestige(int prestige) {
-    write_stat_u8(T5_Stats_Prestige, prestige);
-}
-
 static bool is_gametype_tdm() {
     dvar_s* dvar = Dvar_FindVar("g_gametype");
     return dvar && dvar->current.string && strcmp(dvar->current.string, "tdm") == 0;
@@ -498,54 +431,6 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
         }
     }
     return res;
-}
-
-/**
- * A menu script runs "statWriteDDL ... 0" on the prestige camos and the clan tag color
- * when joining a lobby. The menus themselves never write 0 to these fields with it
- * (deselecting goes through DDL_SetInt), so with Prestige Unlocks these writes are
- * dropped.
- *
- * @return the field index (20 camos, then the clan tag color), -1 for other bits
- */
-static int prestige_unlock_field(int bit) {
-    if (bit == T5_Stats_ClanTagSelectedBit) {
-        return 20;
-    }
-    for (int c = 0; c < 5; c++) {
-        int custom = T5_Stats_CustomClassCamoBit + c * T5_Stats_ClassBits;
-        int prestige = T5_Stats_PrestigeClassCamoBit + c * T5_Stats_ClassBits;
-        if (bit == custom) {
-            return c * 2;
-        }
-        if (bit == custom + T5_Stats_SecondaryCamoBits) {
-            return c * 2 + 1;
-        }
-        if (bit == prestige) {
-            return 10 + c * 2;
-        }
-        if (bit == prestige + T5_Stats_SecondaryCamoBits) {
-            return 10 + c * 2 + 1;
-        }
-    }
-    return -1;
-}
-
-int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
-    static int logged;  // fields already logged, one bit each
-    if (hostMenu.prestigeUnlocks && (int)buffer == T5_Stats_Base && value &&
-        strcmp(value, "0") == 0) {
-        int field = prestige_unlock_field(*(int*)state);
-        if (field >= 0) {
-            if (!(logged & (1 << field))) {
-                printf(T5INFO "Prestige Unlocks: kept DDL bit 0x%X (statWriteDDL 0).",
-                       *(int*)state);
-            }
-            logged |= 1 << field;
-            return 1;
-        }
-    }
-    return DDL_SetFromString_Trampoline(state, value, buffer);
 }
 
 // Kill feed messages, queued on the server thread and shown on the UI thread once the
@@ -869,11 +754,14 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
     GamerProfile_UpdateProfileFromDvars(controller, 1);
 }
 
-void Menu_PaintAll_Hook(void* a1, void* uiContext) {
+/** Set in split screen: SCR_DrawFullScreen_Hook has to draw the menu this frame. */
+static bool fullScreenDrawPending;
+
+void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     static bool unbanAllWarned;
     static bool maxPlayersWarned;
     static bool forceMigrationWarned;
-    Menu_PaintAll_Trampoline(a1, uiContext);
+    Menu_PaintAll_Trampoline(localClientNum, uiContext);
     if (!uiContext) {
         return;
     }
@@ -946,10 +834,7 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
     }
     if (hostMenu.resetNamePending) {
         hostMenu.resetNamePending = false;
-        if (hostMenu.originalName[0]) {
-            host_menu_set_local_name(hostMenu.originalName);
-        }
-        hostMenu.originalName[0] = 0;
+        local_name_reset();
     }
     // Also back in the lobby after a match that capped it: a private match may never run
     // the playlist rules that hold the full value.
@@ -1026,7 +911,25 @@ void Menu_PaintAll_Hook(void* a1, void* uiContext) {
         open_requested_keyboard();
     }
     party_map_keep_matchmaking_playlist(inGame);
-    host_menu_ui_draw();
+#ifdef SILINIUM_DEBUG
+    host_menu_ui_draw_visuals(localClientNum);
+#endif
+    // In split screen this runs once per player and draws only in that player's part of
+    // the screen, which is too low for the panel.
+    if (CL_GetLocalClientActiveCount() > 1) {
+        fullScreenDrawPending = true;
+    } else {
+        host_menu_ui_draw();
+    }
+}
+
+/** Draws the menu once over the whole screen, after the views of all players. */
+void SCR_DrawFullScreen_Hook(int localClientNum, int view) {
+    SCR_DrawFullScreen_Trampoline(localClientNum, view);
+    if (fullScreenDrawPending) {
+        fullScreenDrawPending = false;
+        host_menu_ui_draw();
+    }
 }
 
 /**
@@ -1238,6 +1141,7 @@ static void init_host_menu_offsets() {
     t5nmi(GamerProfile_UpdateProfileFromDvars);
     t5nmi(CG_GameMessage);
     t5nmi(Sys_IsMainThread);
+    t5nmi(CL_GetLocalClientActiveCount);
     t5nmi(Scr_Notify);
     t5nmi(FindEntityId);
 }
@@ -1246,8 +1150,8 @@ static int init_host_menu_hooks() {
     t5nmhi(PadGetData);
     t5nmhi(VM_Notify);
     t5nmhi(Menu_PaintAll);
+    t5nmhi(SCR_DrawFullScreen);
     t5nmhi(ClientEndFrame);
-    t5nmhi(DDL_SetFromString);
     t5nmhi(ClanName_Sanitize);
 
     int res;
@@ -1260,13 +1164,16 @@ static int init_host_menu_hooks() {
     if ((res = cs_hook_install(Menu_PaintAll, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
+    if ((res = cs_hook_install(SCR_DrawFullScreen, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
     if ((res = client_command_init()) < 0) {
         return res;
     }
     if ((res = cs_hook_install(ClientEndFrame, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    if ((res = cs_hook_install(DDL_SetFromString, CS_HOOK_TYPE_CTR)) < 0) {
+    if ((res = player_stats_init()) < 0) {
         return res;
     }
     if ((res = cs_hook_install(ClanName_Sanitize, CS_HOOK_TYPE_CTR)) < 0) {

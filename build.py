@@ -77,12 +77,16 @@ SIZE_OPTIMIZED = {
     "main.c",
     "notify.c",
     "party/keep_host.c",
+    "party/local_name.c",
     "party/party_map.c",
     "printf.c",
+    "protection/client_command.c",
     "scrfct.c",
     "system/video_record.c",
     "system/voice_chat.c",
     "t5.c",
+    "tools/performance.c",
+    "tools/player_stats.c",
     "tools/stats_file.c",
 }
 # The linker drops what nothing references, mostly the descriptors of functions whose address is

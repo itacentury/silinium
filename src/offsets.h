@@ -187,7 +187,13 @@
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
 #define T5_VM_Notify 0x5CD370
+// (localClientNum, uiContext). In a match the 2D function of each local client calls it (0xF25EC).
 #define T5_Menu_PaintAll 0x465368
+// (localClientNum, stereo view?) starts the frame's full screen command list (0x74ECE0) after the views of all local
+// clients. The backend runs it behind them on the whole buffer (0x797B48); the lobby's menus are drawn there too. Called
+// once per frame (0x1DCAEC, 0x1DCDF4). Traced statically, name inferred.
+#define T5_SCR_DrawFullScreen 0x1DC4B0
+#define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in a split screen match
 #define T5_ClientCommand 0x2D6140
 #define T5_ClientEndFrame 0x2BE130
 
@@ -355,7 +361,8 @@
                                       // bytes, the COD points follow at +0x64. I_strncpyz'd with 5 by NetMsg_clan
                                       // (0x212918), 4 bytes are sent
 #define T5_PartyMemberClanSize 8
-#define T5_PartyMemberAddressTypeOffset 0x68 // int, 2 is skipped when sending (0x218864), probably the local console
+#define T5_PartyMemberAddressTypeOffset 0x68 // int, 2 for the local console's members (0x207D74), skipped when sending
+                                             // (0x218864)
 #define T5_PartyMemberAddressOffset 0x74 // uint32, passed to T5_Party_SendMessage
 #define T5_PartyMemberClanFeatureOffset 0xF8 // int, clan tag feature index (mp/clantagfeatures.csv), read at 0x222AA4
 // Set from the party message "rank <rankId> <prestige> <codpoints>" (sent at 0x1FB768, handled at 0x2122F0)
@@ -365,14 +372,21 @@
 // it's full: name with MSG_WriteString, clan tag with MSG_WriteData. Only called by the host's partystate sender
 // (0x208DB0, "%ipartystate"), at 0x209404, 0x209538 and 0x2096FC.
 #define T5_Party_WriteMembers 0x204820
-// Local player 0. PlayerName1 is the SceNpId the userinfo sends as "npid" (online id first, 0x24 bytes per local
-// client); PlayerName2 is the name the userinfo builder (0x3A73C0, via 0x68BF48) sends as "name" and the party copies
-// into the local member when it's added (0x207BD0). A rename writes both; whether changing the npid while connected to
-// a server breaks anything is untested on console.
-#define T5_PlayerName1 0x2000934
-#define T5_PlayerName2 0x2000A14
+// SceNpId of each local user, indexed by controller. The userinfo sends it as "npid" (online id first). Whether changing it
+// while connected to a server breaks anything is untested on console.
+#define T5_LocalUserNpIds 0x2000934
+#define T5_LocalUserNpIdSize 0x24
+// Sign-in info of each local user, indexed by controller: int state (0 signed out, 1 without PSN, 2 with PSN; checked at
+// 0x68F228 before a user joins a party), name at +0x4. The userinfo builder (0x3A73C0, via 0x68BF48) sends that name as
+// "name", the party copies it into the local member when it's added (0x207BD0). A guest gets the state and the name of
+// the first user that has a name and isn't a guest, cut to 13 characters, with "(<controller + 1>)" behind it (0x68D5E8).
+#define T5_LocalUsers 0x2000A10
+#define T5_LocalUserSize 0x48
+#define T5_LocalUserNameOffset 0x4
+#define T5_LocalUserNameSize 0x24 // next field at +0x28
 // dvar_modifiedFlags: Dvar_SetVariant ORs the flags of a changed dvar in (0x4C8788). While connected the client frame
-// (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set, then clears it (0x1C7B48).
+// (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set. It runs for all four local clients before the
+// flag is cleared (0x3A44B8), so one flag covers every split screen player.
 #define T5_DvarModifiedFlags 0x18F019C
 #define T5_PlaylistEntries 0x18950B8 // 64 entries of 0x98: +0x00 rule string
 // int, the playlist key "maxparty" (parser 0x445CD0): the largest party that may search for the playlist, read only
@@ -395,7 +409,10 @@
 #define T5_DvarPtr_BBA19C 0xBBA19C // bool dvar, default true (probably jump_slowdownEnable)
 #define T5_DvarPtr_BBA1A4 0xBBA1A4 // float dvar, default 300 (probably bg_fallDamageMaxHeight)
 
-#define T5_Stats_Base 0x208B600 // start of the local stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
+// Stats of the first local user. Each controller has a block of its own (0x6B1E98), which starts with the live buffer.
+// A guest gets a copy of the first user's stats when they sign in (0x6ABCC0).
+#define T5_LocalStatsSize 0x26694
+#define T5_Stats_Base 0x208B600 // start of the live stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
 #define T5_Stats_CodPoints 0x20942D1 // little endian
 #define T5_Stats_RankXp 0x20946E5 // little endian, the rank follows from it
 #define T5_Stats_Prestige 0x20946DD
@@ -835,6 +852,52 @@
 #define T5_GScr_announcement 0x317740 // GSC builtin announcement(message, ..., duration), no return value
 // Type of the script stack entry that ends the parameters of a notify, checked by VM_Notify at 0x5CD7A8. Name from CoD4.
 #define T5_VarPrecodePos 8
+
+// Player visuals in the DEBUG tab (MP only). Traced statically, then confirmed on a console at 720p and 1080p by what the
+// visuals draw, except where noted. Names from the IW engines or inferred from usage.
+#define T5_Com_GetClientDObj 0x3A5650 // (entnum, localClientNum) -> DObj*, 0 without a model: the client's half of the
+                                      // tables Com_GetServerDObj uses
+// (cent, dobj, tag, float* out) -> 0 for a missing tag. Its wrapper 0x118958 calls Com_Error for one.
+#define T5_CG_DObjGetWorldTagPos 0xFD7F0
+// (x, y, w, h, s0, t0, s1, t1, angle, color, material): R_AddCmdDrawStretchPic turned about its center by angle degrees,
+// clockwise on the screen. The backend (command 11, 0x796068) turns it in square pixels: it divides x and w by 2/3
+// while the buffer is 1080 lines high (1280x1080) and by 1 otherwise (480p and 576p unverified on a console).
+#define T5_R_AddCmdDrawStretchPicRotateXY 0x754B48
+#define T5_BG_GetWeaponDef 0xC0A98 // (weapon) -> WeaponDef*, doesn't check the index, see BG_GetNumWeapons
+#define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
+                                         // variant def (0xE4 bytes) in front of it
+#define T5_WeaponDefKillIconRatioOffset 0x57C // int, killIconRatio, read by the kill feed at 0x109B88
+#define T5_WeaponIconRatio1To1 0
+#define T5_WeaponIconRatio2To1 1
+#define T5_WeaponIconRatio4To1 2
+#define T5_AngleVectors 0x4BB998 // (angles, forward, right, up), right and up may be NULL
+// Split screen: the cg_t of all local clients lie behind each other, and T5_CgEntities holds one pointer per local client.
+#define T5_CgSize 0x6B100 // stride of the cg_t at *T5_CgClientInfoBase
+#define T5_CgEntities 0xC3DFC0 // centity_t*[4], indexed like that at 0x116DC0
+// One ScreenPlacement per local client (name from CoD4), written by 0x228A70 with the client's viewport (0x17A8CC).
+// 2D positions count from the corner of that viewport: the 2D projection is built from its size alone (0x7705B0), and the
+// renderer sets it for each view (0x76F1C0).
+#define T5_ScreenPlacements 0xD69D04
+#define T5_ScreenPlacementSize 0x78
+#define T5_ScreenPlacementViewSizeOffset 0x40 // float[2], width and height in pixels of the buffer
+#define T5_CEntitySize 0x31C
+#define T5_CEntityOriginOffset 0x30  // vec3, the interpolated position
+#define T5_CEntityTypeOffset 0x29A   // uint16_t eType
+#define T5_CEntityWeaponOffset 0x2A6 // uint16_t weapon index
+#define T5_EntityTypePlayer 1
+#define T5_CgNextSnapOffset 0x2C // pointer, see T5_CgSnapOffset
+// Entities of a snapshot: count and array, each starts with its entity number (loop at 0xF5684).
+#define T5_SnapNumEntitiesOffset 0x2704
+#define T5_SnapEntitiesOffset 0x270C
+#define T5_SnapEntitySize 0xE0
+#define T5_CgHealthOffset 0x254 // int, health of the local player, not above 0 while dead
+// refdef_t in cg_t, as CG_DrawOverheadNames projects with it (0xF3D84)
+#define T5_CgTanHalfFovXOffset 0x41A24
+#define T5_CgTanHalfFovYOffset 0x41A28
+#define T5_CgViewOriginOffset 0x41A30 // vec3
+#define T5_CgViewAxisOffset 0x41A40   // vec3[3]: forward, left, up
+#define T5_CgClientSkipOffset 0x5DB88 // int, clientinfo + 0x90, not 0 for a dead player, other cases unknown
+#define T5_CgClientViewAnglesOffset 0x5DF48 // vec3, clientinfo + 0x450, passed to AngleVectors at 0x190ECC
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020

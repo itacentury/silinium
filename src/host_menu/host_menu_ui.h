@@ -60,6 +60,14 @@ typedef struct HostMenuOption {
     void (*valueText)(char* out, int size);  ///< text shown on the right, 0 = none
 } HostMenuOption;
 
+#ifdef SILINIUM_DEBUG
+/** Whose visuals draw_visuals shows. */
+typedef struct HostMenuVisuals {
+    bool enemies;
+    bool teammates;
+} HostMenuVisuals;
+#endif
+
 typedef struct HostMenu {
     int current;
     int cursor[HOST_MENU_MAX_MENUS];
@@ -94,7 +102,6 @@ typedef struct HostMenu {
     bool antiGodClassCheckPending;
     /** Max Players was applied with the menu, the TDM scorelimit follows it */
     bool maxPlayersSet;
-    char originalName[33];
 
     bool forceHost;
     bool depatchBounces;
@@ -147,6 +154,10 @@ typedef struct HostMenu {
 
     // Host performance.
     bool showPerformance;  ///< performance overlay, see performance.h
+
+#ifdef SILINIUM_DEBUG
+    HostMenuVisuals visuals;
+#endif
 } HostMenu;
 
 extern HostMenu hostMenu;
@@ -154,7 +165,12 @@ extern HostMenu hostMenu;
 /** 0 on success, else the error of the status mutex creation. */
 int host_menu_ui_init();
 void host_menu_ui_handle_input();
+/** Once per frame, also in split screen. */
 void host_menu_ui_draw();
+#ifdef SILINIUM_DEBUG
+/** Once per local player in a split screen match, see T5_Menu_PaintAll. */
+void host_menu_ui_draw_visuals(int localClientNum);
+#endif
 void host_menu_ui_open_name_keyboard();
 void host_menu_ui_open_stats_keyboard();
 /**

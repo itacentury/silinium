@@ -23,33 +23,26 @@
 #define FRIEND_LIST_COUNT (*(uint32_t*)T5_FriendListCount)
 #define FRIEND_ENTRY(i) (T5_FriendList + (i) * T5_FriendEntrySize)
 #define FRIEND_ENTRY_XUID(i) (*(uint64_t*)(FRIEND_ENTRY(i) + T5_FriendEntryXuidOffset))
-#define CG_CLIENT_TEAM(i) \
-    (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientTeamOffset))
 #define TEAM_FREE 0
 
-// Written and read on the main thread. Only the xuid match is cached, see is_teammate.
+// Written and read on the main thread. Only the xuid match is cached, see
+// friend_party_is_teammate.
 static bool friendFlags[FRIEND_PARTY_MAX_CLIENTS];
 static system_time_t lastRefresh;
 static system_time_t matchStart;
 static int lastMatches = -1;
 static uint32_t lastListCount = UINT32_MAX;
 
-/**
- * Teammates only: a friend on the enemy team must not look like a teammate. The name
- * colors check the team themselves, the compass is not verified to. The team is read
- * live: a spawn or team switch changes it at once, and a cached team showed the teammate
- * color until the next refresh.
- */
-static bool is_teammate(int clientNum) {
-    if (!CG_CLIENTINFO_BASE) {
+bool friend_party_is_teammate(int cg, int clientNum) {
+    if (!cg) {
         return false;
     }
-    int localClientNum = CG_CLIENTNUM;
-    if (localClientNum < 0 || localClientNum >= FRIEND_PARTY_MAX_CLIENTS) {
+    int viewer = *(int*)(cg + T5_CgClientNumOffset);
+    if (viewer < 0 || viewer >= FRIEND_PARTY_MAX_CLIENTS) {
         return false;
     }
-    int localTeam = CG_CLIENT_TEAM(localClientNum);
-    return localTeam != TEAM_FREE && CG_CLIENT_TEAM(clientNum) == localTeam;
+    int viewerTeam = CG_CLIENT_TEAM(cg, viewer);
+    return viewerTeam != TEAM_FREE && CG_CLIENT_TEAM(cg, clientNum) == viewerTeam;
 }
 
 int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
@@ -57,10 +50,15 @@ int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
         return 1;
     }
     if (!hostMenu.friendsAsParty || clientNum < 0 ||
-        clientNum >= FRIEND_PARTY_MAX_CLIENTS) {
+        clientNum >= FRIEND_PARTY_MAX_CLIENTS || localClientNum < 0 ||
+        localClientNum >= MAX_LOCAL_CLIENTS || !CG_CLIENTINFO_BASE) {
         return 0;
     }
-    return friendFlags[clientNum] && is_teammate(clientNum);
+    // The game keeps split screen players on one team, but a mod can switch one of them.
+    int cg = CG_CLIENTINFO_BASE + localClientNum * T5_CgSize;
+    // Teammates only: a friend on the enemy team must not look like a teammate. The name
+    // colors check the team themselves, the compass is not verified to.
+    return friendFlags[clientNum] && friend_party_is_teammate(cg, clientNum);
 }
 
 static void clear_friend_flags() { memset(friendFlags, 0, sizeof(friendFlags)); }
@@ -100,7 +98,7 @@ static void update_friend_flags() {
     for (int i = 0; i < FRIEND_PARTY_MAX_CLIENTS; i++) {
         uint64_t xuid = SESSION_CLIENT_ACTIVE(i) ? SESSION_CLIENT_XUID(i) : 0;
         friendFlags[i] = xuid && is_friend_xuid(xuid);
-        matches += friendFlags[i] && is_teammate(i);
+        matches += friendFlags[i] && friend_party_is_teammate(CG_CLIENTINFO_BASE, i);
     }
     // The offsets are unverified, the log shows on the console whether they match.
     uint32_t listCount = FRIEND_LIST_COUNT;

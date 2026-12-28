@@ -56,9 +56,10 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
  */
 int stats_file_load(const char* name, StatsFileProfile* profile, uint32_t* flags);
 /**
- * Copies the stats from the last successful load into the stats buffer, keeping the live
- * account and console fields, and marks them dirty. On the main thread, where the game's
- * stats code runs; no save or load may run until it returned, they share the buffer.
+ * Copies the stats from the last successful load into the stats buffer of every local
+ * player, keeping their live account and console fields, and marks them dirty. On the
+ * main thread, where the game's stats code runs; no save or load may run until it
+ * returned, they share the buffer.
  */
 void stats_file_apply_loaded();
 int stats_file_delete(const char* name);

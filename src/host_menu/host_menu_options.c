@@ -17,8 +17,10 @@
 #include "gameplay/last_kill_damage.h"
 #include "host_menu_internal.h"
 #include "party/keep_host.h"
+#include "party/local_name.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
+#include "tools/player_stats.h"
 #include "utils.h"
 
 HostMenu hostMenu;
@@ -371,13 +373,10 @@ static bool disable_bomb_visible(const HostMenuOption* option, bool inGame) {
     return disable_bomb_available();
 }
 
-static void set_prestige() { host_menu_write_prestige(hostMenu.prestige); }
+static void set_prestige() { player_stats_write_prestige(hostMenu.prestige); }
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
-    if (!hostMenu.originalName[0]) {
-        strcpy(hostMenu.originalName, (char*)T5_PlayerName2);
-    }
     close_menu();
     hostMenu.changeNamePending = true;
 }
@@ -426,7 +425,7 @@ static void keyboard_callback(int localClientNum, const char16* text, int length
         return;
     }
 
-    host_menu_set_local_name(name);
+    local_name_change(name);
 }
 
 void host_menu_ui_open_name_keyboard() {
@@ -501,6 +500,9 @@ int host_menu_ui_init() {
     hostMenu.friendsAsParty = true;
     hostMenu.playersToStart = 4;
     hostMenu.maxPlayers = 12;
+#ifdef SILINIUM_DEBUG
+    init_visuals();
+#endif
 
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
@@ -546,7 +548,7 @@ int host_menu_ui_init() {
 
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               host_menu_write_recovery)
+               player_stats_write_recovery)
         ->lobbyOnly = true;
     add_option(HOST_MENU_ACCOUNT, "Prestige Unlocks", HOST_MENU_TYPE_BOOL,
                &hostMenu.prestigeUnlocks, 0, 0, prestige_unlocks);
@@ -588,6 +590,10 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_DEBUG, "DEBUG");
     add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                test_status);
+    add_option(HOST_MENU_DEBUG, "Enemy Visuals", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.enemies, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Teammate Visuals", HOST_MENU_TYPE_BOOL,
+               &hostMenu.visuals.teammates, 0, 0, nothing);
 #endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
