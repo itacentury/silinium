@@ -23,24 +23,17 @@
 #define FRIEND_LIST_COUNT (*(uint32_t*)T5_FriendListCount)
 #define FRIEND_ENTRY(i) (T5_FriendList + (i) * T5_FriendEntrySize)
 #define FRIEND_ENTRY_XUID(i) (*(uint64_t*)(FRIEND_ENTRY(i) + T5_FriendEntryXuidOffset))
-#define CG_CLIENT_TEAM(i) \
-    (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientTeamOffset))
 #define TEAM_FREE 0
 
-// Written and read on the main thread. Only the xuid match is cached, see is_teammate.
+// Written and read on the main thread. Only the xuid match is cached, see
+// friend_party_is_teammate.
 static bool friendFlags[FRIEND_PARTY_MAX_CLIENTS];
 static system_time_t lastRefresh;
 static system_time_t matchStart;
 static int lastMatches = -1;
 static uint32_t lastListCount = UINT32_MAX;
 
-/**
- * Teammates only: a friend on the enemy team must not look like a teammate. The name
- * colors check the team themselves, the compass is not verified to. The team is read
- * live: a spawn or team switch changes it at once, and a cached team showed the teammate
- * color until the next refresh.
- */
-static bool is_teammate(int clientNum) {
+bool friend_party_is_teammate(int clientNum) {
     if (!CG_CLIENTINFO_BASE) {
         return false;
     }
@@ -60,7 +53,9 @@ int CG_IsPartyMember_Hook(int localClientNum, int clientNum) {
         clientNum >= FRIEND_PARTY_MAX_CLIENTS) {
         return 0;
     }
-    return friendFlags[clientNum] && is_teammate(clientNum);
+    // Teammates only: a friend on the enemy team must not look like a teammate. The name
+    // colors check the team themselves, the compass is not verified to.
+    return friendFlags[clientNum] && friend_party_is_teammate(clientNum);
 }
 
 static void clear_friend_flags() { memset(friendFlags, 0, sizeof(friendFlags)); }
@@ -100,7 +95,7 @@ static void update_friend_flags() {
     for (int i = 0; i < FRIEND_PARTY_MAX_CLIENTS; i++) {
         uint64_t xuid = SESSION_CLIENT_ACTIVE(i) ? SESSION_CLIENT_XUID(i) : 0;
         friendFlags[i] = xuid && is_friend_xuid(xuid);
-        matches += friendFlags[i] && is_teammate(i);
+        matches += friendFlags[i] && friend_party_is_teammate(i);
     }
     // The offsets are unverified, the log shows on the console whether they match.
     uint32_t listCount = FRIEND_LIST_COUNT;

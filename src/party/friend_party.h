@@ -27,5 +27,11 @@ int friend_party_init();
  * FRIEND_PARTY_REFRESH_US. Main thread, every frame.
  */
 void friend_party_refresh(bool inGame);
+/**
+ * The client (0..FRIEND_PARTY_MAX_CLIENTS - 1) is on the local player's team, never
+ * without teams. The team is read live: a spawn or team switch changes it at once, and a
+ * cached team showed the teammate color until the next refresh.
+ */
+bool friend_party_is_teammate(int clientNum);
 
 #endif /* FRIEND_PARTY_H */

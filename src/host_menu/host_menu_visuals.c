@@ -15,6 +15,7 @@
 #include <stdio.h>
 
 #include "host_menu_internal.h"
+#include "party/friend_party.h"
 #include "protection/anti_freeze.h"
 
 #define CG_NEXT_SNAP (*(int*)(CG_CLIENTINFO_BASE + T5_CgNextSnapOffset))
@@ -24,8 +25,6 @@
 #define CG_VIEW_ORIGIN ((const float*)(CG_CLIENTINFO_BASE + T5_CgViewOriginOffset))
 #define CG_VIEW_AXIS(i) \
     ((const float*)(CG_CLIENTINFO_BASE + T5_CgViewAxisOffset + (i) * 3 * sizeof(float)))
-#define CG_CLIENT_TEAM_ID(i) \
-    (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientTeamOffset))
 #define CG_CLIENT_SKIP(i) \
     (*(int*)(CG_CLIENTINFO_BASE + (i) * 0x5D0 + T5_CgClientSkipOffset))
 #define CG_CLIENT_VIEW_ANGLES(i) \
@@ -43,7 +42,6 @@
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
 #define SNAP_MAX_ENTITIES 1024
-#define TEAM_NONE 0
 
 // World units.
 #define NEAR_DISTANCE 1.0f
@@ -199,11 +197,6 @@ static void draw_line(ScreenPoint from, ScreenPoint to, const float* color) {
                                    0, 0, 1, 1, line_angle(dx, dy), color, whiteMaterial);
 }
 
-static bool on_local_team(int clientNum) {
-    int localTeam = CG_CLIENT_TEAM_ID(CG_CLIENTNUM);
-    return localTeam != TEAM_NONE && CG_CLIENT_TEAM_ID(clientNum) == localTeam;
-}
-
 static void draw_visual_name(int clientNum, const float* origin) {
     ScreenPoint point;
     if (!world_to_screen_above(origin, NAME_HEIGHT, &point)) {
@@ -333,7 +326,7 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
         CG_CLIENT_SKIP(clientNum) || !*CG_CLIENT_NAME(clientNum)) {
         return;
     }
-    bool friendly = on_local_team(clientNum);
+    bool friendly = friend_party_is_teammate(clientNum);
     if (friendly ? !visuals->friends : !visuals->enemies) {
         return;
     }
