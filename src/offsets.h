@@ -933,7 +933,8 @@
 #define T5_EntityFlagNoDraw 0x20          // missiles with it aren't drawn (0x10216C)
 #define T5_CEntityClientFlagsOffset 0x1E4 // int, bits 0 - 15 are the script's setclientflag (0x31F008)
 #define T5_CEntityOwnerTeamOffset 0x2B3   // uint8_t, owner's client number << 2 | team: setowner (0x322300), setteam
-                                          // (0x321F34) and the launch of a missile (0x2F9000)
+                                          // (0x321F34) and the launch of a missile (0x2F9000), which sets owner 0 with the
+                                          // team if no player fired it. setowner keeps the team bits as they are.
 #define T5_CEntityVehicleOffset 0x264     // uint8_t index of the vehicle def (0x340218), the compass reads it at 0xE5614
 #define T5_ClientFlagTacticalInsertion 2  // level.const_flag_tactical_insertion in the PC _clientflags.gsc
 // WeaponVariantDef (T5_BgWeaponDefs), 0xE4 bytes: the name like "radar_mp" (0xA8FA0) and the icon of the d-pad slot

@@ -460,29 +460,36 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
 }
 
 /**
- * Whether nobody is known to own the entity. With teams the owner's team is always set,
- * so 0 means that there is no owner (unverified whether that happens). Without teams 0 is
- * also what client 0 owns.
+ * Whether neither an owner nor a team is known (unverified whether that happens). Without
+ * teams 0 is also what client 0 owns, so nothing counts as ownerless there.
  */
 static bool is_ownerless(int cent) { return !CENTITY_OWNER_TEAM(cent) && VIEWER_TEAM; }
 
+/** Whether the entity has a team that says more than its owner. */
+static bool has_team(int cent) { return VIEWER_TEAM && CENTITY_TEAM(cent); }
+
+/** Owner 0 with another team is not client 0 but no player at all. */
 static bool is_own_entity(int cent) {
-    return !is_ownerless(cent) && CENTITY_OWNER(cent) == VIEWER_CLIENTNUM;
+    return !is_ownerless(cent) && CENTITY_OWNER(cent) == VIEWER_CLIENTNUM &&
+           (!has_team(cent) || CENTITY_TEAM(cent) == VIEWER_TEAM);
 }
 
 /**
  * Green for what belongs to the viewer or their team, red for all other, white without an
- * owner. The team counts on its own, it can be set without an owner (clearentityowner,
- * 0x613478).
+ * owner and a team. The team decides if it is set: a missile that no player fired and an
+ * entity after clearentityowner (0x613478) have one, but the owner reads as client 0. The
+ * owner is for entities without a team, setowner doesn't set it.
  */
 static const float* equipment_color(int cent) {
     if (is_ownerless(cent)) {
         return white;
     }
+    if (has_team(cent)) {
+        return CENTITY_TEAM(cent) == VIEWER_TEAM ? teammateColor : enemyColor;
+    }
     int owner = CENTITY_OWNER(cent);
-    bool friendly =
-        is_own_entity(cent) || (VIEWER_TEAM && CENTITY_TEAM(cent) == VIEWER_TEAM) ||
-        (owner < HOST_MENU_MAX_CLIENTS && friend_party_is_teammate(viewer.cg, owner));
+    bool friendly = is_own_entity(cent) || (owner < HOST_MENU_MAX_CLIENTS &&
+                                            friend_party_is_teammate(viewer.cg, owner));
     return friendly ? teammateColor : enemyColor;
 }
 
