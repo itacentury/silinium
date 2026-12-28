@@ -902,7 +902,7 @@
 #define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
                                          // variant def (0xE4 bytes) in front of it
 #define T5_WeaponDefKillIconRatioOffset 0x57C // int, killIconRatio, read by the kill feed at 0x109B88
-// Of the explosion, 0x694 and 0x6A0 in the weapon field table (unverified on the console).
+// Of the explosion, 0x694 and 0x6A0 in the weapon field table.
 #define T5_WeaponDefExplosionRadiusOffset 0x5B0 // int, world units
 // The damage falls linearly from the inner one at the center to the outer one at the radius (0x2DA7C4).
 #define T5_WeaponDefExplosionDamageOffset 0x5BC // int, explosionInnerDamage
@@ -934,9 +934,9 @@
 #define T5_CEntityTypeOffset 0x29A   // uint16_t eType
 #define T5_CEntityWeaponOffset 0x2A6 // uint16_t weapon index
 #define T5_EntityTypePlayer 1
-// Equipment and killstreaks of the visuals. Traced statically, unverified on the console. The entityState
-// lies at centity + 0x1DC and has the layout of the start of gentity_t (eType +0xBE, weapon +0xCA), so the server's writes
-// give the meaning of its fields. The entity types are the cases of the switch at 0x101A34.
+// Equipment and killstreaks of the visuals. Traced statically, then confirmed on a console by what they draw. The
+// entityState lies at centity + 0x1DC and has the layout of the start of gentity_t (eType +0xBE, weapon +0xCA), so the
+// server's writes give the meaning of its fields. The entity types are the cases of the switch at 0x101A34.
 #define T5_EntityTypeMissile 4     // thrown grenades, projectiles and planted equipment
 #define T5_EntityTypeScriptMover 6 // script_model (0x33771C)
 #define T5_EntityTypeTurret 11     // G_SpawnTurret (0x380498)
@@ -988,7 +988,7 @@
 #define T5_CgTanHalfFovYOffset 0x41A28
 #define T5_CgViewOriginOffset 0x41A30 // vec3
 // Predicted playerState of the local player (cg_t + 0x3EF9C, copied from snap + 0x10 at 0x136268). The normal view origin
-// is its origin plus the view height (0x179800), a steered rocket or vehicle moves only the view (unverified).
+// is its origin plus the view height (0x179800), a steered rocket or vehicle moves only the view.
 #define T5_CgPlayerOriginOffset 0x3EFC0     // vec3, ps + 0x24
 #define T5_CgPlayerViewHeightOffset 0x3F12C // float, ps + 0x190
 #define T5_CgViewAxisOffset 0x41A40   // vec3[3]: forward, left, up

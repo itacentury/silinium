@@ -16,8 +16,7 @@
  *
  * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
  * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the arrows, the warnings, the
- * equipment and all killstreaks.
+ * is dead. Unverified: 480p and 576p.
  */
 
 #ifdef SILINIUM_DEBUG
