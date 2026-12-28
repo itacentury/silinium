@@ -902,6 +902,9 @@
 #define T5_WeaponDefKillIconOffset 0x578 // Material*, killIcon: 0x65C in the weapon field table, which counts from the
                                          // variant def (0xE4 bytes) in front of it
 #define T5_WeaponDefKillIconRatioOffset 0x57C // int, killIconRatio, read by the kill feed at 0x109B88
+// hudIcon and hudIconRatio, 0x404 and 0x408 in the weapon field table (unverified on the console).
+#define T5_WeaponDefHudIconOffset 0x320 // Material*
+#define T5_WeaponDefHudIconRatioOffset 0x324 // int
 // Of the explosion, 0x694 and 0x6A0 in the weapon field table.
 #define T5_WeaponDefExplosionRadiusOffset 0x5B0 // int, world units
 // The damage falls linearly from the inner one at the center to the outer one at the radius (0x2DA7C4).

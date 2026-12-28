@@ -79,6 +79,9 @@
 #define WEAPON_KILL_ICON(weaponDef) (*(void**)((weaponDef) + T5_WeaponDefKillIconOffset))
 #define WEAPON_KILL_ICON_RATIO(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefKillIconRatioOffset))
+#define WEAPON_HUD_ICON(weaponDef) (*(void**)((weaponDef) + T5_WeaponDefHudIconOffset))
+#define WEAPON_HUD_ICON_RATIO(weaponDef) \
+    (*(int*)((weaponDef) + T5_WeaponDefHudIconRatioOffset))
 
 #define WEAPON_EXPLOSION_RADIUS(weaponDef) \
     (*(int*)((weaponDef) + T5_WeaponDefExplosionRadiusOffset))
@@ -521,6 +524,14 @@ static float draw_weapon_icon(int weapon, ScreenPoint top, float scale) {
                      : 0;
 }
 
+/** draw_ratio_icon with the HUD icon of a weapon, which may be invalid. */
+static float draw_weapon_hud_icon(int weapon, ScreenPoint top, float scale) {
+    int weaponDef = weapon_def(weapon);
+    return weaponDef ? draw_ratio_icon(WEAPON_HUD_ICON(weaponDef),
+                                       WEAPON_HUD_ICON_RATIO(weaponDef), top, scale)
+                     : 0;
+}
+
 /** draw_ratio_icon with the d-pad icon of a weapon, which may be invalid. */
 static float draw_weapon_dpad_icon(int weapon, ScreenPoint top, float scale) {
     int variant = weapon_variant(weapon);
@@ -883,8 +894,9 @@ static void draw_dpad_entity(int cent, DpadIcon icon, const char* name) {
 }
 
 /**
- * The kill icon of the entity's weapon, or the weapon's internal name without one. A
- * Valkyrie rocket has its d-pad icon, like the other killstreaks.
+ * The kill icon of the entity's weapon, else its HUD icon (the flash grenade), else the
+ * weapon's internal name. A Valkyrie rocket has its d-pad icon, like the other
+ * killstreaks.
  */
 static void draw_weapon_entity(int cent) {
     ScreenPoint point;
@@ -898,6 +910,9 @@ static void draw_weapon_entity(int cent) {
                            : 0;
     if (iconHeight <= 0) {
         iconHeight = draw_weapon_icon(weapon, point, scale);
+    }
+    if (iconHeight <= 0) {
+        iconHeight = draw_weapon_hud_icon(weapon, point, scale);
     }
     if (iconHeight > 0) {
         draw_icon_distance(cent, point, iconHeight);
