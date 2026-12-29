@@ -3,6 +3,9 @@
  * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons, lines and direction
  *        arrows of players, equipment and deployed killstreaks.
  *
+ * Each visual has its own option in the Visuals submenu (HostMenuVisuals), all off at
+ * first. Enemies and Teammates choose whose visuals are drawn, for all of them alike.
+ *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
@@ -14,12 +17,14 @@
  * the corner of that player's part of the screen, and the renderer's viewport cuts off
  * what leaves it, so only the size of the part matters here.
  *
- * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
- * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed
- * killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches clients
- * other than the host, the eye height without a model, that tomahawks on the ground are
- * left out, and which killstreak a delivery belongs to (with DELIVERY_RADIUS a guess).
+ * Checked on a console at 720p and 1080p, and in split screen, but with all visuals on,
+ * before they had their own options: everything that is drawn, the team colors, and that
+ * nothing is drawn for dead players or while the local player is dead. Unverified: the
+ * options on their own and combined, 480p and 576p, the planes, the d-pad icons at
+ * deployed killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches
+ * clients other than the host, the eye height without a model, that tomahawks on the
+ * ground are left out, and which killstreak a delivery belongs to (with DELIVERY_RADIUS a
+ * guess).
  */
 
 #ifdef SILINIUM_DEBUG

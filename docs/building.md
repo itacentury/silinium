@@ -17,7 +17,7 @@ uv run build.py release hen   # also sign Silinium_hen.sprx for PS3HEN
 
 - `SCE_PS3_ROOT` must point to the SDK.
 - Outputs are `bin/<config>/Silinium.prx` and `.sprx`.
-- Debug builds define `SILINIUM_DEBUG`; test options in the host menu's DEBUG tab only exist there. They build with `-O1 -g`: with `-O0` the module took all the pages `build.py` allows. The Visuals submenu of the DEBUG tab draws over the game; everything in it is off at first. Enemies and Teammates choose whose visuals are drawn, nothing is without one of them. The other options choose what is drawn, for both sides alike. For players these are Names (with the distance), Bones, Boxes, View Direction, Snap Lines, Weapons, Off-Screen Arrows, for players outside the view an arrow near its edge (up is ahead, down is behind), and Earned Killstreaks, in matches you host the icons of the next three killstreaks they can still use above the name, with the number of others (the server doesn't send these to the clients). The boxes, lines and arrows of enemies turn yellow if you see them or they see you, that is if one of you has the other in view and nothing solid is in between, and orange if they also aim at you. Equipment shows planted equipment, grenades and projectiles, Deployed Killstreaks turrets, Valkyrie rockets, RC-XDs, helicopters, dogs, care packages, spy planes, counter-spy planes and the planes of Rolling Thunder and Napalm Strike, but not the SR-71. Tomahawks are only shown until they land. In team modes the game shows spy planes only to the other team, so those of your own team are missing. Killstreaks have the icon that is also shown for them at the names, the helicopter and the crate of a delivery that of the Sentry Gun, SAM Turret or care package they were called for. Only the thrown marker tells which one it is: if it was too far away to be seen, or both Enemies and Teammates were off, they have the icon of the care package, and so does a helicopter that started while you watched a killcam, if the marker is gone afterwards, and with several deliveries at once the icons may be swapped. Teammates includes your own equipment and killstreaks, except for your Chopper Gunner, Gunship, RC-XD and Valkyrie rockets, whose icon would cover the view while you steer them. Without teams everyone else is an enemy. Explosive Ranges draws lines on the ground where a claymore is set off and the explosion radius of C4, and in yellow where they kill a player with 100 health (without Flak Jacket; too small for Hardcore, where players have 30), up to about 20 m away. The distance at equipment and killstreaks is green for your side and red for enemies. It is white if the side is unknown, which either of Enemies and Teammates shows: in team modes without an owner and a team, like all flash, concussion, smoke and gas grenades, whoever threw them. In modes without teams these look like those of the player in slot 0. The distance at the name of a player is always white. With Explosive Warnings, while your body is in the explosion radius of an explosive, also while you steer a rocket or an RC-XD somewhere else, its icon and distance are twice as large and blink in yellow with a "!", and an arrow points to it if it is outside the view. Your own grenades and projectiles except for Valkyrie rockets count as well, those of your team only with friendly fire on, and claymores and C4 of your side never. Flash, concussion, smoke and gas grenades never warn. The warning is shown with either of Enemies and Teammates, whichever side the explosive is from, and also without Equipment. Except for the killstreaks at the names, the visuals are client side, not limited to matches you host, and show only what the server sends, so distant equipment and killstreaks may be missing. In split screen each player gets their own.
+- Debug builds define `SILINIUM_DEBUG`; test options in the host menu's DEBUG tab only exist there. They build with `-O1 -g`: with `-O0` the module took all the pages `build.py` allows. What the Visuals submenu there draws is described [below](#visuals).
 - On Linux the SDK needs a `host-linux` toolchain, or run the Windows tools through Wine: `PS3_HOST_DIR=$SCE_PS3_ROOT/host-win32 PS3_TOOL_WRAPPER=wine uv run build.py release`.
 
 ## HEN
@@ -66,6 +66,38 @@ Visual Studio also works, but needs a new solution created with the VSIX from th
 
 ### Log output
 The output of the custom `printf` shows up in Target Manager under "Console Output".
+
+### Visuals
+The Visuals submenu of the DEBUG tab (debug builds only) draws over the game. Everything in it is off at first. Enemies and Teammates choose whose visuals are drawn, nothing is without one of them; the other options choose what is drawn, for both sides alike.
+
+- **Enemies**: the other team. Without teams everyone else is an enemy.
+- **Teammates**: your team, and your own equipment and killstreaks, except for your Chopper Gunner, Gunship, RC-XD and Valkyrie rockets, whose icon would cover the view while you steer them.
+
+Of players:
+
+- **Names**: the name with the distance, which is always white.
+- **Earned Killstreaks**: above the name, the icons of the next three killstreaks they can still use, with the number of others. Only in matches you host, the server doesn't send these to the clients.
+- **Bones**: the skeleton.
+- **Boxes**: a box around the player.
+- **View Direction**: a line from the head to where they look.
+- **Snap Lines**: a line from the bottom of the view to their feet.
+- **Off-Screen Arrows**: for players outside the view an arrow near its edge (up is ahead, down is behind).
+- **Weapons**: the icon of the weapon they hold.
+
+Of everything else:
+
+- **Equipment**: planted equipment, grenades and projectiles. Tomahawks are only shown until they land.
+- **Explosive Ranges**: lines on the ground where a claymore is set off and the explosion radius of C4, and in yellow where they kill a player with 100 health (without Flak Jacket; too small for Hardcore, where players have 30), up to about 20 m away.
+- **Explosive Warnings**: while your body is in the explosion radius of an explosive, also while you steer a rocket or an RC-XD somewhere else, its icon and distance are twice as large and blink in yellow with a "!", and an arrow points to it if it is outside the view. Your own grenades and projectiles except for Valkyrie rockets count as well, those of your team only with friendly fire on, and claymores and C4 of your side never. Flash, concussion, smoke and gas grenades never warn. The warning is shown with either of Enemies and Teammates, whichever side the explosive is from, and also without Equipment and Deployed Killstreaks.
+- **Deployed Killstreaks**: turrets, Valkyrie rockets, RC-XDs, helicopters, dogs, care packages, the thrown markers of deliveries, spy planes, counter-spy planes and the planes of Rolling Thunder and Napalm Strike, but not the SR-71. In team modes the game shows spy planes only to the other team, so those of your own team are missing.
+
+The boxes, lines and arrows of enemies turn yellow if you see them or they see you, that is if one of you has the other in view and nothing solid is in between, and orange if they also aim at you.
+
+The distance at equipment and killstreaks is green for your side and red for enemies. It is white if the side is unknown, which either of Enemies and Teammates shows: in team modes without an owner and a team, like all flash, concussion, smoke and gas grenades, whoever threw them. In modes without teams these look like those of the player in slot 0.
+
+Killstreaks have the icon that is also shown for them at the names, the helicopter and the crate of a delivery that of the Sentry Gun, SAM Turret or care package they were called for. Only the thrown marker tells which one it is: if it was too far away to be seen, or both Enemies and Teammates were off, they have the icon of the care package, and so does a helicopter that started while you watched a killcam, if the marker is gone afterwards, and with several deliveries at once the icons may be swapped.
+
+Except for the killstreaks at the names, the visuals are client side, not limited to matches you host, and show only what the server sends, so distant equipment and killstreaks may be missing. In split screen each player gets their own.
 
 ### Stats layout
 [`data/mp/stats_ddl.txt`](https://github.com/itacentury/bo1-re/blob/main/data/mp/stats_ddl.txt) in bo1-re is a dump of the MP stats DDL, the layout the stats offsets come from (bo1-re generates `include/bo1_mp/stats.h` from it). Its byte and bit offsets count from `T5_Stats_Base + 0x28`, bits from the lowest one. Arrays with an enum are indexed by the position in that enum, listed at the end of the file.
