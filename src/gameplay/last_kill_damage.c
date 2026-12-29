@@ -90,7 +90,7 @@ static int alive_players(int team) {
 }
 
 static bool is_last_kill(int attacker, int victim) {
-    const char* type = players_current_gametype();
+    const char* type = Dvar_GetString("g_gametype");
     if (!strcmp(type, "dm")) {
         return is_one_kill_from_limit(GCLIENT_SCORE(attacker), FFA_KILL_SCORE);
     }

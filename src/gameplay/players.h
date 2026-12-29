@@ -18,9 +18,6 @@
 /** Whether the internal weapon name is one of the four sniper rifles. */
 bool players_is_sniper_weapon(const char* weapon);
 
-/** The current g_gametype, "" if unknown. */
-const char* players_current_gametype();
-
 /** The host's server gclient, 0 if the local client isn't known. */
 int players_host_gclient();
 

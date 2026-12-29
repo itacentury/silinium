@@ -53,7 +53,7 @@ static bool should_wallbang(void* attacker, void* weaponParms) {
     }
     int team = GCLIENT_TEAM(gclient);
     // Modes without teams, the team value they use is unverified.
-    if (!strcmp(players_current_gametype(), "dm") ||
+    if (!strcmp(Dvar_GetString("g_gametype"), "dm") ||
         (team != T5_TeamAxis && team != T5_TeamAllies)) {
         return true;
     }
