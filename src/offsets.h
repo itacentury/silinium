@@ -138,6 +138,10 @@
 // (name, StringTable** out) DB_FindXAssetHeader for a stringtable (type 0x27). StringTable: +4 column count, +8 row
 // count, +0xC cells of 8 bytes (+0 string), row by row.
 #define T5_StringTable_Find 0x4BEE30
+#define T5_StringTableColumnsOffset 0x4
+#define T5_StringTableRowsOffset 0x8
+#define T5_StringTableCellsOffset 0xC
+#define T5_StringTableCellSize 8
 // (table, compareColumn, value, valueColumn) the cell of the first row whose compareColumn is value, "" if there is none.
 #define T5_StringTable_Lookup 0x4BED78
 // The UI's gametype list (select_game_mode feeders 0x40FED0 / 0x410A98 / 0x410DD0, validatePrivateMatchGametype).
@@ -667,7 +671,8 @@
 #define T5_XAssetEntryTypeOffset 0x0
 #define T5_XAssetEntryHeaderOffset 0x4
 #define T5_XAssetEntryNextHashOffset 0xA
-#define T5_AssetTypeMaterial 6
+#define T5_AssetTypeMaterial 6 // Material: +0 name
+#define T5_AssetTypeLocalize 0x19 // LocalizeEntry: +0 value (read at 0x3FD4A8), +4 key (from the IW engine)
 // (const dvar_t* dvar, DvarValue value), value by value in r4/r5. Dvar_ValueToString is likely per bo1-re. A string
 // dvar (type 7, 0x4C4758) returns va("%s", value.string): a garbage pointer there crashed a host in strlen, reached
 // from a menu expression function (0x49E280, dvarInt inferred from its code) via 0x4C4880 (a tail call,

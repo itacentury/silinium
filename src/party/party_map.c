@@ -577,6 +577,99 @@ void party_map_extend_gametype_list() {
     }
 }
 
+#ifdef SILINIUM_DEBUG
+/** Next step of the running dump: table rows first, then hash buckets. -1 while idle. */
+static volatile int gametypeDumpStep = -1;
+
+void party_map_start_gametype_dump() { gametypeDumpStep = 0; }
+
+/** Case-insensitive, word in lower case. Not strstr, see docs/code-style.md. */
+static bool contains_word(const char* text, const char* word) {
+    for (; *text; text++) {
+        int i = 0;
+        while (word[i] &&
+               (text[i] >= 'A' && text[i] <= 'Z' ? text[i] + 32 : text[i]) == word[i]) {
+            i++;
+        }
+        if (!word[i]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool dump_wants_name(const char* name, bool localized) {
+    static const char* const WORDS[] = {"gametype", "playlist", "wager",   "stick",
+                                        "chamber",  "hlnd",     "oic",     "shrp",
+                                        "sharp",    "gungame",  "gun_game"};
+    for (int i = 0; i < (int)(sizeof(WORDS) / sizeof(*WORDS)); i++) {
+        if (contains_word(name, WORDS[i])) {
+            return true;
+        }
+    }
+    return localized && contains_word(name, "mpui_gun");
+}
+
+/** Prints the matching materials and localized strings of a bucket, returns how many. */
+static int dump_asset_bucket(int bucket) {
+    int printed = 0;
+    uint16_t index = ((const uint16_t*)T5_XAssetHashTable)[bucket];
+    for (int i = 0; index && index < T5_XAssetEntryPoolSize && i < 256; i++) {
+        uint32_t entry = T5_XAssetEntryPool + (uint32_t)index * T5_XAssetEntrySize;
+        uint32_t type = *(const uint32_t*)(entry + T5_XAssetEntryTypeOffset);
+        const char* const* header =
+            *(const char* const* const*)(entry + T5_XAssetEntryHeaderOffset);
+        bool localized = type == T5_AssetTypeLocalize;
+        if (header && (localized || type == T5_AssetTypeMaterial)) {
+            const char* name = localized ? header[1] : header[0];
+            if (name && dump_wants_name(name, localized)) {
+                printf(T5INFO "GTDUMP %s %.64s = %.150s", localized ? "text" : "material",
+                       name, localized && header[0] ? header[0] : "");
+                printed++;
+            }
+        }
+        index = *(const uint16_t*)(entry + T5_XAssetEntryNextHashOffset);
+    }
+    return printed;
+}
+
+void party_map_run_gametype_dump() {
+    int step = gametypeDumpStep;
+    if (step < 0) {
+        return;
+    }
+    void* table = NULL;
+    StringTable_Find(GAMETYPES_TABLE, &table);
+    int columns =
+        table ? *(const int*)((uint32_t)table + T5_StringTableColumnsOffset) : 0;
+    int rows = table ? *(const int*)((uint32_t)table + T5_StringTableRowsOffset) : 0;
+    if (step < rows) {
+        const uint32_t cells =
+            *(const uint32_t*)((uint32_t)table + T5_StringTableCellsOffset);
+        for (int column = 0; column < columns; column++) {
+            const char* cell = *(const char* const*)(cells + (step * columns + column) *
+                                                                 T5_StringTableCellSize);
+            printf(T5INFO "GTDUMP row %i col %i = %.160s", step, column,
+                   cell ? cell : "(null)");
+        }
+        gametypeDumpStep = step + 1;
+        return;
+    }
+    int bucket = step - rows;
+    int printed = 0;
+    for (int i = 0; i < 500 && printed < 8 && bucket < T5_XAssetHashTableSize; i++) {
+        printed += dump_asset_bucket(bucket++);
+    }
+    if (bucket < T5_XAssetHashTableSize) {
+        gametypeDumpStep = rows + bucket;
+        return;
+    }
+    gametypeDumpStep = -1;
+    printf(T5INFO "GTDUMP done, %i rows, %i columns, basic training %i.", rows, columns,
+           Dvar_GetBool("xblive_basictraining"));
+}
+#endif
+
 void party_map_sync(void* uiContext) {
     if (!mapSyncMenuCount) {
         return;

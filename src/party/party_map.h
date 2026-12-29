@@ -89,6 +89,15 @@ void party_map_clear_sync();
  * description and icon for them or those of another gametype (unverified).
  */
 void party_map_extend_gametype_list();
+#ifdef SILINIUM_DEBUG
+/**
+ * Debug builds only: logs the gametypes table and the loaded materials and localized
+ * strings that match a gametype, to see what select_game_mode shows. Only reads.
+ */
+void party_map_start_gametype_dump();
+/** Logs the next part of a started dump. Every frame, on the main thread. */
+void party_map_run_gametype_dump();
+#endif
 /**
  * Keeps the session offered in its playlist after a playlist switch. Every frame.
  *
