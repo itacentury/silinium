@@ -192,7 +192,6 @@ static void force_host() {
          PPC_B(T5_LocalOnlyLobbyText_Patch_ZM, T5_LocalOnlyLobbyText_Target_ZM)},
         {T5_TooFewPlayers_Patch_ZM, 0x4082F948,
          PPC_B(T5_TooFewPlayers_Patch_ZM, T5_TooFewPlayers_Target_ZM)},
-        {T5_AloneInLobby_Patch_ZM, 0x39800001, 0x39800000},
         {T5_GoodHost_NatPatch_ZM, 0x4182FF3C, PPC_NOP},
         {T5_GoodHost_BandwidthPatch_ZM, 0x39200000, 0x39200001},
         {T5_GoodHost_AllowHostPatch_ZM, 0x41860040, PPC_NOP},
