@@ -34,7 +34,8 @@ typedef enum HostMenuId {
     /** mod folders to switch to, a modal over HOST_MENU_SETTINGS */
     HOST_MENU_MOD_LIST = 8,
 #ifdef SILINIUM_DEBUG
-    HOST_MENU_DEBUG,  ///< test options, debug builds only
+    HOST_MENU_DEBUG,    ///< test options, debug builds only
+    HOST_MENU_VISUALS,  ///< submenu of HOST_MENU_DEBUG
 #endif
     HOST_MENU_MAX_MENUS  ///< number of menus, keep last
 } HostMenuId;
@@ -61,10 +62,27 @@ typedef struct HostMenuOption {
 } HostMenuOption;
 
 #ifdef SILINIUM_DEBUG
-/** Whose players, equipment and killstreaks draw_visuals shows. */
+/** What draw_visuals shows, nothing without enemies or teammates. */
 typedef struct HostMenuVisuals {
+    // Whose players, equipment and killstreaks.
     bool enemies;
     bool teammates;  ///< and what the local player placed or threw
+
+    // Of players.
+    bool names;              ///< with the distance
+    bool earnedKillstreaks;  ///< only in matches the console hosts
+    bool bones;
+    bool boxes;
+    bool viewDirection;
+    bool snapLines;
+    bool arrows;  ///< to players outside the view
+    bool weapons;
+
+    // Of everything else.
+    bool equipment;            ///< also grenades and other projectiles
+    bool explosiveRanges;      ///< of claymores and C4
+    bool explosiveWarnings;    ///< of either side, see is_threat
+    bool deployedKillstreaks;  ///< also delivery markers and Valkyrie rockets
 } HostMenuVisuals;
 #endif
 

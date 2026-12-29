@@ -3,6 +3,10 @@
  * @brief Visuals of the DEBUG tab: names, bones, boxes, weapons, lines and direction
  *        arrows of players, equipment and deployed killstreaks.
  *
+ * Each visual has its own option in the Visuals submenu (HostMenuVisuals), all off at
+ * first. Enemies and Teammates choose whose visuals are drawn, for all of them alike,
+ * except for the warnings.
+ *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
  * overhead names (0xF1D08), so the view and the entities are those of the frame. All of
@@ -14,12 +18,14 @@
  * the corner of that player's part of the screen, and the renderer's viewport cuts off
  * what leaves it, so only the size of the part matters here.
  *
- * Checked on a console at 720p and 1080p, and in split screen: everything that is drawn,
- * the team colors, and that nothing is drawn for dead players or while the local player
- * is dead. Unverified: 480p and 576p, the planes, the d-pad icons at deployed
- * killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches clients
- * other than the host, the eye height without a model, that tomahawks on the ground are
- * left out, and which killstreak a delivery belongs to (with DELIVERY_RADIUS a guess).
+ * Checked on a console at 720p and 1080p, and in split screen, but with all visuals on,
+ * before they had their own options: everything that is drawn, the team colors, and that
+ * nothing is drawn for dead players or while the local player is dead. Unverified: the
+ * options on their own and combined, 480p and 576p, the planes, the d-pad icons at
+ * deployed killstreaks and markers, the warning of RC-XDs and its radius, the HUD icon of
+ * the flash grenade, that ui_friendlyfire reaches clients other than the host, the eye
+ * height without a model, that tomahawks on the ground are left out, and which killstreak
+ * a delivery belongs to (with DELIVERY_RADIUS a guess).
  */
 
 #ifdef SILINIUM_DEBUG
@@ -122,6 +128,11 @@
 // PC _weaponobjects.gsc. The host can change them.
 #define CLAYMORE_RADIUS 192.0f
 #define CLAYMORE_HALF_ANGLE 70.0f
+/**
+ * Of the RC-XD's explosion: the PC _rcbomb.gsc sets it, not the weapon. Its damage falls
+ * from 350 to 25.
+ */
+#define RC_XD_RADIUS 256.0f
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -534,16 +545,12 @@ static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float 
 }
 
 /**
- * On top of the box, so it follows a crouching or prone player.
+ * The name with the distance, one SMALL_TEXT_PX high.
  *
  * @param head position of the head, NULL without a model
  */
-static void draw_visual_name(int clientNum, const float* origin, const float* head) {
-    float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
-    ScreenPoint point;
-    if (!world_to_screen_above(origin, height, &point)) {
-        return;
-    }
+static void draw_visual_name(int clientNum, const float* origin, const float* head,
+                             float centerX, float top) {
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
     float eyes[3] = {origin[0], origin[1], origin[2] + EYE_HEIGHT};
     char distance[16];
@@ -552,11 +559,32 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
                       sizeof(name));
-    const PlayerKillstreaks* killstreaks = killstreaks_of(clientNum);
     char text[CLIENT_NAME_SIZE + 24];
     snprintf(text, sizeof(text), "%s [%s]", name, distance);
-    float top = point.y - SMALL_TEXT_PX;
-    draw_visual_label(text, point.x, top, white);
+    draw_visual_label(text, centerX, top, white);
+}
+
+/**
+ * The name and the earned killstreaks above it, on top of the box, so they follow a
+ * crouching or prone player.
+ *
+ * @param head position of the head, NULL without a model
+ */
+static void draw_above_player(int clientNum, const float* origin, const float* head) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
+    ScreenPoint point;
+    if ((!visuals->names && !visuals->earnedKillstreaks) ||
+        !world_to_screen_above(origin, height, &point)) {
+        return;
+    }
+    float top = point.y;
+    if (visuals->names) {
+        top -= SMALL_TEXT_PX;
+        draw_visual_name(clientNum, origin, head, point.x, top);
+    }
+    const PlayerKillstreaks* killstreaks =
+        visuals->earnedKillstreaks ? killstreaks_of(clientNum) : 0;
     if (killstreaks) {
         draw_earned_killstreaks(killstreaks, point.x, top);
     }
@@ -614,10 +642,10 @@ static float draw_weapon_dpad_icon(int weapon, ScreenPoint top, float scale) {
                    : 0;
 }
 
-static float draw_dpad_icon(DpadIcon icon, ScreenPoint top) {
+static float draw_dpad_icon(DpadIcon icon, ScreenPoint top, float scale) {
     int weapon = find_weapon(dpadIconWeapons[icon].name, dpadIconWeapons[icon].weapon);
     dpadIconWeapons[icon].weapon = weapon;
-    return draw_weapon_dpad_icon(weapon, top, 1);
+    return draw_weapon_dpad_icon(weapon, top, scale);
 }
 
 static void draw_visual_weapon(int cent) {
@@ -764,25 +792,36 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
-    if (!teammate && hasHead) {
+    float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
+    bool arrow = visuals->arrows && !is_in_view(body);
+    // The color takes traces, so only if something drawn has it: the name, bones and
+    // weapon don't.
+    bool colored =
+        visuals->boxes || visuals->viewDirection || visuals->snapLines || arrow;
+    if (colored && !teammate && hasHead) {
         float chest[3];
         bool hasChest = CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_SPINE], chest);
         color = enemy_sight_color(clientNum, head, hasChest ? chest : 0);
     }
-    if (dobj) {
+    if (visuals->bones && dobj) {
         draw_visual_bones(cent, dobj, tags);
     }
-    if (hasHead) {
+    if (visuals->boxes && hasHead) {
         draw_visual_box(origin, head[2], color);
+    }
+    if (visuals->viewDirection && hasHead) {
         draw_visual_view(clientNum, head, color);
     }
-    float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
-    if (!is_in_view(body)) {
+    if (arrow) {
         draw_direction_arrow(body, POINTER_SIZE, color);
     }
-    draw_visual_snap_line(origin, color);
-    draw_visual_weapon(cent);
-    draw_visual_name(clientNum, origin, hasHead ? head : 0);
+    if (visuals->snapLines) {
+        draw_visual_snap_line(origin, color);
+    }
+    if (visuals->weapons) {
+        draw_visual_weapon(cent);
+    }
+    draw_above_player(clientNum, origin, hasHead ? head : 0);
 }
 
 /**
@@ -848,12 +887,52 @@ static bool is_friendly_fire_on() {
     return type && (*type == '1' || *type == '3');
 }
 
+/** The icon of a killstreak's vehicle, DPAD_ICON_COUNT for another one. */
+static DpadIcon vehicle_icon(int vehicleDef) {
+    for (int i = 0; i < sizeof(vehicleIcons) / sizeof(*vehicleIcons); i++) {
+        if (strcmp(VEHICLE_NAME(vehicleDef), vehicleIcons[i].vehicle) == 0) {
+            return vehicleIcons[i].icon;
+        }
+    }
+    return DPAD_ICON_COUNT;
+}
+
+/** 0 without one. */
+static int entity_vehicle_def(int cent) {
+    int index = CENTITY_VEHICLE(cent);
+    return index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
+}
+
+static bool is_rc_xd(int cent) {
+    int vehicleDef =
+        CENTITY_TYPE(cent) == T5_EntityTypeVehicle ? entity_vehicle_def(cent) : 0;
+    return vehicleDef && vehicle_icon(vehicleDef) == DPAD_ICON_RC_XD;
+}
+
+/**
+ * is_threat for an RC-XD. The viewer's own one doesn't count: the warning would cover the
+ * view while they steer it.
+ */
+static bool is_rc_xd_threat(int cent) {
+    bool harmless = entity_side(cent) == SIDE_FRIENDLY &&
+                    (is_own_entity(cent) || !is_friendly_fire_on());
+    return !harmless && body_distance(CENTITY_ORIGIN(cent)) <= RC_XD_RADIUS;
+}
+
 /**
  * Whether the viewer is in the range of an explosive that can hurt them: their own ones
  * can as well, those of their team only with friendly fire. Claymores and C4 of their
- * side don't count, next to them the warning would never end.
+ * side don't count, next to them the warning would never end. Without the warnings
+ * nothing is a threat, so explosives look like other equipment. For RC-XDs see
+ * is_rc_xd_threat.
  */
 static bool is_threat(int cent) {
+    if (!hostMenu.visuals.explosiveWarnings) {
+        return false;
+    }
+    if (is_rc_xd(cent)) {
+        return is_rc_xd_threat(cent);
+    }
     if (CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
         return false;
     }
@@ -888,14 +967,11 @@ static const float* entity_color(int cent) {
 }
 
 /**
- * An unknown side is shown with either option, so nothing is missing unnoticed, and so is
- * a threat.
+ * Whether the entity's side is enabled. An unknown side is shown with either of Enemies
+ * and Teammates, so nothing is missing unnoticed.
  */
-static bool is_entity_shown(int cent) {
+static bool is_side_shown(int cent) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    if (is_threat(cent)) {
-        return true;
-    }
     switch (entity_side(cent)) {
         case SIDE_FRIENDLY:
             return visuals->teammates;
@@ -905,6 +981,9 @@ static bool is_entity_shown(int cent) {
             return visuals->teammates || visuals->enemies;
     }
 }
+
+/** A threat is shown whatever its side. */
+static bool is_entity_shown(int cent) { return is_threat(cent) || is_side_shown(cent); }
 
 /** Switches the colors of the threats, all at the same time. */
 static bool is_blink_on() { return frameTime / THREAT_BLINK_US % 2 == 0; }
@@ -953,13 +1032,14 @@ static void draw_named_entity(int cent, const char* name) {
     draw_entity_label(cent, text, point.x, point.y);
 }
 
-/** For entities without a weapon: the icon, or the name if it is missing. */
+/** For entities whose weapon has no fitting icon: this one, or the name if it is missing.
+ */
 static void draw_dpad_entity(int cent, DpadIcon icon, const char* name) {
     ScreenPoint point;
     if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
-    float iconHeight = draw_dpad_icon(icon, point);
+    float iconHeight = draw_dpad_icon(icon, point, 1);
     if (iconHeight > 0) {
         draw_icon_distance(cent, point, iconHeight);
     } else {
@@ -994,22 +1074,6 @@ static void draw_weapon_entity(int cent) {
     }
     int variant = weapon_variant(weapon);
     draw_named_entity(cent, variant ? WEAPON_VARIANT_NAME(variant) : 0);
-}
-
-/** The icon of a killstreak's vehicle, DPAD_ICON_COUNT for another one. */
-static DpadIcon vehicle_icon(int vehicleDef) {
-    for (int i = 0; i < sizeof(vehicleIcons) / sizeof(*vehicleIcons); i++) {
-        if (strcmp(VEHICLE_NAME(vehicleDef), vehicleIcons[i].vehicle) == 0) {
-            return vehicleIcons[i].icon;
-        }
-    }
-    return DPAD_ICON_COUNT;
-}
-
-/** 0 without one. */
-static int entity_vehicle_def(int cent) {
-    int index = CENTITY_VEHICLE(cent);
-    return index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
 }
 
 static bool is_delivery_helicopter(int cent) {
@@ -1150,17 +1214,26 @@ static bool flies_on_its_own(DpadIcon vehicleIcon) {
 static void draw_vehicle(int cent) {
     int vehicleDef = entity_vehicle_def(cent);
     DpadIcon dpadIcon = vehicleDef ? vehicle_icon(vehicleDef) : DPAD_ICON_COUNT;
+    if (is_own_entity(cent) && !flies_on_its_own(dpadIcon)) {
+        return;
+    }
+    bool threat = is_threat(cent);
+    if (threat && !is_in_view(CENTITY_ORIGIN(cent))) {
+        draw_threat_arrow(cent);
+        return;
+    }
     ScreenPoint point;
-    if ((is_own_entity(cent) && !flies_on_its_own(dpadIcon)) ||
-        !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+    if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
     if (is_delivery_helicopter(cent)) {
         dpadIcon = helicopter_icon(cent);
     }
-    float iconHeight = dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point) : 0;
+    float scale = threat ? THREAT_SCALE : 1;
+    float iconHeight =
+        dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point, scale) : 0;
     if (iconHeight <= 0) {
-        iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
+        iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, scale);
     }
     if (iconHeight <= 0 && vehicleDef) {
         void* icon = VEHICLE_COMPASS_ICON(vehicleDef);
@@ -1168,7 +1241,7 @@ static void draw_vehicle(int cent) {
             draw_named_entity(cent, VEHICLE_NAME(vehicleDef));
             return;
         }
-        iconHeight = WEAPON_ICON_HEIGHT;
+        iconHeight = WEAPON_ICON_HEIGHT * scale;
         draw_shader(point.x - iconHeight / 2, point.y, iconHeight, iconHeight, white,
                     icon);
     }
@@ -1257,15 +1330,42 @@ static void draw_explosive_range(int cent) {
     }
 }
 
+/**
+ * Planted equipment, grenades, projectiles and markers. A threat is shown without its
+ * option.
+ */
+static void draw_missile(int cent) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    // A threat gets here with its side disabled as well, for the warning only.
+    if (visuals->explosiveRanges && is_side_shown(cent)) {
+        draw_explosive_range(cent);
+    }
+    bool threat = is_threat(cent);
+    if (threat && !is_in_view(CENTITY_ORIGIN(cent))) {
+        draw_threat_arrow(cent);
+        return;
+    }
+    int weapon = CENTITY_WEAPON(cent);
+    DpadIcon marker = marker_icon(cent);
+    if (marker != DPAD_ICON_COUNT) {
+        // Its own icons differ from that of the helicopter and the crate. Never a threat,
+        // it has no explosion damage (PC weapon files).
+        if (visuals->deployedKillstreaks) {
+            draw_dpad_entity(cent, marker, WEAPON_VARIANT_NAME(weapon_variant(weapon)));
+        }
+        return;
+    }
+    bool shown = is_weapon_named(weapon, VALKYRIE_WEAPON) ? visuals->deployedKillstreaks
+                                                          : visuals->equipment;
+    if (threat || shown) {
+        draw_weapon_entity(cent);
+    }
+}
+
 static void draw_equipment(int cent) {
     if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
-        draw_explosive_range(cent);
-        if (is_threat(cent) && !is_in_view(CENTITY_ORIGIN(cent))) {
-            draw_threat_arrow(cent);
-            return;
-        }
-        draw_weapon_entity(cent);
-    } else if (is_tactical_insertion(cent)) {
+        draw_missile(cent);
+    } else if (hostMenu.visuals.equipment && is_tactical_insertion(cent)) {
         draw_dpad_entity(cent, DPAD_ICON_TACTICAL_INSERTION, "Tac Insert");
     }
 }
@@ -1353,7 +1453,10 @@ static void draw_entity_visuals(int cent) {
         return;
     }
     draw_equipment(cent);
-    draw_deployed_killstreak(cent);
+    // An RC-XD that is a threat is shown without the option.
+    if (hostMenu.visuals.deployedKillstreaks || is_threat(cent)) {
+        draw_deployed_killstreak(cent);
+    }
 }
 
 /** False while the player has no match to draw. */
@@ -1417,7 +1520,8 @@ static void draw_visuals(int localClientNum) {
     if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
         return;
     }
-    // Also while the player is dead, a marker is only there for a few seconds.
+    // Also while the player is dead or the killstreaks are off, a marker is only there
+    // for a few seconds.
     track_deliveries();
     if (VIEWER_HEALTH <= 0) {
         return;

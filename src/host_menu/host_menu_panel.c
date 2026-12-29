@@ -201,7 +201,7 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
              viewOnly ? "" : "  \x01 Select", switchHint, unbanHint);
 }
 
-// The list page the panel shows (a tab or the Load Stats list), and how it came in:
+// The list page the panel shows (a tab or a submenu), and how it came in:
 // from the right (+1) when going to the next tab or into a submenu, from the left (-1)
 // otherwise.
 static int shownPage = -1;
