@@ -1,10 +1,13 @@
 #ifndef REGION_LOCK_H
 #define REGION_LOCK_H
 
+#include <stdbool.h>
+
 /**
  * @file region_lock.h
- * @brief Region lock removal (ZM only, always on): the German version (BLES01033) uses
- *        the same protocol version as all others, so they find and join each other.
+ * @brief Region lock removal (ZM only, on after every start): the German version
+ * (BLES01033) uses the same protocol version as all others, so they find and join each
+ * other.
  *
  * At boot the game looks its title ID up in a table. BLES01033 is the only entry with a
  * flag that changes the protocol version from 0x440 to 0xC40. The session search, the
@@ -12,7 +15,8 @@
  * version to itself. MP has the flag in its table too, but doesn't read it.
  *
  * A German console without this patch stays on 0xC40, so a patched one no longer finds
- * it. The other versions never run the patched instruction.
+ * it. The other versions never run the patched instruction. The German Region Lock option
+ * of the host menu switches any version to 0xC40 and back at runtime.
  */
 
 /**
@@ -22,5 +26,11 @@
  * @return the negative write error, else 0
  */
 int region_lock_remove();
+/**
+ * Switches to the protocol version of unpatched German consoles (locked) or to the one of
+ * all others. ZM only, once the game's main has set the version. A hosted session keeps
+ * the version it was created with (0x613328, 0x6135E4).
+ */
+void region_lock_set(bool locked);
 
 #endif /* REGION_LOCK_H */

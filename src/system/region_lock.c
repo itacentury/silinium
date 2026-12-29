@@ -6,6 +6,9 @@
 #include "offsets.h"
 #include "utils.h"
 
+#define PROTOCOL_VERSION 0x440
+#define PROTOCOL_VERSION_GERMAN 0xC40
+
 int region_lock_remove() {
     // li r8,0xC40 -> li r8,0x440
     const InstructionPatch patch = {T5_NetProtocol_GermanValue_ZM, 0x39000C40,
@@ -17,4 +20,9 @@ int region_lock_remove() {
         return 0;
     }
     return res;
+}
+
+void region_lock_set(bool locked) {
+    *(volatile int*)T5_NetProtocol_ZM =
+        locked ? PROTOCOL_VERSION_GERMAN : PROTOCOL_VERSION;
 }
