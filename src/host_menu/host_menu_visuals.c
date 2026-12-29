@@ -781,9 +781,12 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
-    // The name, bones and weapon don't have the color, so they save its traces.
+    float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
+    bool arrow = visuals->arrows && !is_in_view(body);
+    // The color takes traces, so only if something drawn has it: the name, bones and
+    // weapon don't.
     bool colored =
-        visuals->boxes || visuals->viewDirection || visuals->snapLines || visuals->arrows;
+        visuals->boxes || visuals->viewDirection || visuals->snapLines || arrow;
     if (colored && !teammate && hasHead) {
         float chest[3];
         bool hasChest = CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_SPINE], chest);
@@ -798,8 +801,7 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     if (visuals->viewDirection && hasHead) {
         draw_visual_view(clientNum, head, color);
     }
-    float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
-    if (visuals->arrows && !is_in_view(body)) {
+    if (arrow) {
         draw_direction_arrow(body, POINTER_SIZE, color);
     }
     if (visuals->snapLines) {
