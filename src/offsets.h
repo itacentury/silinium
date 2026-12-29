@@ -96,11 +96,14 @@
 // 0x220). Name inferred.
 #define T5_Party_GetMemberCount 0x1E6748
 // Members of a private match or Combat Training take the map and gametype from partystate as strings
-// (Com_SessionModeIs(3) at 0x2003C8, (5) at 0x2004A8, host side 0x209678 / 0x209778). They look the display name for
-// party_gametype up in their own gametype list (0x42D8F8), a name missing there stays the internal one.
-// In a public online game they ignore them: the host sends the 8 playlist rotation indices of the LobbyParty map ring
-// (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets ui_mapname / ui_gametype from the
-// current one (0x200880 - 0x200A14). The game's own host side is 0x1F0268. Traced statically, names inferred.
+// (Com_SessionModeIs(3) at 0x2003C8, (5) at 0x2004A8, host side 0x209678 / 0x209778). Host and members look the
+// display name for party_gametype up in a list of their own (0x42D8F8), a name missing there stays the internal one: in
+// Combat Training T5_UiTrainingGametypes, else a list (count 0x187501C) that 0x46B730 fills from
+// maps/mp/gametypes/_gametypes.txt, not T5_UiGametypes.
+// In a public online game the members ignore the strings: the host sends the 8 playlist rotation indices of the
+// LobbyParty map ring (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets
+// ui_mapname / ui_gametype from the current one (0x200880 - 0x200A14). The game's own host side is 0x1F0268.
+// Traced statically, names inferred.
 // The playlist number goes along: the host writes the playlist dvar as a byte before the ring (0x2098EC), the member
 // sets its own playlist from it (0x200828 - 0x200838) before it resolves the ring, so a rotation index of another
 // playlist works once the host switched to it. NetMsg_go (0x1F4E68) applies playlist and rotation index again at the
