@@ -1042,7 +1042,7 @@
 // at 0x2B8930 (next surface), 0x2B855C (next bullet) or 0x2B8BE0 (return).
 #define T5_FlaggedSurfaceDepthFront_Patch 0x2B88E0
 #define T5_FlaggedSurfaceDepthBack_Patch 0x2B8C8C
-#define T5_WeaponParmsVariantDefOffset 0x3C // WeaponVariantDef*, its +0x0 is the internal name (unverified)
+#define T5_WeaponParmsVariantDefOffset 0x3C // WeaponVariantDef*
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020

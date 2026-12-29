@@ -9,6 +9,7 @@
 #include "offsets.h"
 #include "t5.h"
 #include "utils.h"
+#include "weapon_defs.h"
 
 /**
  * So far above any wall's thickness that 1 - thickness / depth rounds to exactly 1. The
@@ -24,8 +25,8 @@
  */
 #define WALLBANG_MAX_SURFACES 100
 
-#define WEAPON_PARMS_NAME(parms) \
-    (**(const char***)((char*)(parms) + T5_WeaponParmsVariantDefOffset))
+#define WEAPON_PARMS_VARIANT(parms) \
+    (*(int*)((char*)(parms) + T5_WeaponParmsVariantDefOffset))
 
 /**
  * Set while the server fires a boosted bullet. The client reads it on another thread
@@ -47,7 +48,7 @@ static bool should_wallbang(void* attacker, void* weaponParms) {
         return false;
     }
     int gclient = ENT_CLIENT(attacker);
-    const char* weapon = WEAPON_PARMS_NAME(weaponParms);
+    const char* weapon = WEAPON_VARIANT_NAME(WEAPON_PARMS_VARIANT(weaponParms));
     if (!gclient || !weapon || !players_is_sniper_weapon(weapon)) {
         return false;
     }
