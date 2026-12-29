@@ -596,12 +596,12 @@ int host_menu_ui_init() {
 
 #ifdef SILINIUM_DEBUG
     init_tab(HOST_MENU_DEBUG, "DEBUG");
+    add_option(HOST_MENU_DEBUG, "Visuals", HOST_MENU_TYPE_SUBMENU, 0, 0, 0,
+               open_visuals_menu);
     add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                test_status);
     add_option(HOST_MENU_DEBUG, "Dump Gametypes", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                dump_gametypes);
-    add_option(HOST_MENU_DEBUG, "Visuals", HOST_MENU_TYPE_SUBMENU, 0, 0, 0,
-               open_visuals_menu);
 
     hostMenu.title[HOST_MENU_VISUALS] = "VISUALS";
     hostMenu.parent[HOST_MENU_VISUALS] = HOST_MENU_DEBUG;
