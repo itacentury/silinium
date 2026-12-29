@@ -1346,7 +1346,8 @@ static void draw_missile(int cent) {
     int weapon = CENTITY_WEAPON(cent);
     DpadIcon marker = marker_icon(cent);
     if (marker != DPAD_ICON_COUNT) {
-        // Its own icons differ from that of the helicopter and the crate.
+        // Its own icons differ from that of the helicopter and the crate. Never a threat,
+        // it has no explosion damage (PC weapon files).
         if (visuals->deployedKillstreaks) {
             draw_dpad_entity(cent, marker, WEAPON_VARIANT_NAME(weapon_variant(weapon)));
         }
