@@ -449,13 +449,15 @@ void host_menu_game_message(const char* format, ...) {
  */
 static void show_game_messages() {
     static bool warned;
-    if (!hostSpawned) {
+    // Zombies has no spawn hook, there the first snapshot has to do.
+    bool visible = isMultiplayer ? hostSpawned : CG_CLIENTINFO_BASE && CG_SNAP;
+    if (!visible) {
         return;
     }
     for (uint32_t tail = gameMessageTail; tail != gameMessageHead; tail++) {
         __lwsync();
         if (Sys_IsMainThread()) {
-            CG_GameMessage(0, gameMessages[tail % GAME_MESSAGE_COUNT]);
+            CG_GameMessage(0, gameMessages[tail % GAME_MESSAGE_COUNT], 0);
         } else if (!warned) {
             warned = true;
             printf(T5WARNING
@@ -1012,8 +1014,8 @@ static void run_match_frame() {
         sprintf(buffer, "cmd mr %i -1 endround\n", *(int*)t5o(ClServerId));
         Cbuf_AddText(0, buffer);
     }
+    show_game_messages();
     if (isMultiplayer) {
-        show_game_messages();
         update_game_keyboard();
         release_closed_keyboard();
         open_requested_keyboard();
@@ -1040,6 +1042,9 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     if (isMultiplayer) {
         run_mp_frame(inGame);
     } else {
+        if (!host_menu_server_running()) {
+            gameMessageTail = gameMessageHead;
+        }
         host_menu_ui_osk_update();
     }
     run_name_changes(inGame);
@@ -1295,6 +1300,7 @@ static void host_menu_thread(uint64_t arg) {
 
 static void init_host_menu_offsets() {
     t5ni(Cbuf_AddText);
+    t5ni(CG_GameMessage);
     t5ni(R_AddCmdDrawStretchPic);
     t5ni(R_AddCmdDrawText);
     t5ni(Dvar_GetBool);
@@ -1331,7 +1337,6 @@ static void init_mp_host_menu_offsets() {
     t5nmi(CL_ControllerIndexFromClientNum);
     t5nmi(GamerProfile_UpdateDvarsFromProfile);
     t5nmi(GamerProfile_UpdateProfileFromDvars);
-    t5nmi(CG_GameMessage);
     t5nmi(SL_ConvertToString);
     t5nmi(Scr_Notify);
     t5nmi(FindEntityId);

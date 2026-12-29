@@ -161,7 +161,8 @@ t5nd(void, Dvar_SetStringByName, (const char* name, const char* value));
 t5nd(int, CL_ControllerIndexFromClientNum, (int localClientNum));
 t5nd(void, GamerProfile_UpdateDvarsFromProfile, (int controller));
 t5nd(void, GamerProfile_UpdateProfileFromDvars, (int controller, int a2));
-t5nd(void, CG_GameMessage, (int localClientNum, const char* msg));
+/** unknown: only read in zombies, where the game passes 0. */
+t5nd(void, CG_GameMessage, (int localClientNum, const char* msg, int unknown));
 t5nd(bool, Sys_IsMainThread, ());
 t5nd(int, CL_GetLocalClientActiveCount, ());
 t5nd(void, Scr_Notify, (void* ent, unsigned int stringValue, unsigned int paramcount));

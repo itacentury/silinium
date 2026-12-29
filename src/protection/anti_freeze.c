@@ -58,6 +58,10 @@
  *   got there is unknown. Such a value is read as "" and logged with the dvar's name.
  *   Code that reads the value directly isn't covered.
  *
+ * Zombies has the same code and gaps (static, addresses in offsets.h), with one
+ * difference: its server commands can hold text with a length in front ("d") or be a
+ * piece of such a text ("x", "y", "z"), so icons in them are masked instead of cut out.
+ *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
  * 0. The kill feed (0x1B0CD8) stores the pointer as is and the message window copies the
@@ -172,7 +176,8 @@ static bool af_has_icon(const char* s) {
  */
 #define AF_MAX_HASH_CHAIN 256
 
-#define XASSET_ENTRY(index) (T5_XAssetEntryPool + (uint32_t)(index) * T5_XAssetEntrySize)
+#define XASSET_ENTRY(index) \
+    (t5o(XAssetEntryPool) + (uint32_t)(index) * T5_XAssetEntrySize)
 #define XASSET_ENTRY_TYPE(entry) (*(const uint32_t*)((entry) + T5_XAssetEntryTypeOffset))
 #define XASSET_ENTRY_HEADER(entry) \
     (*(const uint32_t*)((entry) + T5_XAssetEntryHeaderOffset))
@@ -201,10 +206,10 @@ static uint32_t af_asset_hash(uint32_t type, const char* name) {
  * with the DB thread can only miss a material.
  */
 static int af_material_chain_position(const char* name, uint32_t material) {
-    const uint16_t* hashTable = (const uint16_t*)T5_XAssetHashTable;
+    const uint16_t* hashTable = (const uint16_t*)t5o(XAssetHashTable);
     uint16_t index =
-        hashTable[af_asset_hash(T5_AssetTypeMaterial, name) % T5_XAssetHashTableSize];
-    for (int i = 0; index && index < T5_XAssetEntryPoolSize && i < AF_MAX_HASH_CHAIN;
+        hashTable[af_asset_hash(T5_AssetTypeMaterial, name) % t5o(XAssetHashTableSize)];
+    for (int i = 0; index && index < t5o(XAssetEntryPoolSize) && i < AF_MAX_HASH_CHAIN;
          i++) {
         uint32_t entry = XASSET_ENTRY(index);
         if (XASSET_ENTRY_TYPE(entry) == T5_AssetTypeMaterial &&
@@ -498,6 +503,22 @@ static bool af_strip_icons(char* s) {
 }
 
 /**
+ * Replaces the '^' of every icon in place, so the text keeps its length.
+ *
+ * @return true if anything was replaced
+ */
+static bool af_mask_icons(char* s) {
+    bool masked = false;
+    for (; *s; s++) {
+        if (af_is_icon(s)) {
+            *s = '.';
+            masked = true;
+        }
+    }
+    return masked;
+}
+
+/**
  * A color code as the draw loop (0x798490) reads it: it takes no maxChars step and two
  * cursor steps. Other '^' codes and multi-byte characters (some languages only) are
  * unverified and counted as one step per byte.
@@ -642,7 +663,7 @@ static const char* af_sanitize_text(const char* text, int length, char* buffer,
     return buffer;
 }
 
-/** Argc of a CmdArgs (T5_CmdArgsSlot or T5_SvCmdArgs) at its current nesting. */
+/** Argc of a CmdArgs (T5_CmdArgsSlot or t5o(SvCmdArgs)) at its current nesting. */
 static int af_args_argc(int base) {
     return *(int*)(base + T5_CmdArgsArgcOffset + *(int*)base * 4);
 }
@@ -666,6 +687,31 @@ static int af_cmd_arg_number(int arg) {
 }
 
 /**
+ * Whether the "<hex index> <hex length> <text>" entries of a zombies "d" are valid, read
+ * like the game does: the next entry starts right behind the text. A too big index is a
+ * Com_Error, the length goes unchecked into a memcpy.
+ */
+static bool af_configstring_list_ok(const char* p) {
+    const char* listEnd = p + strlen(p);
+    while (*p) {
+        char* end;
+        if ((uint32_t)game_strtol(p, &end, 16) >= T5_MaxConfigstrings_ZM) {
+            return false;
+        }
+        int length = (int)game_strtol(end, &end, 16);
+        // The game skips the character behind the length.
+        if (length < 0 || !*end || length > listEnd - (end + 1)) {
+            return false;
+        }
+        p = end + 1 + length;
+    }
+    return true;
+}
+
+/** Arguments the game splits "d" and its pieces into, the last one takes the rest. */
+#define AF_CONFIGSTRING_TOKENS (isMultiplayer ? 3 : 2)
+
+/**
  * "d <index> <value>" is run inside CL_CGameNeedsServerCommand, before it returns. The
  * game's own tokenizer calls, in the same order as the game, so argv is what it sees.
  * The game switches on argv(0)[0] alone, so "dxyz" is handled as "d" too.
@@ -675,9 +721,10 @@ static bool af_configstring_ok(const char* cmd) {
     Cmd_TokenizeString(cmd);
     if (af_cmd_argv(0)[0] == 'd') {
         Cmd_EndTokenizedString();
-        Cmd_TokenizeStringWithLimit(cmd, 3);
+        Cmd_TokenizeStringWithLimit(cmd, AF_CONFIGSTRING_TOKENS);
         // Compared unsigned by the game, a negative index is too big as well.
-        ok = (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings;
+        ok = isMultiplayer ? (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings
+                           : af_configstring_list_ok(af_cmd_argv(1));
     }
     Cmd_EndTokenizedString();
 
@@ -743,7 +790,7 @@ static bool af_dyn_ent_ok() {
     // The game cuts the id to 16 bits.
     uint32_t drawType = (uint32_t)af_cmd_arg_number(2);
     if (drawType < T5_DynEntDrawTypes &&
-        (uint16_t)af_cmd_arg_number(1) < ((const uint16_t*)T5_DynEntCounts)[drawType] &&
+        (uint16_t)af_cmd_arg_number(1) < ((const uint16_t*)t5o(DynEntCounts))[drawType] &&
         af_dyn_ent_floats_ok()) {
         return true;
     }
@@ -753,28 +800,28 @@ static bool af_dyn_ent_ok() {
 }
 
 int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber) {
-    int clc = *(int*)T5_ClientConnection;
+    int clc = *(int*)t5o(ClientConnection);
     bool checked = false;
     if (clc) {
-        clc += localClientNum * T5_ClientConnectionSize;
-        int sequence = *(int*)(clc + T5_ServerCommandSequenceOffset);
+        clc += localClientNum * t5o(ClientConnectionSize);
+        int sequence = *(int*)(clc + t5o(ServerCommandSequenceOffset));
 
         // Outside of this window the game raises its own error, leave that to it.
         if (serverCommandNumber <= sequence &&
             serverCommandNumber > sequence - T5_MaxReliableCommands) {
-            char* cmd = (char*)(clc + T5_ServerCommandsOffset +
+            char* cmd = (char*)(clc + t5o(ServerCommandsOffset) +
                                 (serverCommandNumber & (T5_MaxReliableCommands - 1)) *
-                                    T5_ServerCommandSize);
+                                    t5o(ServerCommandSize));
 
             // No server command needs a text icon, the game only builds them locally. The
             // rest of the command still runs, e.g. a configstring with a player name.
-            if (af_strip_icons(cmd)) {
+            if (isMultiplayer ? af_strip_icons(cmd) : af_mask_icons(cmd)) {
                 af_report("a text icon in a server command");
             }
 
             // 0 makes CG_ExecuteNewServerCommands go on with the next command.
             if (!af_configstring_ok(cmd)) {
-                *(int*)(clc + T5_LastExecutedServerCommandOffset) = serverCommandNumber;
+                *(int*)(clc + t5o(LastExecutedServerCommandOffset)) = serverCommandNumber;
                 return 0;
             }
             checked = true;
@@ -797,7 +844,7 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
  */
 int CL_RelayPacket_Hook(int localClientNum, void* msg) {
     if (I_stricmp(af_cmd_argv(0), "relay") == 0 &&
-        (uint32_t)af_cmd_arg_number(1) >= T5_PartyMaxMembers) {
+        (uint32_t)af_cmd_arg_number(1) >= t5o(PartyMaxMembers)) {
         af_report("a relay packet with an invalid member index");
         return 1;
     }
@@ -964,11 +1011,11 @@ static int af_netchan_client(uint32_t chan) {
     if (NETCHAN_INT(chan, T5_NetchanSockOffset) != T5_NetchanSockServer || !SV_CLIENTS) {
         return -1;
     }
-    int offset = (int)chan - T5_ClientNetchanOffset - SV_CLIENTS;
-    if (offset < 0 || offset % T5_ClientSize != 0) {
+    int offset = (int)chan - t5o(ClientNetchanOffset) - SV_CLIENTS;
+    if (offset < 0 || offset % t5o(ClientSize) != 0) {
         return -1;
     }
-    int clientNum = offset / T5_ClientSize;
+    int clientNum = offset / t5o(ClientSize);
     return clientNum < HOST_MENU_MAX_CLIENTS ? clientNum : -1;
 }
 
@@ -1187,7 +1234,7 @@ typedef char af_dvar_size_check[sizeof(dvar_s) == T5_DvarSize ? 1 : -1];
 
 /** Index of dvar in the dvar pool, -1 outside of it. */
 static int af_dvar_index(const dvar_s* dvar) {
-    uint32_t offset = (uint32_t)dvar - T5_DvarPool;
+    uint32_t offset = (uint32_t)dvar - t5o(DvarPool);
     if (offset >= T5_DvarPoolSize * T5_DvarSize || offset % T5_DvarSize != 0) {
         return -1;
     }
@@ -1299,17 +1346,17 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
  * Whether a menu or config sets it by name is unverified.
  */
 static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
-    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode) {
+    if (dvar == *(dvar_s**)t5o(DvarPtr_r_stereo3DMode)) {
         int mode = (int)(value0 >> 32);  // value.integer, the first word
-        int height = *(const int*)T5_RendererSceneHeight;
+        int height = *(const int*)t5o(RendererSceneHeight);
         return mode != dvar->current.integer &&
                ((height == T5_RendererSceneHeight2D && mode != 0) ||
                 (height == T5_RendererSceneHeight3D && mode != 1));
     }
-    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DOn) {
+    if (dvar == *(dvar_s**)t5o(DvarPtr_r_stereo3DOn)) {
         bool on = (value0 >> 56) != 0;  // value.enabled, the first byte
-        return on != dvar->current.enabled &&
-               *(const int*)T5_ClientConnectionState >= T5_ClientConnectionStateConnected;
+        return on != dvar->current.enabled && *(const int*)t5o(ClientConnectionState) >=
+                                                  T5_ClientConnectionStateConnected;
     }
     return false;
 }
@@ -1328,9 +1375,9 @@ bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     }
 
     // All arguments, an empty one ("") doesn't end the command.
-    int argc = af_args_argc(T5_SvCmdArgs);
+    int argc = af_args_argc(t5o(SvCmdArgs));
     for (int i = 1; i < argc; i++) {
-        if (af_has_icon(af_args_argv(T5_SvCmdArgs, i))) {
+        if (af_has_icon(af_args_argv(t5o(SvCmdArgs), i))) {
             af_report("chat with a text icon");
             printf(T5WARNING "Anti-Freeze: the chat came from client %i.", clientNum);
             host_menu_report_client(clientNum, NULL, HOST_MENU_REPORT_FREEZE);
@@ -1386,7 +1433,7 @@ static bool af_strip_field(char* field, int size) {
  */
 void Party_WriteMembers_Hook(int party, int unknown, int firstMember, int targetMember,
                              void* msg) {
-    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+    for (int i = 0; i < t5o(PartyMaxMembers); i++) {
         if (!PARTY_MEMBER_USED(party, i)) {
             continue;
         }
@@ -1417,24 +1464,24 @@ static bool af_debug_read_works() {
 }
 
 int anti_freeze_init() {
-    t5nmi(BG_GetNumWeapons);
-    t5nmi(Cmd_TokenizeString);
-    t5nmi(Cmd_TokenizeStringWithLimit);
-    t5nmi(Cmd_EndTokenizedString);
-    t5nmi(Sys_GetValue);
-    t5nmi(game_strtol);
-    t5nmi(game_atof);
-    t5nmhi(CL_CGameNeedsServerCommand);
-    t5nmhi(CL_RelayPacket);
-    t5nmhi(Netchan_Process);
-    t5nmhi(AddBaseDrawTextCmd);
-    t5nmhi(R_AddCmdDrawConsoleText);
-    t5nmhi(SV_UserinfoChanged);
-    t5nmhi(SV_GetUserinfo);
-    t5nmhi(Party_WriteMembers);
-    t5nmhi(DB_LoadXAssets);
-    t5nmhi(Dvar_ValueToString);
-    t5nmhi(Dvar_SetVariant);
+    t5ni(BG_GetNumWeapons);
+    t5ni(Cmd_TokenizeString);
+    t5ni(Cmd_TokenizeStringWithLimit);
+    t5ni(Cmd_EndTokenizedString);
+    t5ni(Sys_GetValue);
+    t5ni(game_strtol);
+    t5ni(game_atof);
+    t5nhi(CL_CGameNeedsServerCommand);
+    t5nhi(CL_RelayPacket);
+    t5nhi(Netchan_Process);
+    t5nhi(AddBaseDrawTextCmd);
+    t5nhi(R_AddCmdDrawConsoleText);
+    t5nhi(SV_UserinfoChanged);
+    t5nhi(SV_GetUserinfo);
+    t5nhi(Party_WriteMembers);
+    t5nhi(DB_LoadXAssets);
+    t5nhi(Dvar_ValueToString);
+    t5nhi(Dvar_SetVariant);
 
     sys_lwmutex_attribute_t attr;
     sys_lwmutex_attribute_initialize(attr);

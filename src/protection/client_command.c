@@ -13,8 +13,7 @@ void ClientCommand_Hook(int clientNum) {
     char cmd[37] = {0};
     SV_Cmd_ArgvBuffer(0, cmd, sizeof(cmd));
 
-    // The anti-freeze only exists for MP.
-    if ((isMultiplayer && !anti_freeze_client_command_ok(clientNum, cmd)) ||
+    if (!anti_freeze_client_command_ok(clientNum, cmd) ||
         !host_menu_client_command_ok(clientNum, cmd)) {
         return;
     }

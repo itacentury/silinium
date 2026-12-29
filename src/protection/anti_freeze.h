@@ -5,7 +5,7 @@
  * @file anti_freeze.h
  * @brief Drops server commands, packets and text from other consoles that freeze or crash
  *        the game (the "Freeze PS3" options of RTM tools), and reads a string dvar whose
- *        value points to unmapped memory as "" before the game formats it. MP only.
+ *        value points to unmapped memory as "" before the game formats it.
  */
 
 #include <stdbool.h>

@@ -214,7 +214,8 @@
 #define T5_RankIcon_Lookup 0x1DAB40
 
 // Both are tail calls of CL_ConsolePrint (0x1AF228) with channel 2 / 3
-#define T5_CG_GameMessage 0x113550 // (localClientNum, msg)
+#define T5_CG_GameMessage 0x113550 // (localClientNum, msg), in ZM a third parameter follows, 0 in the game's own calls
+#define T5_CG_GameMessage_ZM 0x534C00
 #define T5_Sys_IsMainThread 0x3D2CF8 // compares the current thread id with the saved one
 #define T5_Sys_IsMainThread_ZM 0x3B2CF0
 #define T5_Scr_Notify 0x354F08 // (ent, stringValue, paramcount), Scr_NotifyNum on ent->s.number
@@ -504,6 +505,7 @@
 // it's full: name with MSG_WriteString, clan tag with MSG_WriteData. Only called by the host's partystate sender
 // (0x208DB0, "%ipartystate"), at 0x209404, 0x209538 and 0x2096FC.
 #define T5_Party_WriteMembers 0x204820
+#define T5_Party_WriteMembers_ZM 0x5128B8
 // SceNpId of each local user, indexed by controller. The userinfo sends it as "npid" (online id first). Whether changing it
 // while connected to a server breaks anything is untested on console.
 #define T5_LocalUserNpIds 0x2000934
@@ -677,24 +679,36 @@
 // bg_weaponDefs, WeaponVariantDef*[] by weapon index, BG_GetWeaponDef (0xC0A98) reads [i][2] (likely per bo1-re)
 #define T5_BgWeaponDefs 0xBD877C
 
-// Anti-Freeze (MP only)
+// Anti-Freeze. The addresses and facts in the comments are MP's; zombies has the same code and layouts where there is no
+// _ZM value (static, unverified).
 // (localClientNum, serverCommandNumber), tokenizes the reliable server command and returns 0 if CG_ServerCommand
 // (0x164BB8) shouldn't run it. Called by CG_ExecuteNewServerCommands (0x166DF0) for each new command.
 #define T5_CL_CGameNeedsServerCommand 0x1A6F00
+#define T5_CL_CGameNeedsServerCommand_ZM 0x4D6048
 #define T5_ClientConnection 0xD223C8 // pointer, + localClientNum * T5_ClientConnectionSize
+#define T5_ClientConnection_ZM 0x16F0EEC
 #define T5_ClientConnectionSize 0x35890
+#define T5_ClientConnectionSize_ZM 0x31608
 #define T5_ServerCommandSequenceOffset 0x4348 // int, last received reliable command
+#define T5_ServerCommandSequenceOffset_ZM 0x10140
 #define T5_LastExecutedServerCommandOffset 0x434C // int, set by CL_CGameNeedsServerCommand
+#define T5_LastExecutedServerCommandOffset_ZM 0x10144
 #define T5_ServerCommandsOffset 0x4350 // T5_MaxReliableCommands commands of T5_ServerCommandSize chars
+#define T5_ServerCommandsOffset_ZM 0x10148
 #define T5_MaxReliableCommands 128
 #define T5_ServerCommandSize 0x400
+#define T5_ServerCommandSize_ZM 0x200
 #define T5_MaxConfigstrings 0xAC2 // "d <index> <value>": CL_CGameNeedsServerCommand calls Com_Error above 0xAC1
+#define T5_MaxConfigstrings_ZM 0xC4D
+// ZM's CG_ServerCommand is 0x12AEB8. Its "d" is a list of "<hex index> <hex length> <text>". Long ones come in pieces ("x",
+// "y", "z"), so a server command there can't be shortened without breaking the lengths.
 // (localClientNum?, msg_t* msg), OOB handler for "v" (0x1E1780), "vt" (0x1E04E8) and "relay", called by
 // CL_ConnectionlessPacket (0x1CC320) at 0x1CC3C0 with the packet tokenized in T5_CmdArgsSlot. "relay <n>" uses
 // strtol(argv1) unchecked as party member index (party + 0x1210 + n * 0x220, then 0x1E13C8 reads
 // 0x2023500 + 0x3C0 + n * 0x38), "v" and "vt" check theirs (<= 0x11). Returns 1 if handled. Name and first parameter
 // inferred.
 #define T5_CL_RelayPacket 0x1CB160
+#define T5_CL_RelayPacket_ZM 0x4E7540
 // (netchan_t* chan, msg_t* msg), Netchan_Process (name inferred from CoD4): the server (0x3EFA24) and the client
 // (0x1CD7B8) pass every sequenced packet through it, 0 drops the packet. It reads the sequence (4 bytes, the server's
 // netchan, sock 4, then a 2 byte qport), from byte 0: MSG_BeginReading runs first (0x3C7CB0 / 0x3C7D94, confirmed).
@@ -714,6 +728,7 @@
 // past cursize from splitData, until cursize + splitSize). The server's fragment buffer has 0x800 bytes, the client's
 // 0x10000. The server's netchan is at +0x10 of its client_t (0x3EFA18).
 #define T5_Netchan_Process 0x3C7C18
+#define T5_Netchan_Process_ZM 0x56FCA0
 #define T5_NetchanSockOffset 0x04
 #define T5_NetchanSockServer 4
 #define T5_NetchanSequenceMask 0x1FFFFFFF
@@ -723,6 +738,7 @@
 #define T5_NetchanFragmentMaskOffset 0xD0
 #define T5_NetchanMaxFragments 128
 #define T5_ClientNetchanOffset 0x10
+#define T5_ClientNetchanOffset_ZM 0x14
 #define T5_MsgDataOffset 0x08
 #define T5_MsgSplitDataOffset 0x0C
 #define T5_MsgMaxsizeOffset 0x10
@@ -731,42 +747,55 @@
 // *(int*)0xBD8778 + 1. BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked, also for the server commands "C" (0x165A4C)
 // and "a" (0x165C54, through 0x198330).
 #define T5_BG_GetNumWeapons 0xC0A68
+#define T5_BG_GetNumWeapons_ZM 0xA4938
 // uint16_t[T5_DynEntDrawTypes], dynamic entities per draw type (0x293AD8 reads it). These belong to the client lists;
 // two more counts, probably the server's, seem to follow (unverified, inferred from the gap to 0x1455C88). The server command
 // "j <id> <drawType> <6 floats>" (0x165C5C) indexes the lists at 0x1455C88 and 0x1455C98 with both numbers unchecked in
 // 0x28BCA8, the id as 16 bits, and writes to the entry. The floats (position, direction) reach the physics impulse in
 // 0x542988 unchecked. Names inferred from the code.
 #define T5_DynEntCounts 0x1455C7E
+#define T5_DynEntCounts_ZM 0x11ED8FE
 #define T5_DynEntDrawTypes 2
 // The client side tokenizer. CL_CGameNeedsServerCommand tokenizes with Cmd_TokenizeString, "d" ends it and tokenizes
 // again with Cmd_TokenizeStringWithLimit(text, 3). CG_ExecuteNewServerCommands ends it only when 1 was returned.
 #define T5_Cmd_TokenizeString 0x39B538
+#define T5_Cmd_TokenizeString_ZM 0x397418
 #define T5_Cmd_TokenizeStringWithLimit 0x39B828
+#define T5_Cmd_TokenizeStringWithLimit_ZM 0x397708
 #define T5_Cmd_EndTokenizedString 0x39A150
+#define T5_Cmd_EndTokenizedString_ZM 0x396F08
 // CmdArgs layout of both tokenizers (T5_CmdArgsSlot, T5_SvCmdArgs): +0x00 nesting, argc[nesting] at
 // T5_CmdArgsArgcOffset, argv[nesting] at T5_CmdArgsArgvOffset.
 #define T5_CmdArgsArgcOffset 0x84
 #define T5_CmdArgsArgvOffset 0xA4
 // (index), thread local values. T5_CmdArgsSlot is the client side CmdArgs.
 #define T5_Sys_GetValue 0x3D2C40
+#define T5_Sys_GetValue_ZM 0x3B2C30
 #define T5_CmdArgsSlot 4
 #define T5_game_strtol 0x44824 // the game's strtol, CG_ServerCommand and "d" read argv1 with (argv1, NULL, 10)
+#define T5_game_strtol_ZM 0x44850
 #define T5_game_atof 0x43D48 // the game's atof, CG_ServerCommand reads the floats of "j" with (argv, NULL, 0)
+#define T5_game_atof_ZM 0x43D74
 // Every 2D text draw (R_AddCmdDrawText and the *WithEffects variants) copies its text into the render command here.
 #define T5_AddBaseDrawTextCmd 0x7538E8
+#define T5_AddBaseDrawTextCmd_ZM 0x693BB8
 // (textPool, poolSize, firstChar, charCount, font, x, y, xScale, yScale, color, style), the other builder of the same
 // draw-text command (id 16): copies charCount bytes of a ring buffer from firstChar on. Only called by three wrappers
 // (0x753610, 0x753768, 0x753860) from the console's message windows. Name and prototype inferred from CoD4 and the
 // register use.
 #define T5_R_AddCmdDrawConsoleText 0x7533C0
+#define T5_R_AddCmdDrawConsoleText_ZM 0x693690
 // sv_cmd_args, the CmdArgs read by SV_Cmd_ArgvBuffer. SV_Cmd_Argc is inlined, there is no function to call.
 #define T5_SvCmdArgs 0x1461F74
+#define T5_SvCmdArgs_ZM 0x11F9FF4
 // (client_t* cl), copies name and clanAbbrev from the userinfo at T5_ClientUserinfoOffset into the client_t. Called on
 // connect and for each "userinfo" from the client.
 #define T5_SV_UserinfoChanged 0x3E49D0
+#define T5_SV_UserinfoChanged_ZM 0x4C03D8
 // (index, buffer, size), the only way the game (ClientUserinfoChanged 0x2C2AE8, ClientConnect 0x2C2FB8) reads userinfo.
 // 0x3E5EF8 calls ClientUserinfoChanged before SV_UserinfoChanged.
 #define T5_SV_GetUserinfo 0x3EAB20
+#define T5_SV_GetUserinfo_ZM 0x4C5060
 #define T5_ClientUserinfoOffset 0x720 // char[], userinfo string in client_t
 // client_t *, the client array (svs.clients, svs 0x1695280 + 0x1C) with stride T5_ClientSize. 0 while no server runs
 // (zeroed at 0x3EAA0C on shutdown), yet set for a non-host in a match too (seen on the console, where is unknown).
@@ -781,15 +810,20 @@
 // queued and the DB thread signaled (0x3D4410, 0x3D3FD8, 0x3D6388, no other caller). sync only selects the wait at
 // the end, the DB thread only loads. Names inferred from the code; quit exits the process.
 #define T5_DB_LoadXAssets 0x2615C0
+#define T5_DB_LoadXAssets_ZM 0x1B31B8
 // DB_FindXAssetHeader (0x2601A0, not called): a miss waits while a zone loads, then links a default entry under the
 // name (0x25E918), Com_Error once the entry pool is full. The anti-freeze reads the hash table itself instead.
 #define T5_XAssetHashTable 0xF3E97C // uint16_t[T5_XAssetHashTableSize] entry indices, 0 ends a chain
+#define T5_XAssetHashTable_ZM 0xCD737C
 #define T5_XAssetHashTableSize 30000
+#define T5_XAssetHashTableSize_ZM 25000
 // 16-byte entries: type, header, zoneIndex (u8), inuse (u8), nextHash (u16), nextOverride (u16). Layout from the
 // lookup code, field names inferred from the IW engine (unverified).
 #define T5_XAssetEntryPool 0xEC8C74
+#define T5_XAssetEntryPool_ZM 0xC74EF4
 #define T5_XAssetEntrySize 0x10
 #define T5_XAssetEntryPoolSize 30000 // entries, index 0 is never used (DB_LoadXAssets builds the free list from 1, 0x26183c)
+#define T5_XAssetEntryPoolSize_ZM 25000
 #define T5_XAssetEntryTypeOffset 0x0
 #define T5_XAssetEntryHeaderOffset 0x4
 #define T5_XAssetEntryNextHashOffset 0xA
@@ -801,27 +835,34 @@
 // Dvar_DisplayableValue inferred). Which dvar it was and how it got the pointer is unknown, a saved register pointed to
 // pool entry 1811 (bo1-re journal 67).
 #define T5_Dvar_ValueToString 0x4C45D0
+#define T5_Dvar_ValueToString_ZM 0x451D50
 // (dvar_t* dvar, DvarValue value, source), value by value in r4/r5, likely per bo1-re. Every setter ends here.
 // The first 4 instructions (cmpwi, mflr, stdu, std) are not PC-relative and no direct branch enters behind the first
 // one, so the CTR hook can replace them and its trampoline replay them. Five small setters (0x4C9278, 0x4C98C0,
 // 0x4C9950, 0x4CB6D0, 0x4CB760) reach it with a tail call: called from the module, directly, through a trampoline or at
 // the end of a chain of tail calls, they would break r2 (see docs/code-style.md). Traced in the disassembly from the
 // entry of every native and hooked function the module declares: none gets here that way, Dvar_SetInt and
-// Dvar_SetStringByName use bl. Check that before adding another native or hook.
+// Dvar_SetStringByName use bl. The same was traced for ZM. Check that before adding another native or hook.
 #define T5_Dvar_SetVariant 0x4C8570
+#define T5_Dvar_SetVariant_ZM 0x455FB8
 #define T5_DvarPtr_r_stereo3DOn 0x22A97F8 // bool dvar, the game's 3D option, archived; 0 until the renderer registered its dvars
+#define T5_DvarPtr_r_stereo3DOn_ZM 0x1CA2468
 #define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
+#define T5_DvarPtr_r_stereo3DMode_ZM 0x1CA246C
 // int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
 // r_stereo3DMode was 1 then, else 0x260
 #define T5_RendererSceneHeight 0x22C7794
+#define T5_RendererSceneHeight_ZM 0x1CC0414
 #define T5_RendererSceneHeight2D 0x260
 #define T5_RendererSceneHeight3D 0x21C
 // int, connection state of local client 0 (the next one follows at + 0x1058): 7 from the server's connect response
 // (0x1CCB30) while the gamestate is parsed, 8 while loading (0x1CD8B4), 10 in game, lower without a server (names
 // inferred from usage)
 #define T5_ClientConnectionState 0xD1E264
+#define T5_ClientConnectionState_ZM 0x16F0988
 #define T5_ClientConnectionStateConnected 7
 #define T5_DvarPool 0x18F01B0 // s_dvarPool, dvar_s[T5_DvarPoolSize]
+#define T5_DvarPool_ZM 0x13DF860
 #define T5_DvarPoolSize 4096
 #define T5_DvarSize 0x70
 

@@ -397,9 +397,7 @@ int init_game() {
     // The loader keeps running if any of these fail.
     init_shared_offsets();
     notify_init();
-    if (isMultiplayer) {
-        init_anti_freeze();
-    }
+    init_anti_freeze();
     if ((err = host_menu_init()) < 0) {
         printf(T5ERROR "Host menu init failed (0x%08X).", err);
     } else {
