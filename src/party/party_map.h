@@ -85,6 +85,8 @@ void party_map_clear_sync();
  * load the lists again, so this runs before every open. Until it does, the lists stay
  * extended for the game's own menus too. The Combat Training list is not shortened again
  * when the menu closes: whether the menu still reads it to apply the choice is unknown.
+ * The entries added to it don't have their table index there, so the menu may show no
+ * description and icon for them or those of another gametype (unverified).
  */
 void party_map_extend_gametype_list();
 /**
