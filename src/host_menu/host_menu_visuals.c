@@ -1285,7 +1285,16 @@ static void draw_explosive_range(int cent) {
     }
 }
 
-/** Planted equipment, grenades and projectiles. A threat is shown without its option. */
+/** Valkyrie rockets and the thrown markers of deliveries. */
+static bool is_killstreak_missile(int cent) {
+    return is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON) ||
+           marker_icon(cent) != DPAD_ICON_COUNT;
+}
+
+/**
+ * Planted equipment, grenades, projectiles and markers. A threat is shown without its
+ * option.
+ */
 static void draw_missile(int cent) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
     // A threat gets here with its side disabled as well, for the warning only.
@@ -1297,9 +1306,8 @@ static void draw_missile(int cent) {
         draw_threat_arrow(cent);
         return;
     }
-    bool shown = is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON)
-                     ? visuals->deployedKillstreaks
-                     : visuals->equipment;
+    bool shown =
+        is_killstreak_missile(cent) ? visuals->deployedKillstreaks : visuals->equipment;
     if (threat || shown) {
         draw_weapon_entity(cent);
     }

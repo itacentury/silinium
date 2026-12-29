@@ -79,10 +79,10 @@ typedef struct HostMenuVisuals {
     bool weapons;
 
     // Of everything else.
-    bool equipment;          ///< also grenades and projectiles
-    bool explosiveRanges;    ///< of claymores and C4
-    bool explosiveWarnings;  ///< of either side, see is_threat
-    bool deployedKillstreaks;
+    bool equipment;            ///< also grenades and other projectiles
+    bool explosiveRanges;      ///< of claymores and C4
+    bool explosiveWarnings;    ///< of either side, see is_threat
+    bool deployedKillstreaks;  ///< also delivery markers and Valkyrie rockets
 } HostMenuVisuals;
 #endif
 
