@@ -4,7 +4,8 @@
  *        arrows of players, equipment and deployed killstreaks.
  *
  * Each visual has its own option in the Visuals submenu (HostMenuVisuals), all off at
- * first. Enemies and Teammates choose whose visuals are drawn, for all of them alike.
+ * first. Enemies and Teammates choose whose visuals are drawn, for all of them alike,
+ * except for the warnings.
  *
  * Debug builds only. Draws what the current snapshot holds over the game, from the
  * Menu_PaintAll hook: in a match the game calls that from the same 2D function as its own
@@ -922,7 +923,8 @@ static bool is_rc_xd_threat(int cent) {
  * Whether the viewer is in the range of an explosive that can hurt them: their own ones
  * can as well, those of their team only with friendly fire. Claymores and C4 of their
  * side don't count, next to them the warning would never end. Without the warnings
- * nothing is a threat, so explosives look like other equipment.
+ * nothing is a threat, so explosives look like other equipment. For RC-XDs see
+ * is_rc_xd_threat.
  */
 static bool is_threat(int cent) {
     if (!hostMenu.visuals.explosiveWarnings) {
