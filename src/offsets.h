@@ -38,7 +38,8 @@
 
 // Host menu, names of the game functions are inferred from usage. In zombies it only has a part of the options, so what
 // the others need has no _ZM define. The _ZM addresses come from matching the MP functions against the ZM EBOOT (static
-// analysis, see bo1-re) and are unverified on the console.
+// analysis, see bo1-re) and are unverified on the console unless their comment says otherwise. Confirmed on a console as a
+// whole: opening, drawing (pictures, text, fonts) and controlling the menu.
 #define T5_Cbuf_AddText 0x399CC8
 #define T5_Cbuf_AddText_ZM 0x395BA8
 #define T5_Menus_OpenByName 0x45EC08
@@ -234,11 +235,11 @@
 #define T5_ClServerId_ZM 0x16F4980 // UIScript_scriptmenuresponse (0x3ED100)
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
-#define T5_PadGetData_ZM 0x7DB9D8
+#define T5_PadGetData_ZM 0x7DB9D8 // confirmed on a console
 // Bindings of the first local client: pointer to the command text or 0, one entry per key number. Traced statically from
 // unbind (0x1C3598) and unbindall (0x1C32E0), which index 0xD19798 + client * 0x1128 + 0x12C + key * 0x10.
 #define T5_KeyBindings 0xD198C4
-#define T5_KeyBindings_ZM 0xB4EB78 // unbindall (0x1758B8) indexes 0xB4EA4C the same way, the key numbers match MP
+#define T5_KeyBindings_ZM 0xB4EB78 // unbindall (0x1758B8) indexes 0xB4EA4C the same way, the key numbers match MP; confirmed on a console
 #define T5_KeyBindingSize 0x10
 #define T5_KeyLeftStick 16 // BUTTON_LSTICK in the game's key names, BUTTON_RSTICK is 17
 #define T5_VM_Notify 0x5CD370
@@ -249,14 +250,14 @@
 #define T5_VarTypePrecodePos 8 // name from CoD4, type of the stack entry below a notify's parameters (0x5BD8CC, 0x5B766C in ZM)
 // (localClientNum, uiContext). In a match the 2D function of each local client calls it (0xF25EC).
 #define T5_Menu_PaintAll 0x465368
-#define T5_Menu_PaintAll_ZM 0x407150 // called by UI_Refresh (0x3DF030) and cgame (0xD2AC0) like in MP
+#define T5_Menu_PaintAll_ZM 0x407150 // called by UI_Refresh (0x3DF030) and cgame (0xD2AC0) like in MP; confirmed on a console
 // (localClientNum, stereo view?) starts the frame's full screen command list (0x74ECE0) after the views of all local
 // clients. The backend runs it behind them on the whole buffer (0x797B48); the lobby's menus are drawn there too. Called
 // once per frame (0x1DCAEC, 0x1DCDF4). Traced statically, name inferred.
 #define T5_SCR_DrawFullScreen 0x1DC4B0
-#define T5_SCR_DrawFullScreen_ZM 0x179798 // command list 0x68F508, called after the views (0x17A11C, 0x17A27C); unverified
+#define T5_SCR_DrawFullScreen_ZM 0x179798 // command list 0x68F508, after the views (0x17A11C, 0x17A27C); confirmed on a console
 #define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in a split screen match
-#define T5_CL_GetLocalClientActiveCount_ZM 0x17E500 // same code as MP
+#define T5_CL_GetLocalClientActiveCount_ZM 0x17E500 // same code as MP, confirmed on a console
 #define T5_ClientCommand 0x2D6140
 #define T5_ClientCommand_ZM 0x26CFF8
 #define T5_ClientEndFrame 0x2BE130
@@ -265,12 +266,14 @@
 #define T5_ForceHost_Patch_ZM 0x51BFEC // original: beq cr1 (0x4186FBF0), in 0x51B978
 // Zombies only: a public lobby whose members are all local players never starts, whatever party_minplayers says. The
 // host's lobby frame compares the member count with the local ones (0x4FF4D8), and the lobby's status text (0x5006C0)
-// then always asks for 1 more player. Static analysis, unverified.
+// then always asks for 1 more player. Confirmed on a console: with the first patch a public lobby starts alone. The patch
+// of the text is unverified.
 #define T5_LocalOnlyLobby_Patch_ZM 0x51C3F0 // original: beq cr6 (0x419A0090)
 #define T5_LocalOnlyLobbyText_Patch_ZM 0x500C60 // original: bne+ cr7 (0x40FEFE94)
 #define T5_LocalOnlyLobbyText_Target_ZM 0x500AF4 // the text for party_minplayers minus the member count
 // Zombies only: in SV_WakeServer the server ends an online or LAN match with EXE_TOOFEWPLAYERS once all players are
-// connected and exactly one client is left. The branch skips that for any other count. Static analysis, unverified.
+// connected and exactly one client is left. The branch skips that for any other count. Confirmed on a console in a
+// public match.
 #define T5_TooFewPlayers_Patch_ZM 0x4CD948 // original: bne (0x4082F948)
 #define T5_TooFewPlayers_Target_ZM 0x4CD290
 // In NetMsg_ready (0x5210E0), where the host turns the "<party id>ready <0/1>" of a member into the value for its ready
