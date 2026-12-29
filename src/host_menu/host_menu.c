@@ -941,12 +941,47 @@ static void run_mod_reload() {
  * Lobby menus can only be opened from the UI thread, and party state is only changed from
  * it.
  */
+/**
+ * Sets every member that isn't ready to ready, also those who join later. Their consoles
+ * keep sending "not ready", which the patch of the option turns into ready.
+ */
+static void run_ready_all_players() {
+    int party = t5o(LobbyParty);
+    if (!hostMenu.readyAllPlayers || !host_menu_party_is_local_host(party) ||
+        !Sys_IsMainThread()) {
+        return;
+    }
+    // Without it the lobby has no ready check and Party_SetLocalReady does nothing.
+    dvar_s* required = Dvar_FindVar("party_readyPercentRequired");
+    if (!required || required->current.value <= 0.0f) {
+        return;
+    }
+
+    bool localNotReady = false;
+    for (int i = 0; i < t5o(PartyMaxMembers); i++) {
+        if (!PARTY_MEMBER_USED(party, i) || PARTY_MEMBER_READY(party, i)) {
+            continue;
+        }
+        if (PARTY_MEMBER_ADDRESS_TYPE(party, i) == PARTY_ADDRESS_TYPE_LOCAL) {
+            localNotReady = true;
+        } else {
+            PARTY_MEMBER_READY(party, i) = 1;
+            Party_SendMemberState(party, i);
+        }
+    }
+    if (localNotReady) {
+        Party_SetLocalReady(party, true);
+    }
+}
+
 static void run_lobby_frame(void* uiContext) {
     run_lobby_kick();
     restore_bans();
     enforce_game_party_bans();
     if (isMultiplayer) {
         run_map_selects(uiContext);
+    } else {
+        run_ready_all_players();
     }
     run_mod_reload();
     if (hostMenu.saveStatsKeyboardPending && game_keyboard_closed()) {
@@ -1275,6 +1310,8 @@ static void init_host_menu_offsets() {
     t5ni(Party_UpdateState);
     t5ni(Party_UpdatePlayerCountStrings);
     t5ni(Party_GetMemberCount);
+    t5ni(Party_SetLocalReady);
+    t5ni(Party_SendMemberState);
     t5ni(Party_BanName);
     t5ni(Party_IsBanned);
     t5ni(Sys_IsMainThread);

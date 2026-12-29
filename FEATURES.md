@@ -116,13 +116,13 @@ Save, Load and Delete Stats and Change Mod show their result as a PS3 notificati
 
 ## Host menu in zombies
 > [!WARNING]
-> Not yet tested on a console: the addresses were only found by comparing the zombies EBOOT with the multiplayer one.
+> Only partly tested on a console: the menu opens and is drawn correctly, but not every option was tried. The addresses were found by comparing the zombies EBOOT with the multiplayer one.
 
 Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is controlled as in multiplayer, in the main menu, the lobby and in a match (Dead Ops Arcade included). In campaign levels, which run on the same EBOOT, it stays closed. The options work as described [above](#host-menu), except for these differences:
 
 | Tab | Options | Different in zombies |
 |---|---|---|
-| MAIN | Force Host, Players to Start, Skip Ready Check, Max Players, End Game | Players to Start and Max Players go from 1 to 4. Players to Start is only the minimum number of players: a public lobby also waits until enough of them are ready. Skip Ready Check (zombies only) starts the countdown without that when you host the lobby, also without Force Host. Max Players sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. End Game ends the match for everyone with the normal GAME OVER screen and only works for the host. Force Host only sets the party dvars and patches the host check; it doesn't keep you host in a vote for a better host. There is no Force Host Migration, Select Map or Select Gametype. |
+| MAIN | Force Host, Players to Start, Ready All Players, Max Players, End Game | Players to Start and Max Players go from 1 to 4. Players to Start is only the minimum number of players: a public lobby also waits until enough of them are ready. Ready All Players (zombies only) sets everyone in a lobby you host to ready and keeps them ready while it is on, also players who join later and without Force Host; the other players see it too. After turning it off, the other players' own state counts again, you stay ready. Max Players sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. End Game ends the match for everyone with the normal GAME OVER screen and only works for the host. Force Host only sets the party dvars and patches the host check; it doesn't keep you host in a vote for a better host. There is no Force Host Migration, Select Map or Select Gametype. |
 | ACCOUNT | Change Name, Reset Name | Change Name opens the console's own on-screen keyboard. If it can't be opened, the menu says so and the name stays. In split screen only the first player is renamed, and `HOST` in the bar doesn't change right away. |
 | SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
 | PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. |

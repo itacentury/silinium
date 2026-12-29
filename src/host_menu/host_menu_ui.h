@@ -122,7 +122,7 @@ typedef struct HostMenu {
     bool maxPlayersSet;
 
     bool forceHost;
-    bool skipReadyCheck;  ///< start public lobbies without ready players (zombies)
+    bool readyAllPlayers;  ///< keep all members of the hosted lobby ready (zombies)
     bool depatchBounces;
     bool uavShowsGhost;  ///< enemies with Ghost on the own minimap during a UAV
     bool prestigeUnlocks;

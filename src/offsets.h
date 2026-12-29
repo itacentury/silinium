@@ -261,9 +261,9 @@
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
 #define T5_ForceHost_Patch_ZM 0x51BFEC // original: beq cr1 (0x4186FBF0), in 0x51B978
-// Skips the ready members check (0x4F9B48, party_readyPercentRequired) that the lobby's host runs before the countdown.
-// Taken by the game itself when the percentage is 0. Static analysis, unverified.
-#define T5_ReadyCheck_Patch_ZM 0x4F9B6C // original: ble cr7 (0x409D004C)
+// In NetMsg_ready (0x5210E0), where the host turns the "<party id>ready <0/1>" of a member into the value for its ready
+// byte. li r24, 1 instead takes every member as ready. Static analysis, unverified.
+#define T5_NetMsgReady_Patch_ZM 0x52120C // original: srwi r24, r28, 31 (0x57980FFE)
 // 0x697B20 (controller, slots) rates the console as a good host. It returns false if the Demonware NAT type is 3, if
 // the allow-host byte 0x1FE0908 is clear (set by the Live init, cleared for good by SV_ServerThread when the server
 // lags, which then runs hostmigration_start: 0x3F0530), if the host ratio from the stats fails (0x6ABF30, dvars
@@ -459,6 +459,18 @@
 // Set from the party message "rank <rankId> <prestige> <codpoints>" (sent at 0x1FB768, handled at 0x2122F0)
 #define T5_PartyMemberRankOffset 0xC8 // int, rankId (level - 1)
 #define T5_PartyMemberPrestigeOffset 0xCC // int
+// byte, the member is ready. The host counts them against party_readyPercentRequired before the countdown (0x4F9B48 in
+// ZM) and sends them in partystate. A member's console sends its own state again every 200 ms while the host's differs
+// (0x50AFB4 in ZM). Traced statically.
+#define T5_PartyMemberReadyOffset 0xE0
+// (party, ready), body of the xpartyready command: sets the ready byte of all local members and sends it. Does nothing
+// if party_readyPercentRequired is 0. Uses va(). Traced statically, name inferred.
+#define T5_Party_SetLocalReady 0x1E9C10
+#define T5_Party_SetLocalReady_ZM 0x4FC8C8
+// (party, memberIndex), host only: marks the member as changed for everyone and sends partystate. Traced statically,
+// name inferred.
+#define T5_Party_SendMemberState 0x2069B8
+#define T5_Party_SendMemberState_ZM 0x5131C0
 // (party, ?, firstMember, targetMember, msg), writes the members from firstMember on into a partystate message until
 // it's full: name with MSG_WriteString, clan tag with MSG_WriteData. Only called by the host's partystate sender
 // (0x208DB0, "%ipartystate"), at 0x209404, 0x209538 and 0x2096FC.

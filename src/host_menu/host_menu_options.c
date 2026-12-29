@@ -213,11 +213,11 @@ static void set_players_to_start() {
     }
 }
 
-/** The countdown still waits for Players to Start (party_minplayers). */
-static void skip_ready_check() {
-    static const InstructionPatch patch = {T5_ReadyCheck_Patch_ZM, 0x409D004C,
-                                           0x4800004C};
-    apply_instruction_patch(&patch, hostMenu.skipReadyCheck);
+/** The members are set to ready in the lobby frame, this keeps them from undoing it. */
+static void ready_all_players() {
+    static const InstructionPatch patch = {T5_NetMsgReady_Patch_ZM, 0x57980FFE,
+                                           0x3B000001};
+    apply_instruction_patch(&patch, hostMenu.readyAllPlayers);
 }
 
 /** Appends "party_maxplayers N" to every playlist rule string (MP only). */
@@ -562,8 +562,8 @@ static void init_main_tab() {
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_CLIENTS, set_players_to_start);
     if (!isMultiplayer) {
-        add_option(HOST_MENU_MAIN, "Skip Ready Check", HOST_MENU_TYPE_BOOL,
-                   &hostMenu.skipReadyCheck, 0, 0, skip_ready_check);
+        add_option(HOST_MENU_MAIN, "Ready All Players", HOST_MENU_TYPE_BOOL,
+                   &hostMenu.readyAllPlayers, 0, 0, ready_all_players);
     }
     add_option(HOST_MENU_MAIN, "Max Players", HOST_MENU_TYPE_INT, &hostMenu.maxPlayers, 1,
                HOST_MENU_CLIENTS, set_max_players)

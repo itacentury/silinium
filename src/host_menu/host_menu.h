@@ -59,6 +59,8 @@
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberRankOffset))
 #define PARTY_MEMBER_PRESTIGE(party, i) \
     (*(int*)(PARTY_MEMBER(party, i) + T5_PartyMemberPrestigeOffset))
+#define PARTY_MEMBER_READY(party, i) \
+    (*(uint8_t*)(PARTY_MEMBER(party, i) + T5_PartyMemberReadyOffset))
 #define PARTY_BAN_NAME(i)                                      \
     ((const char*)(t5o(LobbyParty) + t5o(PartyBanListOffset) + \
                    (i) * T5_PartyBanEntrySize))
@@ -147,6 +149,8 @@ t5nd(int, Live_IsLocalXuid, (uint64_t xuid));
 t5nd(void, Party_UpdateState, (int party));
 t5nd(void, Party_UpdatePlayerCountStrings, (int party));
 t5nd(int, Party_GetMemberCount, (int party));
+t5nd(void, Party_SetLocalReady, (int party, bool ready));
+t5nd(void, Party_SendMemberState, (int party, int memberIndex));
 t5nd(void, Party_BanName, (const char* name));
 t5nd(int, Party_IsBanned, (const char* name));
 t5nd(void, ClanTag_Format,
