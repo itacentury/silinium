@@ -222,7 +222,7 @@ static bool af_material_registered(const char* name, uint32_t material) {
 
 /**
  * Materials the lookup test lists, only ones registered before it can run: "white" by
- * UI_AssetCache, "ui_arrow_right" by the host menu on every frame. A miss in
+ * UI_Init, "ui_arrow_right" by the host menu on every frame. A miss in
  * Material_RegisterHandle would wait for the zone load that is still running.
  */
 static const char* const AF_LOOKUP_PROBES[] = {"white", "ui_arrow_right"};

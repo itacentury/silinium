@@ -80,9 +80,9 @@ void party_map_clear_sync();
  * that list to the one it uses instead, before select_game_mode opens.
  *
  * The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
- * table has right after it. Adds the following indices like UI_AssetCache does, in the
- * table's order: the menu looks description and icon up by list index. UI_AssetCache may
- * load the lists again, so this runs before every open. Until it does, the lists stay
+ * table has right after it. Adds the following indices like UI_LoadGametypes does, in the
+ * table's order: the menu looks description and icon up by list index. UI_LoadGametypes
+ * may load the lists again, so this runs before every open. Until it does, the lists stay
  * extended for the game's own menus too. The Combat Training list is not shortened again
  * when the menu closes: whether the menu still reads it to apply the choice is unknown.
  * The entries added to it don't have their table index there, so the menu may show no

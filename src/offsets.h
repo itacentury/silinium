@@ -141,10 +141,10 @@
 // (table, compareColumn, value, valueColumn) the cell of the first row whose compareColumn is value, "" if there is none.
 #define T5_StringTable_Lookup 0x4BED78
 // The UI's gametype list (select_game_mode feeders 0x40FED0 / 0x410A98 / 0x410DD0, validatePrivateMatchGametype).
-// UI_AssetCache (0x416398) fills it from mp/gametypesTable.csv: count = the maxnum_gametype row, entry i = the row whose
-// column 4 is i (column 0 name, column 1 localized name, column 5 "YES" = splitscreen). maxnum_gametype is 8, the
-// wager gametypes follow in the table with the indices 8 - 11 (hlnd, oic, gun, shrp; seen on the console). The Combat
-// Training list follows at 0x18782A8, so 32 entries fit. Traced statically, unverified.
+// UI_LoadGametypes (0x416398, name inferred) fills it from mp/gametypesTable.csv: count = the maxnum_gametype row,
+// entry i = the row whose column 4 is i (column 0 name, column 1 localized name, column 5 "YES" = splitscreen).
+// maxnum_gametype is 8, the wager gametypes follow in the table with the indices 8 - 11 (hlnd, oic, gun, shrp; seen on
+// the console). The Combat Training list follows at 0x18782A8, so 32 entries fit. Traced statically, unverified.
 #define T5_UiGametypeCount 0x1877824
 #define T5_UiGametypes 0x1877828
 #define T5_UiGametypeSize 0x50
@@ -154,7 +154,7 @@
 #define T5_UiGametypeLocalizedSize 32
 #define T5_UiGametypeSplitscreenOffset 0x4C
 // The list select_game_mode shows in Combat Training instead (Com_SessionModeIs(5): count 0x4106BC, text 0x40F2A0,
-// selection 0x40D9B8, which sets ui_preview to the name). UI_AssetCache fills it from the rows after
+// selection 0x40D9B8, which sets ui_preview to the name). UI_LoadGametypes fills it from the rows after
 // maxnum_basictraining_gametype. Same entries as above, plus the localized name again at +0x2C (read at 0x4352B8). It
 // clears 0xA00 bytes, so 32 entries fit here too. Traced statically, unverified.
 #define T5_UiTrainingGametypeCount 0x18782A8
