@@ -916,14 +916,11 @@ static const float* entity_color(int cent) {
 }
 
 /**
- * An unknown side is shown with either option, so nothing is missing unnoticed, and so is
- * a threat.
+ * Whether the entity's side is enabled. An unknown side is shown with either of Enemies
+ * and Teammates, so nothing is missing unnoticed.
  */
-static bool is_entity_shown(int cent) {
+static bool is_side_shown(int cent) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    if (is_threat(cent)) {
-        return true;
-    }
     switch (entity_side(cent)) {
         case SIDE_FRIENDLY:
             return visuals->teammates;
@@ -933,6 +930,9 @@ static bool is_entity_shown(int cent) {
             return visuals->teammates || visuals->enemies;
     }
 }
+
+/** A threat is shown whatever its side. */
+static bool is_entity_shown(int cent) { return is_threat(cent) || is_side_shown(cent); }
 
 /** Switches the colors of the threats, all at the same time. */
 static bool is_blink_on() { return frameTime / THREAT_BLINK_US % 2 == 0; }
@@ -1288,7 +1288,8 @@ static void draw_explosive_range(int cent) {
 /** Planted equipment, grenades and projectiles. A threat is shown without its option. */
 static void draw_missile(int cent) {
     const HostMenuVisuals* visuals = &hostMenu.visuals;
-    if (visuals->explosiveRanges) {
+    // A threat gets here with its side disabled as well, for the warning only.
+    if (visuals->explosiveRanges && is_side_shown(cent)) {
         draw_explosive_range(cent);
     }
     bool threat = is_threat(cent);
