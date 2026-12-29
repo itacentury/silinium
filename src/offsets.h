@@ -996,6 +996,11 @@
 // inferred.
 #define T5_NetProtocol_ZM 0xA5BEC8
 #define T5_NetProtocol_GermanValue_ZM 0x37313C // li r8,0xC40
+// Second join check, ZM only: the version of the loaded playlist file, 0 until the parser sets it (0x3E5AB8). Its getter
+// 0x3DF7B8 is called by, among others, the session search (0x611DF8), the hosted session (0x6135F0) and NetMsg_joinParty
+// (0x51F55C, 0x51FAE8), which rejects a mismatch with playlistIsOld or playlistIsNew. Whether the German file has another
+// version is unverified. Name inferred.
+#define T5_PlaylistVersion_ZM 0x139148C
 // Voice chat and video recording removal. Call chains, the other flag writers, why recording looks unreachable and
 // the measured module memory: bo1-re docs/re-journal.md, "Voice chat and runtime module loads" (51-54).
 // Byte, voice off while set (no mic read, incoming voice dropped). The removal keeps it at 1: the mic read would

@@ -112,20 +112,28 @@ char* Scr_LoadRawFile_FastFile_Hook(scriptInstance_t inst, const char* filename,
 
 #ifdef SILINIUM_DEBUG
 /**
- * Logs the compiled server checksum next to the one of the table. Without a mod they show
- * whether this game version (such as the German one) has the same scripts as the others;
- * clients drop the connection if theirs differ from the host's.
+ * Logs the two values that can still keep game versions (such as the German one) apart:
+ * the playlist version, compared when joining a lobby, and the compiled server checksum
+ * next to the one of the table, compared while the map loads. The checksums only say
+ * something about the game version without a mod, and campaign maps have no table entry.
  */
-static void log_zombies_checksum(const scrChecksum_t* checksum) {
+static void log_zombies_join_checks(const scrChecksum_t* checksum) {
+    // Logged per map load: at boot no playlist file is loaded yet.
+    printf(T5INFO "Playlist version %d.", *(volatile int*)T5_PlaylistVersion_ZM);
+
     dvar_s* mapname = Dvar_FindVar("mapname");
     if (!mapname) {
         return;
     }
     const ChecksumEntry* entry = checksum_lookup(false, mapname->current.string, "zom");
-    printf(T5INFO "Checksum of '%s': 0x%08X / 0x%08X / 0x%08X, table 0x%08X / 0x%08X.",
-           mapname->current.string, checksum->checksum, checksum->programLen,
-           checksum->substract, entry ? entry->checksum : 0,
-           entry ? entry->programLen : 0);
+    if (!entry) {
+        return;
+    }
+    // A non-host compiles the stock scripts even with a mod.
+    bool modded = *modPath && is_server_running();
+    printf(T5INFO "Checksum of '%s'%s: 0x%08X / 0x%08X / 0x%08X, table 0x%08X / 0x%08X.",
+           mapname->current.string, modded ? " (mod active)" : "", checksum->checksum,
+           checksum->programLen, checksum->substract, entry->checksum, entry->programLen);
 }
 #endif
 
@@ -139,7 +147,7 @@ void Scr_GetChecksum_Hook(scrChecksum_t* checksum, scriptInstance_t inst) {
         host_menu_on_server_scripts_loaded();
 #ifdef SILINIUM_DEBUG
         if (!isMultiplayer) {
-            log_zombies_checksum(checksum);
+            log_zombies_join_checks(checksum);
         }
 #endif
     }

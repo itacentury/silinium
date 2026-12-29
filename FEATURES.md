@@ -40,7 +40,7 @@ Multiplayer only, always on.
 ## No region lock for the German version
 Zombies only, always on.
 
-- The German version (BLES01033) can find, join and host zombies games with all other versions. The game gives it its own protocol version, so it otherwise only finds other German consoles. In multiplayer the versions are not separated. Not verified on the console yet; if the German game scripts differ from the others, joining may still fail while the map loads.
+- The German version (BLES01033) can find, join and host zombies games with all other versions. The game gives it its own protocol version, so it otherwise only finds other German consoles. In multiplayer the versions are not separated. Not verified on the console yet: joining may still fail in the lobby if the German version loads a different playlist version, or while the map loads if its game scripts differ from the others.
 - A German console without Silinium keeps the separate protocol version, so a German console with Silinium no longer finds it. Both need Silinium to play together.
 - Nothing changes for the other versions, they don't need Silinium to play with a German console that has it.
 
