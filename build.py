@@ -72,6 +72,8 @@ CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)
 # every string dvar the game formats, but there the syscall is the cost, not the code around it.
 # friend_party.c hooks CG_IsPartyMember, which the game may call often, but the hook is tiny.
 # So are the ones of gameplay/ that run per player and frame (disable_bomb.c, variable_zoom.c).
+# host_menu.c hooks VM_Notify, which every script notify calls, but the hook only does a few
+# comparisons and calls into files that are built for size anyway.
 # Don't add a helper to utils.c that is called often and does its work in its own code.
 SIZE_OPTIMIZED = {
     "checksums.c",
@@ -82,6 +84,7 @@ SIZE_OPTIMIZED = {
     "gameplay/no_forfeit.c",
     "gameplay/variable_zoom.c",
     "hooks.c",
+    "host_menu/host_menu.c",
     "host_menu/host_menu_ui.c",
     "main.c",
     "notify.c",
