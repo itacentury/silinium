@@ -52,10 +52,7 @@ void launcher() {
 
     if (init_game() == 0) {
         printf(T5INFO "Silinium ready.");
-        // Only this popup is limited to MP, notifications work in zombies too.
-        if (isMultiplayer) {
-            notify_loaded();
-        }
+        notify_loaded();
     }
 
     sys_ppu_thread_exit(0);

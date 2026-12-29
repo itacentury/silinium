@@ -21,6 +21,8 @@ Multiplayer and zombies.
 - Patches the script checksums, so a host with a mod can still play with others ([how it works](docs/script-loading.md#what-silinium-does-differently)).
 - Removes the dvar protections (read only, write protected, cheat) and the out-of-memory error in `Hunk_AllocateTempMemoryHigh`, which is used for the replaced files.
 
+Silinium shows a "Silinium loaded" notification through [webMAN MOD](https://github.com/aldostools/webMAN-MOD) once it is ready. While the network isn't up yet it retries for up to 15 seconds; without webMAN only a warning is logged.
+
 ## No voice chat
 Multiplayer and zombies, always on.
 
@@ -141,8 +143,6 @@ When you host a match, every player's variable zoom level (the adjustable zoom o
 The killcam shows you your own playercard when you are the killer, for example in the final killcam. The game hides it on the killer's own console, all other players see it anyway. Silinium sets the dvar `killcam_final` to 1 for this, which was found by [itacentury](https://github.com/itacentury). It also works in matches you don't host. When you host, Silinium sends the dvar to every player who enters the match, so players without Silinium see their own card too; it stays set on their console, usually until they restart the game.
 
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
-
-In multiplayer Silinium also shows a "Silinium loaded" notification through webMAN once it is ready. While the network isn't up yet it retries for up to 15 seconds; without webMAN only a warning is logged. Zombies does not show this one.
 
 ## Anti-Freeze
 In multiplayer the loader blocks what the "Freeze PS3" options of RTM tools send to other consoles ([src/protection/anti_freeze.c](src/protection/anti_freeze.c)). It is always on and not available in zombies.
