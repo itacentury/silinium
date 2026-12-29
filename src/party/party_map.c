@@ -412,7 +412,8 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
 // xblive_wagermatch 0: the HUD shows its wager kill feed next to the normal one, which it
 // only hides with the dvar, and the server scripts show score popups. Private matches
 // only: whether the dvar triggers wager bets or payouts in a public match is unknown,
-// private matches save no stats. Consoles without Silinium still get the scripts' part
+// private matches save no stats. Combat Training saves its own, so it is left out too and
+// may show both kill feeds. Consoles without Silinium still get the scripts' part
 // from the host.
 static bool wagerMatchForced;
 static bool wagerMatchOriginal;
@@ -422,8 +423,8 @@ static char wagerMatchCheckedGametype[64];
 
 static bool wager_match_wanted() {
     const char* gametype = Dvar_GetString("g_gametype");
-    return !Com_IsPublicOnlineGame() && gametype && *gametype &&
-           gametype_is_wager(gametype);
+    return !Com_IsPublicOnlineGame() && !Dvar_GetBool("xblive_basictraining") &&
+           gametype && *gametype && gametype_is_wager(gametype);
 }
 
 static void force_wager_match() {
