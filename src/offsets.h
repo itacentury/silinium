@@ -142,6 +142,10 @@
 #define T5_StringTableRowsOffset 0x8
 #define T5_StringTableCellsOffset 0xC
 #define T5_StringTableCellSize 8
+// mp/gametypesTable.csv: the columns select_game_mode shows (dumped on the console). The wager gametypes have the
+// descriptions of other gametypes there, hlnd and oic also materials that don't exist.
+#define T5_GametypesTableDescriptionColumn 2 // key of a localized string
+#define T5_GametypesTableIconColumn 3 // material name
 // (table, compareColumn, value, valueColumn) the cell of the first row whose compareColumn is value, "" if there is none.
 #define T5_StringTable_Lookup 0x4BED78
 // The UI's gametype list (select_game_mode feeders 0x40FED0 / 0x410A98 / 0x410DD0, validatePrivateMatchGametype).

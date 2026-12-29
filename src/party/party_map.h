@@ -43,6 +43,14 @@
     ((char*)(T5_UiTrainingGametypes + (i) * T5_UiGametypeSize))
 #define UI_TRAINING_GAMETYPE_LOCALIZED2(i) \
     (UI_TRAINING_GAMETYPE_NAME(i) + T5_UiTrainingGametypeLocalized2Offset)
+#define STRING_TABLE_COLUMNS(table) \
+    (*(const int*)((uint32_t)(table) + T5_StringTableColumnsOffset))
+#define STRING_TABLE_ROWS(table) \
+    (*(const int*)((uint32_t)(table) + T5_StringTableRowsOffset))
+#define STRING_TABLE_CELL(table, row, column)                                      \
+    (*(const char**)(*(uint32_t*)((uint32_t)(table) + T5_StringTableCellsOffset) + \
+                     ((row) * STRING_TABLE_COLUMNS(table) + (column)) *            \
+                         T5_StringTableCellSize))
 #define PARTY_MAP_RING_INDEX(party) (*(int*)((party) + T5_PartyMapRingIndexOffset))
 #define PARTY_MAP_RING_ENTRY(party, i) \
     (*(uint8_t*)((party) + T5_PartyMapRingOffset + (i)))
@@ -77,7 +85,9 @@ void party_map_sync(void* uiContext);
 void party_map_clear_sync();
 /**
  * Adds the wager gametypes to the game's gametype list and, in Combat Training, all of
- * that list to the one it uses instead, before select_game_mode opens.
+ * that list to the one it uses instead, before select_game_mode opens. Also corrects the
+ * descriptions and icons the gametypes table has for the wager gametypes, on every open
+ * because the game may load the table again.
  *
  * The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
  * table has right after it. Adds the following indices like UI_LoadGametypes does, in the

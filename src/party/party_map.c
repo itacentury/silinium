@@ -225,7 +225,12 @@ static int find_playlist_with_rotation(int current, const char* map, const char*
     return best;
 }
 
-#define GAMETYPES_TABLE "mp/gametypesTable.csv"
+/** mp/gametypesTable.csv, NULL if it isn't loaded. */
+static void* gametypes_table() {
+    void* table = NULL;
+    StringTable_Find("mp/gametypesTable.csv", &table);
+    return table;
+}
 
 /** A table cell as a number, -1 if it isn't one. */
 static int table_number(const char* cell) {
@@ -244,8 +249,7 @@ static int table_number(const char* cell) {
 
 /** The game's own list stops at maxnum_gametype, the wager gametypes come after it. */
 static bool gametype_is_wager(const char* gametype) {
-    void* table = NULL;
-    StringTable_Find(GAMETYPES_TABLE, &table);
+    void* table = gametypes_table();
     if (!table) {
         return false;
     }
@@ -514,9 +518,51 @@ void party_map_keep_matchmaking_playlist(bool inGame) {
            matchmakingPlaylist);
 }
 
+typedef struct {
+    char name[8];
+    char description[16];
+    char icon[28];
+} WagerGametypeCells;
+
+// Not const and no string literals: the names go to the data segment, the release text
+// segment has no room for them. The table keeps pointers to them. All
+// names were seen loaded on the console, except MENU_GUN_DESC (inferred, unverified).
+static WagerGametypeCells wagerGametypeCells[] = {
+    {"hlnd", "MENU_HLND_DESC", "playlist_sticks_and_stones"},
+    {"oic", "MENU_OIC_DESC", "playlist_one_chamber"},
+    {"gun", "MENU_GUN_DESC", "playlist_gungame"},
+    {"shrp", "MENU_SHRP_DESC", "playlist_sharpshooter"},
+};
+
+/**
+ * Points the description and icon cells of the wager gametypes to the right names. The
+ * game's table has the descriptions of Deathmatch and Demolition there, and materials
+ * that don't exist for Sticks and Stones and One in the Chamber.
+ */
+static void fix_wager_gametype_cells() {
+    void* table = gametypes_table();
+    if (!table || STRING_TABLE_COLUMNS(table) <= T5_GametypesTableIconColumn) {
+        return;
+    }
+    // The table has the wager gametypes in this order.
+    int next = 0;
+    for (int row = 0; row < STRING_TABLE_ROWS(table); row++) {
+        const char* name = STRING_TABLE_CELL(table, row, 0);
+        WagerGametypeCells* cells = &wagerGametypeCells[next];
+        if (!name || strcmp(name, cells->name)) {
+            continue;
+        }
+        STRING_TABLE_CELL(table, row, T5_GametypesTableDescriptionColumn) =
+            cells->description;
+        STRING_TABLE_CELL(table, row, T5_GametypesTableIconColumn) = cells->icon;
+        if (++next == sizeof(wagerGametypeCells) / sizeof(*wagerGametypeCells)) {
+            return;
+        }
+    }
+}
+
 static void add_wager_gametypes() {
-    void* table = NULL;
-    StringTable_Find(GAMETYPES_TABLE, &table);
+    void* table = gametypes_table();
     if (!table) {
         return;
     }
@@ -571,6 +617,7 @@ static void add_training_gametypes() {
 }
 
 void party_map_extend_gametype_list() {
+    fix_wager_gametype_cells();
     add_wager_gametypes();
     if (Dvar_GetBool("xblive_basictraining")) {
         add_training_gametypes();
@@ -607,7 +654,8 @@ static bool dump_wants_name(const char* name, bool localized) {
             return true;
         }
     }
-    return localized && contains_word(name, "mpui_gun");
+    return localized &&
+           (contains_word(name, "mpui_gun") || contains_word(name, "menu_gun"));
 }
 
 /** Prints the matching materials and localized strings of a bucket, returns how many. */
@@ -638,17 +686,12 @@ void party_map_run_gametype_dump() {
     if (step < 0) {
         return;
     }
-    void* table = NULL;
-    StringTable_Find(GAMETYPES_TABLE, &table);
-    int columns =
-        table ? *(const int*)((uint32_t)table + T5_StringTableColumnsOffset) : 0;
-    int rows = table ? *(const int*)((uint32_t)table + T5_StringTableRowsOffset) : 0;
+    void* table = gametypes_table();
+    int columns = table ? STRING_TABLE_COLUMNS(table) : 0;
+    int rows = table ? STRING_TABLE_ROWS(table) : 0;
     if (step < rows) {
-        const uint32_t cells =
-            *(const uint32_t*)((uint32_t)table + T5_StringTableCellsOffset);
         for (int column = 0; column < columns; column++) {
-            const char* cell = *(const char* const*)(cells + (step * columns + column) *
-                                                                 T5_StringTableCellSize);
+            const char* cell = STRING_TABLE_CELL(table, step, column);
             printf(T5INFO "GTDUMP row %i col %i = %.160s", step, column,
                    cell ? cell : "(null)");
         }
