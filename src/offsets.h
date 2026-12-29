@@ -95,7 +95,9 @@
 // (party) 0 unless the party has +0x5718 and +0x5714 set, else the members with a status above 2 (+0x11B0, stride
 // 0x220). Name inferred.
 #define T5_Party_GetMemberCount 0x1E6748
-// Members of a private match take the map and gametype from partystate as strings (Com_SessionModeIs(3) at 0x2003C8).
+// Members of a private match or Combat Training take the map and gametype from partystate as strings
+// (Com_SessionModeIs(3) at 0x2003C8, (5) at 0x2004A8, host side 0x209678 / 0x209778). They look the display name for
+// party_gametype up in their own gametype list (0x42D8F8), a name missing there stays the internal one.
 // In a public online game they ignore them: the host sends the 8 playlist rotation indices of the LobbyParty map ring
 // (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets ui_mapname / ui_gametype from the
 // current one (0x200880 - 0x200A14). The game's own host side is 0x1F0268. Traced statically, names inferred.

@@ -398,8 +398,9 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
         }
     }
     // Unlike host_menu_send_private_party_state not limited to private matches: the host
-    // picked this map / mode on purpose through the host menu. Outside a private match
-    // the members only see it through the rotation ring above.
+    // picked this map / mode on purpose through the host menu. In a public online game
+    // the members only see it through the rotation ring above, in a private match and
+    // Combat Training partystate has both as strings.
     if (lobbyHosted) {
         Party_UpdateState(T5_LobbyParty);
     }
