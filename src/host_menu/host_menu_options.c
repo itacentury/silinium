@@ -18,6 +18,7 @@
 #include "host_menu_internal.h"
 #include "party/keep_host.h"
 #include "party/local_name.h"
+#include "party/party_map.h"
 #include "protection/anti_god_class.h"
 #include "t5.h"
 #include "tools/player_stats.h"
@@ -389,6 +390,8 @@ static void test_status() {
     show_status("Wager mode: players see the old mode in the lobby");
 }
 
+static void dump_gametypes() { party_map_start_gametype_dump(); }
+
 static void open_visuals_menu() { hostMenu.current = HOST_MENU_VISUALS; }
 #endif
 
@@ -593,10 +596,12 @@ int host_menu_ui_init() {
 
 #ifdef SILINIUM_DEBUG
     init_tab(HOST_MENU_DEBUG, "DEBUG");
-    add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               test_status);
     add_option(HOST_MENU_DEBUG, "Visuals", HOST_MENU_TYPE_SUBMENU, 0, 0, 0,
                open_visuals_menu);
+    add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               test_status);
+    add_option(HOST_MENU_DEBUG, "Dump Gametypes", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               dump_gametypes);
 
     hostMenu.title[HOST_MENU_VISUALS] = "VISUALS";
     hostMenu.parent[HOST_MENU_VISUALS] = HOST_MENU_DEBUG;

@@ -225,7 +225,12 @@ static int find_playlist_with_rotation(int current, const char* map, const char*
     return best;
 }
 
-#define GAMETYPES_TABLE "mp/gametypesTable.csv"
+/** mp/gametypesTable.csv, NULL if it isn't loaded. */
+static void* gametypes_table() {
+    void* table = NULL;
+    StringTable_Find("mp/gametypesTable.csv", &table);
+    return table;
+}
 
 /** A table cell as a number, -1 if it isn't one. */
 static int table_number(const char* cell) {
@@ -244,8 +249,7 @@ static int table_number(const char* cell) {
 
 /** The game's own list stops at maxnum_gametype, the wager gametypes come after it. */
 static bool gametype_is_wager(const char* gametype) {
-    void* table = NULL;
-    StringTable_Find(GAMETYPES_TABLE, &table);
+    void* table = gametypes_table();
     if (!table) {
         return false;
     }
@@ -398,8 +402,9 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
         }
     }
     // Unlike host_menu_send_private_party_state not limited to private matches: the host
-    // picked this map / mode on purpose through the host menu. Outside a private match
-    // the members only see it through the rotation ring above.
+    // picked this map / mode on purpose through the host menu. In a public online game
+    // the members only see it through the rotation ring above, in a private match and
+    // Combat Training partystate has both as strings.
     if (lobbyHosted) {
         Party_UpdateState(T5_LobbyParty);
     }
@@ -412,8 +417,9 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
 // xblive_wagermatch 0: the HUD shows its wager kill feed next to the normal one, which it
 // only hides with the dvar, and the server scripts show score popups. Private matches
 // only: whether the dvar triggers wager bets or payouts in a public match is unknown,
-// private matches save no stats. Consoles without Silinium still get the scripts' part
-// from the host.
+// private matches save no stats. Combat Training saves its own, so it is left out too and
+// shows both kill feeds (seen with Gun Game). Consoles without Silinium still get the
+// scripts' part from the host.
 static bool wagerMatchForced;
 static bool wagerMatchOriginal;
 static bool wagerMatchSeenInGame;
@@ -422,8 +428,8 @@ static char wagerMatchCheckedGametype[64];
 
 static bool wager_match_wanted() {
     const char* gametype = Dvar_GetString("g_gametype");
-    return !Com_IsPublicOnlineGame() && gametype && *gametype &&
-           gametype_is_wager(gametype);
+    return !Com_IsPublicOnlineGame() && !Dvar_GetBool("xblive_basictraining") &&
+           gametype && *gametype && gametype_is_wager(gametype);
 }
 
 static void force_wager_match() {
@@ -512,9 +518,51 @@ void party_map_keep_matchmaking_playlist(bool inGame) {
            matchmakingPlaylist);
 }
 
-void party_map_extend_gametype_list() {
-    void* table = NULL;
-    StringTable_Find(GAMETYPES_TABLE, &table);
+typedef struct {
+    char name[8];
+    char description[16];
+    char icon[28];
+} WagerGametypeCells;
+
+// Not const and no string literals: the names go to the data segment, the release text
+// segment has no room for them. The table keeps pointers to them.
+static WagerGametypeCells wagerGametypeCells[] = {
+    {"hlnd", "MENU_HLND_DESC", "playlist_sticks_and_stones"},
+    {"oic", "MENU_OIC_DESC", "playlist_one_chamber"},
+    {"gun", "MENU_GUN_DESC", "playlist_gungame"},
+    {"shrp", "MENU_SHRP_DESC", "playlist_sharpshooter"},
+};
+
+/**
+ * Points the description and icon cells of the wager gametypes to the right names. The
+ * game's table has the descriptions of Deathmatch and Demolition there, and materials
+ * that don't exist for Sticks and Stones and One in the Chamber.
+ */
+static void fix_wager_gametype_cells() {
+    void* table = gametypes_table();
+    if (!table || STRING_TABLE_COLUMNS(table) <= T5_GametypesTableIconColumn) {
+        return;
+    }
+    // The table has the wager gametypes in this order. If a row is missing or in another
+    // order, the remaining ones keep the game's cells.
+    int next = 0;
+    for (int row = 0; row < STRING_TABLE_ROWS(table); row++) {
+        const char* name = STRING_TABLE_CELL(table, row, 0);
+        WagerGametypeCells* cells = &wagerGametypeCells[next];
+        if (!name || strcmp(name, cells->name)) {
+            continue;
+        }
+        STRING_TABLE_CELL(table, row, T5_GametypesTableDescriptionColumn) =
+            cells->description;
+        STRING_TABLE_CELL(table, row, T5_GametypesTableIconColumn) = cells->icon;
+        if (++next == sizeof(wagerGametypeCells) / sizeof(*wagerGametypeCells)) {
+            return;
+        }
+    }
+}
+
+static void add_wager_gametypes() {
+    void* table = gametypes_table();
     if (!table) {
         return;
     }
@@ -538,6 +586,132 @@ void party_map_extend_gametype_list() {
                UI_GAMETYPE_LOCALIZED(count));
     }
 }
+
+static bool training_list_has_gametype(const char* name) {
+    for (int i = 0; i < UI_TRAINING_GAMETYPE_COUNT; i++) {
+        if (!I_stricmp(UI_TRAINING_GAMETYPE_NAME(i), name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Appends the gametypes the Combat Training list lacks, its own keep their index. */
+static void add_training_gametypes() {
+    int countBefore = UI_TRAINING_GAMETYPE_COUNT;
+    for (int i = 0; i < UI_GAMETYPE_COUNT; i++) {
+        int count = UI_TRAINING_GAMETYPE_COUNT;
+        if (count < 0 || count >= T5_UiGametypeMax) {
+            break;
+        }
+        if (training_list_has_gametype(UI_GAMETYPE_NAME(i))) {
+            continue;
+        }
+        memcpy(UI_TRAINING_GAMETYPE_NAME(count), UI_GAMETYPE_NAME(i), T5_UiGametypeSize);
+        memcpy(UI_TRAINING_GAMETYPE_LOCALIZED2(count), UI_GAMETYPE_LOCALIZED(i),
+               T5_UiGametypeLocalizedSize);
+        UI_TRAINING_GAMETYPE_COUNT = count + 1;
+    }
+    printf(T5INFO "Combat Training gametype list: %i -> %i.", countBefore,
+           UI_TRAINING_GAMETYPE_COUNT);
+}
+
+void party_map_extend_gametype_list() {
+    fix_wager_gametype_cells();
+    add_wager_gametypes();
+    if (Dvar_GetBool("xblive_basictraining")) {
+        add_training_gametypes();
+    }
+}
+
+#ifdef SILINIUM_DEBUG
+/** Next step of the running dump: table rows first, then hash buckets. -1 while idle. */
+static volatile int gametypeDumpStep = -1;
+
+void party_map_start_gametype_dump() { gametypeDumpStep = 0; }
+
+/** Case-insensitive, word in lower case. Not strstr, see docs/code-style.md. */
+static bool contains_word(const char* text, const char* word) {
+    for (; *text; text++) {
+        int i = 0;
+        while (word[i] &&
+               (text[i] >= 'A' && text[i] <= 'Z' ? text[i] + 32 : text[i]) == word[i]) {
+            i++;
+        }
+        if (!word[i]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool dump_wants_name(const char* name, bool localized) {
+    static const char* const WORDS[] = {"gametype", "playlist", "wager",   "stick",
+                                        "chamber",  "hlnd",     "oic",     "shrp",
+                                        "sharp",    "gungame",  "gun_game"};
+    for (int i = 0; i < (int)(sizeof(WORDS) / sizeof(*WORDS)); i++) {
+        if (contains_word(name, WORDS[i])) {
+            return true;
+        }
+    }
+    return localized &&
+           (contains_word(name, "mpui_gun") || contains_word(name, "menu_gun"));
+}
+
+/** Prints the matching materials and localized strings of a bucket, returns how many. */
+static int dump_asset_bucket(int bucket) {
+    int printed = 0;
+    uint16_t index = ((const uint16_t*)T5_XAssetHashTable)[bucket];
+    for (int i = 0; index && index < T5_XAssetEntryPoolSize && i < 256; i++) {
+        uint32_t entry = T5_XAssetEntryPool + (uint32_t)index * T5_XAssetEntrySize;
+        uint32_t type = *(const uint32_t*)(entry + T5_XAssetEntryTypeOffset);
+        const char* const* header =
+            *(const char* const* const*)(entry + T5_XAssetEntryHeaderOffset);
+        bool localized = type == T5_AssetTypeLocalize;
+        if (header && (localized || type == T5_AssetTypeMaterial)) {
+            const char* name = localized ? header[1] : header[0];
+            if (name && dump_wants_name(name, localized)) {
+                printf(T5INFO "GTDUMP %s %.64s = %.150s", localized ? "text" : "material",
+                       name, localized && header[0] ? header[0] : "");
+                printed++;
+            }
+        }
+        index = *(const uint16_t*)(entry + T5_XAssetEntryNextHashOffset);
+    }
+    return printed;
+}
+
+void party_map_run_gametype_dump() {
+    int step = gametypeDumpStep;
+    if (step < 0) {
+        return;
+    }
+    void* table = gametypes_table();
+    int columns = table ? STRING_TABLE_COLUMNS(table) : 0;
+    int rows = table ? STRING_TABLE_ROWS(table) : 0;
+    if (step < rows) {
+        for (int column = 0; column < columns; column++) {
+            const char* cell = STRING_TABLE_CELL(table, step, column);
+            printf(T5INFO "GTDUMP row %i col %i = %.160s", step, column,
+                   cell ? cell : "(null)");
+        }
+        gametypeDumpStep = step + 1;
+        return;
+    }
+    int bucket = step - rows;
+    int printed = 0;
+    for (int i = 0; i < 500 && printed < 8 && bucket < T5_XAssetHashTableSize; i++) {
+        printed += dump_asset_bucket(bucket++);
+    }
+    if (bucket < T5_XAssetHashTableSize) {
+        gametypeDumpStep = rows + bucket;
+        return;
+    }
+    gametypeDumpStep = -1;
+    printf(T5INFO "GTDUMP done, %i rows, %i columns, basic training %i.", rows, columns,
+           Dvar_GetBool("xblive_basictraining"));
+}
+#endif
 
 void party_map_sync(void* uiContext) {
     if (!mapSyncMenuCount) {

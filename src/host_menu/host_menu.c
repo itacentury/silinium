@@ -821,6 +821,9 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
             party_map_arm_sync(uiContext, openMenuCount);
         }
         party_map_sync(uiContext);
+#ifdef SILINIUM_DEBUG
+        party_map_run_gametype_dump();
+#endif
         // The script loads run on the main thread too, so the reset can't land inside the
         // mod resolution, and a host load sets sv_running before it compiles.
         // Menu_PaintAll doesn't run during a map load either: the host menu, drawn from

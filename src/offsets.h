@@ -95,10 +95,15 @@
 // (party) 0 unless the party has +0x5718 and +0x5714 set, else the members with a status above 2 (+0x11B0, stride
 // 0x220). Name inferred.
 #define T5_Party_GetMemberCount 0x1E6748
-// Members of a private match take the map and gametype from partystate as strings (Com_SessionModeIs(3) at 0x2003C8).
-// In a public online game they ignore them: the host sends the 8 playlist rotation indices of the LobbyParty map ring
-// (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets ui_mapname / ui_gametype from the
-// current one (0x200880 - 0x200A14). The game's own host side is 0x1F0268. Traced statically, names inferred.
+// Members of a private match or Combat Training take the map and gametype from partystate as strings
+// (Com_SessionModeIs(3) at 0x2003C8, (5) at 0x2004A8, host side 0x209678 / 0x209778). Host and members look the
+// display name for party_gametype up in a list of their own (0x42D8F8), a name missing there stays the internal one: in
+// Combat Training T5_UiTrainingGametypes, else a list (count 0x187501C) that 0x46B730 fills from
+// maps/mp/gametypes/_gametypes.txt, not T5_UiGametypes.
+// In a public online game the members ignore the strings: the host sends the 8 playlist rotation indices of the
+// LobbyParty map ring (Party_SendPartyState at 0x2098FC), a member pushes them into its own ring and sets
+// ui_mapname / ui_gametype from the current one (0x200880 - 0x200A14). The game's own host side is 0x1F0268.
+// Traced statically, names inferred.
 // The playlist number goes along: the host writes the playlist dvar as a byte before the ring (0x2098EC), the member
 // sets its own playlist from it (0x200828 - 0x200838) before it resolves the ring, so a rotation index of another
 // playlist works once the host switched to it. NetMsg_go (0x1F4E68) applies playlist and rotation index again at the
@@ -133,13 +138,22 @@
 // (name, StringTable** out) DB_FindXAssetHeader for a stringtable (type 0x27). StringTable: +4 column count, +8 row
 // count, +0xC cells of 8 bytes (+0 string), row by row.
 #define T5_StringTable_Find 0x4BEE30
+#define T5_StringTableColumnsOffset 0x4
+#define T5_StringTableRowsOffset 0x8
+#define T5_StringTableCellsOffset 0xC
+#define T5_StringTableCellSize 8
+// mp/gametypesTable.csv: the columns select_game_mode shows (dumped on the console). The wager gametypes have the
+// descriptions of other gametypes there, hlnd and oic also materials that don't exist.
+#define T5_GametypesTableDescriptionColumn 2 // key of a localized string
+#define T5_GametypesTableIconColumn 3 // material name
 // (table, compareColumn, value, valueColumn) the cell of the first row whose compareColumn is value, "" if there is none.
 #define T5_StringTable_Lookup 0x4BED78
 // The UI's gametype list (select_game_mode feeders 0x40FED0 / 0x410A98 / 0x410DD0, validatePrivateMatchGametype).
-// UI_AssetCache (0x416398) fills it from mp/gametypesTable.csv: count = the maxnum_gametype row, entry i = the row whose
-// column 4 is i (column 0 name, column 1 localized name, column 5 "YES" = splitscreen). maxnum_gametype is 8, the
-// wager gametypes follow in the table with the indices 8 - 11 (hlnd, oic, gun, shrp; seen on the console). The basic
-// training list follows at 0x18782A8, so 32 entries fit. Traced statically, unverified.
+// UI_LoadGametypes (0x416398, name inferred) fills it from mp/gametypesTable.csv: count = the maxnum_gametype row,
+// entry i = the row whose column 4 is i (column 0 name, column 1 localized name, column 5 "YES" = splitscreen).
+// maxnum_gametype is 8, the wager gametypes follow in the table with the indices 8 - 11 (hlnd, oic, gun, shrp; seen on
+// the console). Entries added after the game's own show up and can be played (seen on the console). The Combat Training
+// list follows at 0x18782A8, so 32 entries fit (traced statically, unverified).
 #define T5_UiGametypeCount 0x1877824
 #define T5_UiGametypes 0x1877828
 #define T5_UiGametypeSize 0x50
@@ -148,6 +162,14 @@
 #define T5_UiGametypeLocalizedOffset 0xC
 #define T5_UiGametypeLocalizedSize 32
 #define T5_UiGametypeSplitscreenOffset 0x4C
+// The list select_game_mode shows in Combat Training instead (Com_SessionModeIs(5): count 0x4106BC, text 0x40F2A0,
+// selection 0x40D9B8, which sets ui_preview to the name). UI_LoadGametypes fills it from the rows after
+// maxnum_basictraining_gametype. Same entries as above, plus the localized name again at +0x2C (read at 0x4352B8). It
+// clears 0xA00 bytes, so 32 entries fit here too (traced statically, unverified). Added entries work here as well (seen
+// on the console with 14).
+#define T5_UiTrainingGametypeCount 0x18782A8
+#define T5_UiTrainingGametypes 0x18782AC
+#define T5_UiTrainingGametypeLocalized2Offset 0x2C
 #define T5_Party_BanName 0x1E7338 // (name), adds to the ban list at LobbyParty + 0x53CC (16 x 0x24) that party joins check
                                   // (0x1E7830 at 0x2134CC), skipped for party id 1 (GameParty). One
                                   // list for both parties, cleared by the party reset 0x1F98B0
@@ -655,7 +677,8 @@
 #define T5_XAssetEntryTypeOffset 0x0
 #define T5_XAssetEntryHeaderOffset 0x4
 #define T5_XAssetEntryNextHashOffset 0xA
-#define T5_AssetTypeMaterial 6
+#define T5_AssetTypeMaterial 6 // Material: +0 name
+#define T5_AssetTypeLocalize 0x19 // LocalizeEntry: +0 value (read at 0x3FD4A8), +4 key (from the IW engine)
 // (const dvar_t* dvar, DvarValue value), value by value in r4/r5. Dvar_ValueToString is likely per bo1-re. A string
 // dvar (type 7, 0x4C4758) returns va("%s", value.string): a garbage pointer there crashed a host in strlen, reached
 // from a menu expression function (0x49E280, dvarInt inferred from its code) via 0x4C4880 (a tail call,

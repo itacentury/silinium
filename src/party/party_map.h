@@ -38,6 +38,19 @@
 #define UI_GAMETYPE_LOCALIZED(i) ((char*)(UI_GAMETYPE(i) + T5_UiGametypeLocalizedOffset))
 #define UI_GAMETYPE_SPLITSCREEN(i) \
     (*(int*)(UI_GAMETYPE(i) + T5_UiGametypeSplitscreenOffset))
+#define UI_TRAINING_GAMETYPE_COUNT (*(int*)T5_UiTrainingGametypeCount)
+#define UI_TRAINING_GAMETYPE_NAME(i) \
+    ((char*)(T5_UiTrainingGametypes + (i) * T5_UiGametypeSize))
+#define UI_TRAINING_GAMETYPE_LOCALIZED2(i) \
+    (UI_TRAINING_GAMETYPE_NAME(i) + T5_UiTrainingGametypeLocalized2Offset)
+#define STRING_TABLE_COLUMNS(table) \
+    (*(const int*)((uint32_t)(table) + T5_StringTableColumnsOffset))
+#define STRING_TABLE_ROWS(table) \
+    (*(const int*)((uint32_t)(table) + T5_StringTableRowsOffset))
+#define STRING_TABLE_CELL(table, row, column)                                      \
+    (*(const char**)(*(uint32_t*)((uint32_t)(table) + T5_StringTableCellsOffset) + \
+                     ((row) * STRING_TABLE_COLUMNS(table) + (column)) *            \
+                         T5_StringTableCellSize))
 #define PARTY_MAP_RING_INDEX(party) (*(int*)((party) + T5_PartyMapRingIndexOffset))
 #define PARTY_MAP_RING_ENTRY(party, i) \
     (*(uint8_t*)((party) + T5_PartyMapRingOffset + (i)))
@@ -71,14 +84,35 @@ void party_map_arm_sync(void* uiContext, int openMenuCountBefore);
 void party_map_sync(void* uiContext);
 void party_map_clear_sync();
 /**
- * Adds the wager gametypes to the game's gametype list, before select_game_mode opens.
+ * Adds the wager gametypes to the game's gametype list and, in Combat Training, all of
+ * that list to the one it uses instead, before select_game_mode opens. Also corrects the
+ * descriptions and icons the gametypes table has for the wager gametypes, on every open
+ * because the game may load the table again.
  *
  * The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
- * table has right after it. Adds the following indices like UI_AssetCache does, in the
- * table's order: the menu looks description and icon up by list index. UI_AssetCache may
- * load the list again, so this runs before every open.
+ * table has right after it. Adds the following indices like UI_LoadGametypes does, in the
+ * table's order. UI_LoadGametypes may load the lists again, so this runs before every
+ * open. Until it does, the lists stay extended for the game's own menus too. The Combat
+ * Training list is not shortened again when the menu closes: whether the menu still reads
+ * it to apply the choice is unknown. The entries added to it don't have their table index
+ * there, the menu shows the right descriptions and icons anyway (seen on the console; how
+ * it looks them up is unknown).
  */
 void party_map_extend_gametype_list();
+#ifdef SILINIUM_DEBUG
+/**
+ * Debug builds only: logs the gametypes table and the loaded materials and localized
+ * strings that match a gametype, to see what select_game_mode shows. Only reads, but
+ * without the game's lock on the assets: a zone unloaded at that moment could make it
+ * read freed memory.
+ */
+void party_map_start_gametype_dump();
+/**
+ * Logs the next part of a started dump. Every frame in the lobby, on the main thread: a
+ * dump started in a match waits until the return to the lobby.
+ */
+void party_map_run_gametype_dump();
+#endif
 /**
  * Keeps the session offered in its playlist after a playlist switch. Every frame.
  *
