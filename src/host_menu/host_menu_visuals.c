@@ -21,10 +21,10 @@
  * before they had their own options: everything that is drawn, the team colors, and that
  * nothing is drawn for dead players or while the local player is dead. Unverified: the
  * options on their own and combined, 480p and 576p, the planes, the d-pad icons at
- * deployed killstreaks and markers, the HUD icon of the flash grenade, that
- * ui_friendlyfire reaches clients other than the host, the eye height without a model,
- * that tomahawks on the ground are left out, and which killstreak a delivery belongs to
- * (with DELIVERY_RADIUS a guess).
+ * deployed killstreaks and markers, the warning of RC-XDs and its radius, the HUD icon of
+ * the flash grenade, that ui_friendlyfire reaches clients other than the host, the eye
+ * height without a model, that tomahawks on the ground are left out, and which killstreak
+ * a delivery belongs to (with DELIVERY_RADIUS a guess).
  */
 
 #ifdef SILINIUM_DEBUG
@@ -127,6 +127,11 @@
 // PC _weaponobjects.gsc. The host can change them.
 #define CLAYMORE_RADIUS 192.0f
 #define CLAYMORE_HALF_ANGLE 70.0f
+/**
+ * Of the RC-XD's explosion: the PC _rcbomb.gsc sets it, not the weapon. Its damage falls
+ * from 350 to 25.
+ */
+#define RC_XD_RADIUS 256.0f
 
 #define CLIENT_NAME_SIZE 0x20
 /** More than any snapshot holds, against a wrong count. */
@@ -636,10 +641,10 @@ static float draw_weapon_dpad_icon(int weapon, ScreenPoint top, float scale) {
                    : 0;
 }
 
-static float draw_dpad_icon(DpadIcon icon, ScreenPoint top) {
+static float draw_dpad_icon(DpadIcon icon, ScreenPoint top, float scale) {
     int weapon = find_weapon(dpadIconWeapons[icon].name, dpadIconWeapons[icon].weapon);
     dpadIconWeapons[icon].weapon = weapon;
-    return draw_weapon_dpad_icon(weapon, top, 1);
+    return draw_weapon_dpad_icon(weapon, top, scale);
 }
 
 static void draw_visual_weapon(int cent) {
@@ -881,6 +886,38 @@ static bool is_friendly_fire_on() {
     return type && (*type == '1' || *type == '3');
 }
 
+/** The icon of a killstreak's vehicle, DPAD_ICON_COUNT for another one. */
+static DpadIcon vehicle_icon(int vehicleDef) {
+    for (int i = 0; i < sizeof(vehicleIcons) / sizeof(*vehicleIcons); i++) {
+        if (strcmp(VEHICLE_NAME(vehicleDef), vehicleIcons[i].vehicle) == 0) {
+            return vehicleIcons[i].icon;
+        }
+    }
+    return DPAD_ICON_COUNT;
+}
+
+/** 0 without one. */
+static int entity_vehicle_def(int cent) {
+    int index = CENTITY_VEHICLE(cent);
+    return index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
+}
+
+static bool is_rc_xd(int cent) {
+    int vehicleDef =
+        CENTITY_TYPE(cent) == T5_EntityTypeVehicle ? entity_vehicle_def(cent) : 0;
+    return vehicleDef && vehicle_icon(vehicleDef) == DPAD_ICON_RC_XD;
+}
+
+/**
+ * is_threat for an RC-XD. The viewer's own one doesn't count: the warning would cover the
+ * view while they steer it.
+ */
+static bool is_rc_xd_threat(int cent) {
+    bool harmless = entity_side(cent) == SIDE_FRIENDLY &&
+                    (is_own_entity(cent) || !is_friendly_fire_on());
+    return !harmless && body_distance(CENTITY_ORIGIN(cent)) <= RC_XD_RADIUS;
+}
+
 /**
  * Whether the viewer is in the range of an explosive that can hurt them: their own ones
  * can as well, those of their team only with friendly fire. Claymores and C4 of their
@@ -888,8 +925,13 @@ static bool is_friendly_fire_on() {
  * nothing is a threat, so explosives look like other equipment.
  */
 static bool is_threat(int cent) {
-    if (!hostMenu.visuals.explosiveWarnings ||
-        CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
+    if (!hostMenu.visuals.explosiveWarnings) {
+        return false;
+    }
+    if (is_rc_xd(cent)) {
+        return is_rc_xd_threat(cent);
+    }
+    if (CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
         return false;
     }
     int weapon = CENTITY_WEAPON(cent);
@@ -995,7 +1037,7 @@ static void draw_dpad_entity(int cent, DpadIcon icon, const char* name) {
     if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
-    float iconHeight = draw_dpad_icon(icon, point);
+    float iconHeight = draw_dpad_icon(icon, point, 1);
     if (iconHeight > 0) {
         draw_icon_distance(cent, point, iconHeight);
     } else {
@@ -1030,22 +1072,6 @@ static void draw_weapon_entity(int cent) {
     }
     int variant = weapon_variant(weapon);
     draw_named_entity(cent, variant ? WEAPON_VARIANT_NAME(variant) : 0);
-}
-
-/** The icon of a killstreak's vehicle, DPAD_ICON_COUNT for another one. */
-static DpadIcon vehicle_icon(int vehicleDef) {
-    for (int i = 0; i < sizeof(vehicleIcons) / sizeof(*vehicleIcons); i++) {
-        if (strcmp(VEHICLE_NAME(vehicleDef), vehicleIcons[i].vehicle) == 0) {
-            return vehicleIcons[i].icon;
-        }
-    }
-    return DPAD_ICON_COUNT;
-}
-
-/** 0 without one. */
-static int entity_vehicle_def(int cent) {
-    int index = CENTITY_VEHICLE(cent);
-    return index < VEHICLE_DEF_COUNT ? VEHICLE_DEF(index) : 0;
 }
 
 static bool is_delivery_helicopter(int cent) {
@@ -1186,17 +1212,26 @@ static bool flies_on_its_own(DpadIcon vehicleIcon) {
 static void draw_vehicle(int cent) {
     int vehicleDef = entity_vehicle_def(cent);
     DpadIcon dpadIcon = vehicleDef ? vehicle_icon(vehicleDef) : DPAD_ICON_COUNT;
+    if (is_own_entity(cent) && !flies_on_its_own(dpadIcon)) {
+        return;
+    }
+    bool threat = is_threat(cent);
+    if (threat && !is_in_view(CENTITY_ORIGIN(cent))) {
+        draw_threat_arrow(cent);
+        return;
+    }
     ScreenPoint point;
-    if ((is_own_entity(cent) && !flies_on_its_own(dpadIcon)) ||
-        !world_to_screen(CENTITY_ORIGIN(cent), &point)) {
+    if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
         return;
     }
     if (is_delivery_helicopter(cent)) {
         dpadIcon = helicopter_icon(cent);
     }
-    float iconHeight = dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point) : 0;
+    float scale = threat ? THREAT_SCALE : 1;
+    float iconHeight =
+        dpadIcon != DPAD_ICON_COUNT ? draw_dpad_icon(dpadIcon, point, scale) : 0;
     if (iconHeight <= 0) {
-        iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, 1);
+        iconHeight = draw_weapon_icon(CENTITY_WEAPON(cent), point, scale);
     }
     if (iconHeight <= 0 && vehicleDef) {
         void* icon = VEHICLE_COMPASS_ICON(vehicleDef);
@@ -1415,7 +1450,8 @@ static void draw_entity_visuals(int cent) {
         return;
     }
     draw_equipment(cent);
-    if (hostMenu.visuals.deployedKillstreaks) {
+    // An RC-XD that is a threat is shown without the option.
+    if (hostMenu.visuals.deployedKillstreaks || is_threat(cent)) {
         draw_deployed_killstreak(cent);
     }
 }
