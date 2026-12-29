@@ -76,14 +76,15 @@ void party_map_arm_sync(void* uiContext, int openMenuCountBefore);
 void party_map_sync(void* uiContext);
 void party_map_clear_sync();
 /**
- * Adds the wager gametypes to the game's gametype list and all of that list to the one
- * of Combat Training, before select_game_mode opens.
+ * Adds the wager gametypes to the game's gametype list and, in Combat Training, all of
+ * that list to the one it uses instead, before select_game_mode opens.
  *
  * The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
  * table has right after it. Adds the following indices like UI_AssetCache does, in the
  * table's order: the menu looks description and icon up by list index. UI_AssetCache may
- * load the lists again, so this runs before every open. The Combat Training list is only
- * read there, so it is extended in every mode.
+ * load the lists again, so this runs before every open. Until it does, the lists stay
+ * extended for the game's own menus too. The Combat Training list is not shortened again
+ * when the menu closes: whether the menu still reads it to apply the choice is unknown.
  */
 void party_map_extend_gametype_list();
 /**

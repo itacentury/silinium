@@ -568,7 +568,9 @@ static void add_training_gametypes() {
 
 void party_map_extend_gametype_list() {
     add_wager_gametypes();
-    add_training_gametypes();
+    if (Dvar_GetBool("xblive_basictraining")) {
+        add_training_gametypes();
+    }
 }
 
 void party_map_sync(void* uiContext) {
