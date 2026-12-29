@@ -55,30 +55,22 @@ static void set_local_user_name(int controller, const char* name, bool guest) {
 /**
  * The overlay bar shows party_hostname. The game only takes it from the host's member
  * slot on party events (0x20114C), not during a match. In someone else's lobby it holds
- * that host's name and stays. MP only, the dvar setter isn't located in zombies.
+ * that host's name and stays.
  */
 static void update_host_name(const char* oldName, const char* name) {
-    if (!isMultiplayer) {
-        return;
-    }
     const char* hostName = Dvar_GetString("party_hostname");
     if (hostName && (Dvar_GetBool("sv_running") || strcmp(hostName, oldName) == 0)) {
         Dvar_SetStringByName("party_hostname", name);
     }
 }
 
-/**
- * Guests get the name with the game's suffix, whether they joined before or after. In
- * zombies only the first player is renamed: what tells a guest's party slot apart isn't
- * located there.
- */
+/** Guests get the name with the game's suffix, whether they joined before or after. */
 static void rename_local_users(const char* newName) {
     int lobbyParty = t5o(LobbyParty);
     int gameParty = t5o(GameParty);
     bool lobbyChanged = false;
     bool gameChanged = false;
-    int localClients = isMultiplayer ? MAX_LOCAL_CLIENTS : 1;
-    for (int i = 0; i < localClients; i++) {
+    for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
@@ -87,7 +79,7 @@ static void rename_local_users(const char* newName) {
         snprintf(oldName, sizeof(oldName), "%s", LOCAL_USER_NAME(i));
         char name[T5_LocalUserNameSize];
         if (guest) {
-            // Like the game does when a guest signs in (0x68D5E8).
+            // Like the game does when a guest signs in (0x68D5E8, 0x605188 in ZM).
             snprintf(name, sizeof(name), "%.13s(%i)", newName, i + 1);
         } else {
             snprintf(name, sizeof(name), "%s", newName);

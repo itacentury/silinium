@@ -1300,6 +1300,7 @@ static void init_host_menu_offsets() {
     t5ni(Dvar_GetBool);
     t5ni(Dvar_GetString);
     t5ni(Dvar_SetInt);
+    t5ni(Dvar_SetStringByName);
     t5ni(R_TextHeight);
     t5ni(R_TextWidth);
     t5ni(SL_GetString);
@@ -1327,7 +1328,6 @@ static void init_mp_host_menu_offsets() {
     t5nmi(UI_UpdateKeyboard);
     t5nmi(ClanTag_Format);
     t5nmi(RankIcon_Lookup);
-    t5nmi(Dvar_SetStringByName);
     t5nmi(CL_ControllerIndexFromClientNum);
     t5nmi(GamerProfile_UpdateDvarsFromProfile);
     t5nmi(GamerProfile_UpdateProfileFromDvars);

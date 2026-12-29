@@ -346,6 +346,7 @@
 // (name, value): an unknown name registers a new string dvar with the value (Dvar_RegisterNew 0x4C9B98, type 7, flags
 // 0x4000, at 0x4CF2D8).
 #define T5_Dvar_SetStringByName 0x4CF170
+#define T5_Dvar_SetStringByName_ZM 0x45BF70
 #define T5_Dvar_SetInt 0x4CB970 // (dvar, value), formats "%i" and sets it; NetMsg_go sets playlist with it (0x1F5338)
 #define T5_Dvar_SetInt_ZM 0x459348
 #define T5_KeyboardInvalidChars_Patch 0x3FF264 // character check passed, original: bne cr1 (0x40860048)
@@ -513,7 +514,7 @@
 // "name", the party copies it into the local member when it's added (0x207BD0). A guest gets the state and the name of
 // the first user that has a name and isn't a guest, cut to 13 characters, with "(<controller + 1>)" behind it (0x68D5E8).
 #define T5_LocalUsers 0x2000A10
-#define T5_LocalUsers_ZM 0x1C33E88 // same stride and name offset (static, unverified), only the first user is renamed
+#define T5_LocalUsers_ZM 0x1C33E88 // same stride and name offset (static, unverified)
 #define T5_LocalUserSize 0x48
 #define T5_LocalUserNameOffset 0x4
 #define T5_LocalUserNameSize 0x24 // next field at +0x28
