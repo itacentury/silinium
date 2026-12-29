@@ -877,10 +877,12 @@ static bool is_friendly_fire_on() {
 /**
  * Whether the viewer is in the range of an explosive that can hurt them: their own ones
  * can as well, those of their team only with friendly fire. Claymores and C4 of their
- * side don't count, next to them the warning would never end.
+ * side don't count, next to them the warning would never end. Without the warnings
+ * nothing is a threat, so explosives look like other equipment.
  */
 static bool is_threat(int cent) {
-    if (CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
+    if (!hostMenu.visuals.explosiveWarnings ||
+        CENTITY_TYPE(cent) != T5_EntityTypeMissile) {
         return false;
     }
     int weapon = CENTITY_WEAPON(cent);
@@ -1283,15 +1285,29 @@ static void draw_explosive_range(int cent) {
     }
 }
 
+/** Planted equipment, grenades and projectiles. A threat is shown without its option. */
+static void draw_missile(int cent) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    if (visuals->explosiveRanges) {
+        draw_explosive_range(cent);
+    }
+    bool threat = is_threat(cent);
+    if (threat && !is_in_view(CENTITY_ORIGIN(cent))) {
+        draw_threat_arrow(cent);
+        return;
+    }
+    bool shown = is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON)
+                     ? visuals->deployedKillstreaks
+                     : visuals->equipment;
+    if (threat || shown) {
+        draw_weapon_entity(cent);
+    }
+}
+
 static void draw_equipment(int cent) {
     if (CENTITY_TYPE(cent) == T5_EntityTypeMissile) {
-        draw_explosive_range(cent);
-        if (is_threat(cent) && !is_in_view(CENTITY_ORIGIN(cent))) {
-            draw_threat_arrow(cent);
-            return;
-        }
-        draw_weapon_entity(cent);
-    } else if (is_tactical_insertion(cent)) {
+        draw_missile(cent);
+    } else if (hostMenu.visuals.equipment && is_tactical_insertion(cent)) {
         draw_dpad_entity(cent, DPAD_ICON_TACTICAL_INSERTION, "Tac Insert");
     }
 }
@@ -1379,7 +1395,9 @@ static void draw_entity_visuals(int cent) {
         return;
     }
     draw_equipment(cent);
-    draw_deployed_killstreak(cent);
+    if (hostMenu.visuals.deployedKillstreaks) {
+        draw_deployed_killstreak(cent);
+    }
 }
 
 /** False while the player has no match to draw. */
@@ -1443,7 +1461,8 @@ static void draw_visuals(int localClientNum) {
     if ((!visuals->enemies && !visuals->teammates) || !set_viewer(localClientNum)) {
         return;
     }
-    // Also while the player is dead, a marker is only there for a few seconds.
+    // Also while the player is dead or the killstreaks are off, a marker is only there
+    // for a few seconds.
     track_deliveries();
     if (VIEWER_HEALTH <= 0) {
         return;

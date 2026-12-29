@@ -610,6 +610,10 @@ int host_menu_ui_init() {
     add_visual_option("Snap Lines", &hostMenu.visuals.snapLines);
     add_visual_option("Off-Screen Arrows", &hostMenu.visuals.arrows);
     add_visual_option("Weapons", &hostMenu.visuals.weapons);
+    add_visual_option("Equipment", &hostMenu.visuals.equipment);
+    add_visual_option("Explosive Ranges", &hostMenu.visuals.explosiveRanges);
+    add_visual_option("Explosive Warnings", &hostMenu.visuals.explosiveWarnings);
+    add_visual_option("Deployed Killstreaks", &hostMenu.visuals.deployedKillstreaks);
 #endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;

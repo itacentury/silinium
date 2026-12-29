@@ -77,6 +77,12 @@ typedef struct HostMenuVisuals {
     bool snapLines;
     bool arrows;  ///< to players outside the view
     bool weapons;
+
+    // Of everything else.
+    bool equipment;          ///< also grenades and projectiles
+    bool explosiveRanges;    ///< of claymores and C4
+    bool explosiveWarnings;  ///< of either side, see is_threat
+    bool deployedKillstreaks;
 } HostMenuVisuals;
 #endif
 
