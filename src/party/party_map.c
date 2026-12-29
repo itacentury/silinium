@@ -551,10 +551,11 @@ static bool training_list_has_gametype(const char* name) {
 
 /** Appends the gametypes the Combat Training list lacks, its own keep their index. */
 static void add_training_gametypes() {
+    int countBefore = UI_TRAINING_GAMETYPE_COUNT;
     for (int i = 0; i < UI_GAMETYPE_COUNT; i++) {
         int count = UI_TRAINING_GAMETYPE_COUNT;
         if (count < 0 || count >= T5_UiGametypeMax) {
-            return;
+            break;
         }
         if (training_list_has_gametype(UI_GAMETYPE_NAME(i))) {
             continue;
@@ -564,6 +565,8 @@ static void add_training_gametypes() {
                T5_UiGametypeLocalizedSize);
         UI_TRAINING_GAMETYPE_COUNT = count + 1;
     }
+    printf(T5INFO "Combat Training gametype list: %i -> %i.", countBefore,
+           UI_TRAINING_GAMETYPE_COUNT);
 }
 
 void party_map_extend_gametype_list() {
