@@ -525,8 +525,7 @@ typedef struct {
 } WagerGametypeCells;
 
 // Not const and no string literals: the names go to the data segment, the release text
-// segment has no room for them. The table keeps pointers to them. All
-// names were seen loaded on the console, except MENU_GUN_DESC (inferred, unverified).
+// segment has no room for them. The table keeps pointers to them.
 static WagerGametypeCells wagerGametypeCells[] = {
     {"hlnd", "MENU_HLND_DESC", "playlist_sticks_and_stones"},
     {"oic", "MENU_OIC_DESC", "playlist_one_chamber"},

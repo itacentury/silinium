@@ -91,12 +91,12 @@ void party_map_clear_sync();
  *
  * The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
  * table has right after it. Adds the following indices like UI_LoadGametypes does, in the
- * table's order: the menu looks description and icon up by list index. UI_LoadGametypes
- * may load the lists again, so this runs before every open. Until it does, the lists stay
- * extended for the game's own menus too. The Combat Training list is not shortened again
- * when the menu closes: whether the menu still reads it to apply the choice is unknown.
- * The entries added to it don't have their table index there, so the menu may show no
- * description and icon for them or those of another gametype (unverified).
+ * table's order. UI_LoadGametypes may load the lists again, so this runs before every
+ * open. Until it does, the lists stay extended for the game's own menus too. The Combat
+ * Training list is not shortened again when the menu closes: whether the menu still reads
+ * it to apply the choice is unknown. The entries added to it don't have their table index
+ * there, the menu shows the right descriptions and icons anyway (seen on the console; how
+ * it looks them up is unknown).
  */
 void party_map_extend_gametype_list();
 #ifdef SILINIUM_DEBUG
