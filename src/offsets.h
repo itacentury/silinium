@@ -1049,7 +1049,8 @@
 // inferred): picks the viewmodel and its animation from the predicted playerState, the only cgame code that reads
 // weapAnim. An animation only starts when weapAnim differs from the last one played. cg_nopredict and the killcam fill
 // the predicted playerState from the snapshots (0x1361C8, called by 0x136D00) and so miss what changes within one
-// server frame. The first 4 instructions (mfcr, lis, stdu, ori) are not PC-relative. Static, unverified.
+// server frame. The first 4 instructions (mfcr, lis, stdu, ori) are not PC-relative. Works on a console, the
+// names are inferred.
 #define T5_CG_RunViewmodelAnims 0x19D120
 #define T5_CgPredictedPsOffset 0x3EF9C // cg_t.predictedPlayerState
 #define T5_SnapPsOffset 0x10 // snapshot_t.ps, 0x1361C8 copies 0x26F4 bytes from it

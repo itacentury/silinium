@@ -11,9 +11,10 @@
  * takes the whole player from the snapshots, which feels like input lag. Here only the
  * viewmodel animation does, everything else stays predicted.
  *
- * The animation trails the input by the ping plus up to one server frame. The view weapon
- * code (0x194780) still reads the predicted playerState. During a weapon switch the old
- * model may therefore briefly get the new weapon's position (this effect is unverified).
+ * The animation trails the input by the ping plus up to one server frame. Weapon switches
+ * look slightly janky on a console, which is accepted. The likely cause (unconfirmed):
+ * the view weapon code (0x194780) still reads the predicted playerState, so the old model
+ * briefly gets the new weapon's position.
  *
  * Client side, only the console running the plugin sees it.
  */
