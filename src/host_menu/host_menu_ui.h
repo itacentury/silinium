@@ -34,7 +34,8 @@ typedef enum HostMenuId {
     /** mod folders to switch to, a modal over HOST_MENU_SETTINGS */
     HOST_MENU_MOD_LIST = 8,
 #ifdef SILINIUM_DEBUG
-    HOST_MENU_DEBUG,  ///< test options, debug builds only
+    HOST_MENU_DEBUG,    ///< test options, debug builds only
+    HOST_MENU_VISUALS,  ///< submenu of HOST_MENU_DEBUG
 #endif
     HOST_MENU_MAX_MENUS  ///< number of menus, keep last
 } HostMenuId;

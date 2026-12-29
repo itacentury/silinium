@@ -4,7 +4,7 @@
  *
  * Text, value, toggle and submenu arrow, the selection bar, toggle animations, the
  * fade-in of rows the resizing panel uncovers and the scroll window that keeps the cursor
- * on the middle row of a long list. Shared by the tab pages, the Load Stats list, the
+ * on the middle row of a long list. Shared by the tab pages, the submenus, the
  * player list and the modals.
  */
 

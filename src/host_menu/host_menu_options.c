@@ -388,6 +388,8 @@ static void reset_name() { hostMenu.resetNamePending = true; }
 static void test_status() {
     show_status("Wager mode: players see the old mode in the lobby");
 }
+
+static void open_visuals_menu() { hostMenu.current = HOST_MENU_VISUALS; }
 #endif
 
 /** Both options are lobby only, so these show the picks for the next match. */
@@ -478,6 +480,12 @@ static void init_tab(HostMenuId m, const char* label) {
     hostMenu.title[m] = label;
     hostMenu.parent[m] = -1;
 }
+
+#ifdef SILINIUM_DEBUG
+static void add_visual_option(const char* text, bool* value) {
+    add_option(HOST_MENU_VISUALS, text, HOST_MENU_TYPE_BOOL, value, 0, 0, nothing);
+}
+#endif
 
 int host_menu_ui_init() {
     sys_lwmutex_attribute_t attr;
@@ -587,10 +595,13 @@ int host_menu_ui_init() {
     init_tab(HOST_MENU_DEBUG, "DEBUG");
     add_option(HOST_MENU_DEBUG, "Test Status", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                test_status);
-    add_option(HOST_MENU_DEBUG, "Enemy Visuals", HOST_MENU_TYPE_BOOL,
-               &hostMenu.visuals.enemies, 0, 0, nothing);
-    add_option(HOST_MENU_DEBUG, "Teammate Visuals", HOST_MENU_TYPE_BOOL,
-               &hostMenu.visuals.teammates, 0, 0, nothing);
+    add_option(HOST_MENU_DEBUG, "Visuals", HOST_MENU_TYPE_SUBMENU, 0, 0, 0,
+               open_visuals_menu);
+
+    hostMenu.title[HOST_MENU_VISUALS] = "VISUALS";
+    hostMenu.parent[HOST_MENU_VISUALS] = HOST_MENU_DEBUG;
+    add_visual_option("Enemies", &hostMenu.visuals.enemies);
+    add_visual_option("Teammates", &hostMenu.visuals.teammates);
 #endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
