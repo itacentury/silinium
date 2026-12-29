@@ -163,11 +163,10 @@ static uint32_t hiddenPadButtons[CELL_PAD_MAX_PORT_NUM];
 /**
  * The stick button that sprints in the player's button layout, 0 outside of a match. It
  * is R3 in Lefty, where L3 is melee. In split screen the first player's layout counts for
- * both, which port belongs to whom isn't known here. MP only, the bindings aren't located
- * in zombies.
+ * both, which port belongs to whom isn't known here.
  */
 static uint16_t sprint_button() {
-    if (!isMultiplayer || !host_menu_in_game()) {
+    if (!host_menu_in_game()) {
         return 0;
     }
     // The keys and the pad bits of L3 and R3 both follow each other.

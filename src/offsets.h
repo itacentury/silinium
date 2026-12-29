@@ -234,8 +234,9 @@
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
 #define T5_PadGetData_ZM 0x7DB9D8
 // Bindings of the first local client: pointer to the command text or 0, one entry per key number. Traced statically from
-// unbind (0x1C3598) and unbindall (0x1C32E0), which index 0xD19798 + client * 0x1128 + 0x12C + key * 0x10. MP-only.
+// unbind (0x1C3598) and unbindall (0x1C32E0), which index 0xD19798 + client * 0x1128 + 0x12C + key * 0x10.
 #define T5_KeyBindings 0xD198C4
+#define T5_KeyBindings_ZM 0xB4EB78 // unbindall (0x1758B8) indexes 0xB4EA4C the same way, the key numbers match MP
 #define T5_KeyBindingSize 0x10
 #define T5_KeyLeftStick 16 // BUTTON_LSTICK in the game's key names, BUTTON_RSTICK is 17
 #define T5_VM_Notify 0x5CD370
@@ -251,7 +252,9 @@
 // clients. The backend runs it behind them on the whole buffer (0x797B48); the lobby's menus are drawn there too. Called
 // once per frame (0x1DCAEC, 0x1DCDF4). Traced statically, name inferred.
 #define T5_SCR_DrawFullScreen 0x1DC4B0
+#define T5_SCR_DrawFullScreen_ZM 0x179798 // command list 0x68F508, called after the views (0x17A11C, 0x17A27C); unverified
 #define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in a split screen match
+#define T5_CL_GetLocalClientActiveCount_ZM 0x17E500 // same code as MP
 #define T5_ClientCommand 0x2D6140
 #define T5_ClientCommand_ZM 0x26CFF8
 #define T5_ClientEndFrame 0x2BE130

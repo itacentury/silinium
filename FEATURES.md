@@ -127,7 +127,7 @@ Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is contr
 | SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
 | PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. |
 
-The PATCHES tab is not available in zombies. While the menu is open in a match, the sprint button is blocked too, and in split screen the menu isn't drawn over the whole screen.
+The PATCHES tab is not available in zombies.
 
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.

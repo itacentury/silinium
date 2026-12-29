@@ -62,7 +62,7 @@
 #define PARTY_BAN_NAME(i)                                      \
     ((const char*)(t5o(LobbyParty) + t5o(PartyBanListOffset) + \
                    (i) * T5_PartyBanEntrySize))
-#define KEY_BINDING(key) (*(const char**)(T5_KeyBindings + (key) * T5_KeyBindingSize))
+#define KEY_BINDING(key) (*(const char**)(t5o(KeyBindings) + (key) * T5_KeyBindingSize))
 #define UI_OPEN_MENU_COUNT(uiContext) \
     (*(int*)((char*)(uiContext) + T5_UiOpenMenuCountOffset))
 #define UI_MENU_STACK_ENTRY(uiContext, i) \

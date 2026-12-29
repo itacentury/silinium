@@ -1021,16 +1021,19 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
         host_menu_ui_draw_visuals(localClientNum);
 #endif
     }
+    if (!host_menu_available()) {
+        return;
+    }
     // In split screen this runs once per player and draws only in that player's part of
     // the screen, which is too low for the panel.
-    if (isMultiplayer && CL_GetLocalClientActiveCount() > 1) {
+    if (CL_GetLocalClientActiveCount() > 1) {
         fullScreenDrawPending = true;
-    } else if (host_menu_available()) {
+    } else {
         host_menu_ui_draw();
     }
 }
 
-/** Draws the menu once over the whole screen, after the views of all players (MP). */
+/** Draws the menu once over the whole screen, after the views of all players. */
 void SCR_DrawFullScreen_Hook(int localClientNum, int view) {
     SCR_DrawFullScreen_Trampoline(localClientNum, view);
     if (fullScreenDrawPending) {
@@ -1275,6 +1278,7 @@ static void init_host_menu_offsets() {
     t5ni(Party_BanName);
     t5ni(Party_IsBanned);
     t5ni(Sys_IsMainThread);
+    t5ni(CL_GetLocalClientActiveCount);
     if (!isMultiplayer) {
         // Hooked in MP, only called in zombies.
         t5ni(VM_Notify);
@@ -1293,7 +1297,6 @@ static void init_mp_host_menu_offsets() {
     t5nmi(GamerProfile_UpdateProfileFromDvars);
     t5nmi(CG_GameMessage);
     t5nmi(SL_ConvertToString);
-    t5nmi(CL_GetLocalClientActiveCount);
     t5nmi(Scr_Notify);
     t5nmi(FindEntityId);
 }
@@ -1301,6 +1304,7 @@ static void init_mp_host_menu_offsets() {
 static int init_host_menu_hooks() {
     t5nhi(PadGetData);
     t5nhi(Menu_PaintAll);
+    t5nhi(SCR_DrawFullScreen);
 
     int res;
     if ((res = cs_hook_install(PadGetData, CS_HOOK_TYPE_IMPORT)) < 0) {
@@ -1309,19 +1313,18 @@ static int init_host_menu_hooks() {
     if ((res = cs_hook_install(Menu_PaintAll, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
+    if ((res = cs_hook_install(SCR_DrawFullScreen, CS_HOOK_TYPE_CTR)) < 0) {
+        return res;
+    }
     return client_command_init();
 }
 
 static int init_mp_host_menu_hooks() {
     t5nmhi(VM_Notify);
-    t5nmhi(SCR_DrawFullScreen);
     t5nmhi(ClientEndFrame);
     t5nmhi(ClanName_Sanitize);
 
     int res;
-    if ((res = cs_hook_install(SCR_DrawFullScreen, CS_HOOK_TYPE_CTR)) < 0) {
-        return res;
-    }
     if ((res = cs_hook_install(VM_Notify, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
