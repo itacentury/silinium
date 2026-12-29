@@ -127,8 +127,8 @@ LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 PAGE_SIZE = 0x10000
 MAX_MODULE_PAGES = 7
 # What the module takes now; more only warns, so a change doesn't take another page unnoticed. If
-# the page is worth it, raise this.
-EXPECTED_PAGES = {"debug": 5, "release": 4}
+# the page is worth it, raise this. Snipers Wallbang Any Wall took the third text page in release.
+EXPECTED_PAGES = {"debug": 5, "release": 5}
 PT_LOAD = 1
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 SCETOOL_ARGS = (
