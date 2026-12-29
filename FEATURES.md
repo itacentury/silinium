@@ -112,7 +112,7 @@ Save, Load and Delete Stats and Change Mod show their result as a PS3 notificati
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.
 
-In a private or offline match with a wager gametype, every console with Silinium sets `xblive_wagermatch 1` for the match, also as a member of someone else's match, and restores the previous value afterwards (also when the load is aborted). Without it the HUD shows the wager kill feed next to the normal one and the scripts show score popups; consoles without Silinium only get the scripts' part from the host. Public matches are left alone, because it is unknown whether the dvar triggers wager bets or payouts there.
+In a private or offline match with a wager gametype, every console with Silinium sets `xblive_wagermatch 1` for the match, also as a member of someone else's match, and restores the previous value afterwards (also when the load is aborted). Without it the HUD shows the wager kill feed next to the normal one and the scripts show score popups; consoles without Silinium only get the scripts' part from the host. Public matches are left alone, because it is unknown whether the dvar triggers wager bets or payouts there. Combat Training is left alone as well, because it saves its own stats; wager gametypes may show both kill feeds there.
 
 The loader always lifts the restrictions on class names and the clan tag: their keyboards skip the character, profanity and "3arc"/"COD" checks, and the clan tag keeps color codes (`^1`…). The only character dropped from the clan tag is `%`, because other consoles may print the tag as a format string.
 
