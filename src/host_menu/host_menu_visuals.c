@@ -1239,7 +1239,7 @@ static void draw_vehicle(int cent) {
             draw_named_entity(cent, VEHICLE_NAME(vehicleDef));
             return;
         }
-        iconHeight = WEAPON_ICON_HEIGHT;
+        iconHeight = WEAPON_ICON_HEIGHT * scale;
         draw_shader(point.x - iconHeight / 2, point.y, iconHeight, iconHeight, white,
                     icon);
     }
