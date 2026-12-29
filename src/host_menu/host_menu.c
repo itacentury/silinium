@@ -917,6 +917,9 @@ static void run_map_selects(void* uiContext) {
         party_map_arm_sync(uiContext, openMenuCount);
     }
     party_map_sync(uiContext);
+#ifdef SILINIUM_DEBUG
+    party_map_run_gametype_dump();
+#endif
 }
 
 /**
