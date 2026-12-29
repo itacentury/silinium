@@ -17,6 +17,7 @@
 #include "protection/anti_freeze.h"
 #include "protection/client_command.h"
 #include "string.h"
+#include "system/region_lock.h"
 #include "system/video_record.h"
 #include "system/voice_chat.h"
 #include "utils.h"
@@ -337,9 +338,10 @@ int init_boot() {
         return -1;
     }
 
-    // Both removals only patch eboot code and import stubs, so they need neither the
+    // The removals only patch eboot code and import stubs, so they need neither the
     // launcher's wait for the modules nor resolved imports. Running them here, before the
-    // game's main, keeps them ahead of the voice init and the cellRec load on every boot.
+    // game's main, keeps them ahead of the voice init, the cellRec load and the setup of
+    // the protocol version on every boot.
     int err;
     if ((err = voice_chat_remove()) < 0) {
         printf(T5ERROR "Voice chat removal failed (0x%08X), it may be partially applied.",
@@ -350,6 +352,10 @@ int init_boot() {
         printf(T5ERROR
                "Video recording removal failed (0x%08X), it may be partially applied.",
                err);
+    }
+    // ZM only, MP uses the same protocol version for all title IDs.
+    if (!isMultiplayer && (err = region_lock_remove()) < 0) {
+        printf(T5ERROR "Region lock removal failed (0x%08X).", err);
     }
     return 0;
 }
@@ -392,6 +398,11 @@ int init_game() {
     if ((err = apply_patches()) < 0) {
         printf(T5ERROR "Patches failed (0x%08X).", err);
         return -3;
+    }
+
+    // The game's main has set it by now. 0x440, or 0xC40 if the region lock is still on.
+    if (!isMultiplayer) {
+        printf(T5INFO "Protocol version 0x%X.", *(volatile int*)T5_NetProtocol_ZM);
     }
 
     // The loader keeps running if any of these fail.

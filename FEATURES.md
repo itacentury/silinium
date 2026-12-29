@@ -8,6 +8,7 @@ Everything Silinium does, by area. Installing and writing a mod are described in
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)
 - [No video recording module](#no-video-recording-module)
+- [No region lock for the German version](#no-region-lock-for-the-german-version)
 - [GSC functions](#gsc-functions)
 - [Host menu](#host-menu)
 - [Host menu in zombies](#host-menu-in-zombies)
@@ -35,6 +36,13 @@ Multiplayer only, always on.
 
 - The game no longer loads its video recording library at boot (the `recordvid` console command), which takes as much memory as the voice library. Recording does not seem to be reachable in the game anyway.
 - Like the voice library, only takes effect if Silinium loads before the game loads it; otherwise the log says that video recording stays loaded.
+
+## No region lock for the German version
+Zombies only, always on.
+
+- The German version (BLES01033) can find, join and host zombies games with all other versions. The game gives it its own protocol version, so it otherwise only finds other German consoles. In multiplayer the versions are not separated. Not verified on the console yet; if the German game scripts differ from the others, joining may still fail while the map loads.
+- A German console without Silinium keeps the separate protocol version, so a German console with Silinium no longer finds it. Both need Silinium to play together.
+- Nothing changes for the other versions, they don't need Silinium to play with a German console that has it.
 
 ## GSC functions
 Functions the scripts of a mod can call. How to add your own is described by iMCSx in [Calling C functions](docs/script-loading.md#calling-c-functions).
