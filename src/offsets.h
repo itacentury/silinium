@@ -1034,7 +1034,8 @@
 #define T5_Bullet_FirePenetrate 0x2B83F8
 // (weapDef, surfaceType) -> float depth from the table 0xBD0908 (penetrateType * 31 floats), 0 for surface type 0,
 // which the trace also sets for surfaces with the flag 0x100 (likely nopenetrate). The client's drawn bullets call it too.
-// Hits on players are looked up as well, as type 7 (flesh) if the trace returns no surface flags (not tested on a console).
+// Hits on players are looked up as well, as type 7 (flesh) if the trace returns no surface flags. Only that boosted shots
+// pass through players is confirmed on the console, not the type.
 #define T5_BG_GetPenetrationDepth 0xA8A28
 // lis / lfs pairs in Bullet_FirePenetrate that load 100.0f (0x8F8C20) as the depth of surfaces with the flag 0x4 (meaning
 // unknown), replacing the looked-up one: for the front and the back side of a wall.

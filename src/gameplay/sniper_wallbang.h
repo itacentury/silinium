@@ -7,11 +7,10 @@
  *        with full damage.
  *
  * Players count as a surface too, so a shot also passes through them with full damage and
- * can hit several enemies in a line (not tested on a console).
+ * can hit several enemies in a line.
  *
- * Applies to the host's team, in modes without teams to every player (not tested on a
- * console). The shooter's console still draws the bullet with the normal walls, only the
- * damage changes.
+ * Applies to the host's team, in modes without teams to every player. The shooter's
+ * console still draws the bullet with the normal walls, only the damage changes.
  */
 
 #include <stdbool.h>
