@@ -190,6 +190,9 @@ static void force_host() {
         {T5_LocalOnlyLobby_Patch_ZM, 0x419A0090, PPC_NOP},
         {T5_LocalOnlyLobbyText_Patch_ZM, 0x40FEFE94,
          PPC_B(T5_LocalOnlyLobbyText_Patch_ZM, T5_LocalOnlyLobbyText_Target_ZM)},
+        {T5_TooFewPlayers_Patch_ZM, 0x4082F948,
+         PPC_B(T5_TooFewPlayers_Patch_ZM, T5_TooFewPlayers_Target_ZM)},
+        {T5_AloneInLobby_Patch_ZM, 0x39800001, 0x39800000},
     };
     const InstructionPatch* patches = isMultiplayer ? mpPatches : zmPatches;
     int count = isMultiplayer ? sizeof(mpPatches) / sizeof(*mpPatches)

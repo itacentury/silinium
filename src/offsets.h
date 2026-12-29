@@ -267,6 +267,14 @@
 #define T5_LocalOnlyLobby_Patch_ZM 0x51C3F0 // original: beq cr6 (0x419A0090)
 #define T5_LocalOnlyLobbyText_Patch_ZM 0x500C60 // original: bne+ cr7 (0x40FEFE94)
 #define T5_LocalOnlyLobbyText_Target_ZM 0x500AF4 // the text for party_minplayers minus the member count
+// Zombies only: in SV_WakeServer the server ends an online or LAN match with EXE_TOOFEWPLAYERS once all players are
+// connected and exactly one client is left. The branch skips that for any other count. Static analysis, unverified.
+#define T5_TooFewPlayers_Patch_ZM 0x4CD948 // original: bne (0x4082F948)
+#define T5_TooFewPlayers_Target_ZM 0x4CD290
+// The result "alone" of the menu function aloneinlobbyignoresplitscreen (0x43B5E8). The start button of a private or
+// system link lobby then opens a popup that asks for a non local player instead of running xpartygo (read in the PC
+// version's menus). Static analysis, unverified.
+#define T5_AloneInLobby_Patch_ZM 0x43B790 // original: li r12, 1 (0x39800001)
 // In NetMsg_ready (0x5210E0), where the host turns the "<party id>ready <0/1>" of a member into the value for its ready
 // byte. li r24, 1 instead takes every member as ready. Static analysis, unverified.
 #define T5_NetMsgReady_Patch_ZM 0x52120C // original: srwi r24, r28, 31 (0x57980FFE)
