@@ -555,6 +555,8 @@
 #define T5_Stats_Prestige 0x20946DD
 #define T5_Stats_Rank 0x20946E1 // little endian, rank id (level - 1), what the menus show
 #define T5_StatsSize 0x9968
+#define T5_StatsSize_ZM 0x400 // static, unverified
+#define T5_StatsDataOffset 0x28 // same in ZM
 // The DDL data starts at T5_Stats_Base + 0x28, the layout is in data/mp/stats_ddl.txt
 // in bo1-re. itemstats: 256 items of 671 bits from bit 4, the first 3 bits of an item
 // are isproversionunlocked (then new, purchased), bits packed from the lowest one.
@@ -702,6 +704,15 @@
 #define T5_MaxConfigstrings_ZM 0xC4D
 // ZM's CG_ServerCommand is 0x12AEB8. Its "d" is a list of "<hex index> <hex length> <text>". Long ones come in pieces ("x",
 // "y", "z"), so a server command there can't be shortened without breaking the lengths.
+#define T5_BigConfigstring 0xCF7FD0 // char[T5_BigConfigstringSize], where "x", "y" and "z" put a long "d" together
+#define T5_BigConfigstring_ZM 0x16EB148
+#define T5_BigConfigstringSize 0x4000
+// Limits of ZM server commands, from the code that handles them (static, unverified)
+#define T5_CgMaxClients_ZM 4 // "?"
+#define T5_MaxGentities_ZM 0x400 // "="
+#define T5_LeaderboardCount_ZM 33 // "7", ids at 0x8492E0
+#define T5_LeaderboardMaxValues_ZM 10 // "7", int array on the stack of 0x601630
+#define T5_DvarPtr_com_maxclients_ZM 0x1210B08 // "^"
 // (localClientNum?, msg_t* msg), OOB handler for "v" (0x1E1780), "vt" (0x1E04E8) and "relay", called by
 // CL_ConnectionlessPacket (0x1CC320) at 0x1CC3C0 with the packet tokenized in T5_CmdArgsSlot. "relay <n>" uses
 // strtol(argv1) unchecked as party member index (party + 0x1210 + n * 0x220, then 0x1E13C8 reads

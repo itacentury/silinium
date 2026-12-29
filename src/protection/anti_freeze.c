@@ -25,7 +25,11 @@
  *   dynamic entity lists with both numbers without a check and writes to the entry. The
  *   position and direction after them reach the physics unchecked too.
  * - "d <index> <value>" (server command): the configstring index is only checked with a
- *   Com_Error above 0xAC1.
+ *   Com_Error above 0xAC1. A long one comes in pieces, "x" starts it, "y" goes on and "z"
+ *   ends and runs it (0x1A6F00), too much text is a Com_Error as well.
+ * - "N <changes>" (server command): 0x6A1E20 writes to the stats buffer at a position
+ *   from the command without a check, and overflows its stack with a bad length digit.
+ *   Like the ones below for zombies, found by going through the code, no known attack.
  * - r_stereo3DMode 1: a host can set any dvar of a client, with "v <name> <value> ..."
  *   (server command, setclientdvar), the dvar configstrings and the systeminfo of the
  *   gamestate. This one draws the second eye 750 lines further down (0x7906A0,
@@ -58,9 +62,16 @@
  *   got there is unknown. Such a value is read as "" and logged with the dvar's name.
  *   Code that reads the value directly isn't covered.
  *
- * Zombies has the same code and gaps (static, addresses in offsets.h), with one
- * difference: its server commands can hold text with a length in front ("d") or be a
- * piece of such a text ("x", "y", "z"), so icons in them are masked instead of cut out.
+ * Zombies has the same code and gaps (static, addresses in offsets.h), with these
+ * differences in the server commands:
+ * - Text can have its length in front ("d") or be a piece of such a text ("x", "y",
+ *   "z"), so icons are masked instead of cut out.
+ * - More of them use a number unchecked: "3" (clears configstrings), "?" (clears a
+ *   clientinfo, 0x12D7C8), "=" (entity, 0x12C44C) and "7" (leaderboard and its values,
+ *   0x601630). "^" (client, 0x53A348) ends the match with a Com_Error.
+ *
+ * All other server commands of both games check their numbers, use none as an index or
+ * only look them up in a list. What a valid configstring can hold wasn't looked at.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -711,22 +722,71 @@ static bool af_configstring_list_ok(const char* p) {
 /** Arguments the game splits "d" and its pieces into, the last one takes the rest. */
 #define AF_CONFIGSTRING_TOKENS (isMultiplayer ? 3 : 2)
 
+/** "d <index> <value>" in MP, "d <list>" in zombies. */
+static bool af_configstring_ok(const char* cmd) {
+    Cmd_TokenizeStringWithLimit(cmd, AF_CONFIGSTRING_TOKENS);
+    // Compared unsigned by the game, a negative index is too big as well.
+    bool ok = isMultiplayer ? (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings
+                            : af_configstring_list_ok(af_cmd_argv(1));
+    Cmd_EndTokenizedString();
+    return ok;
+}
+
 /**
- * "d <index> <value>" is run inside CL_CGameNeedsServerCommand, before it returns. The
+ * "y" and "z" append their last argument to the text "x" started, "z" then runs the
+ * whole. Too much text is a Com_Error. "x" always starts a "d" and cuts what is too long,
+ * without an "x" the text could be any command, "z" itself included.
+ */
+static bool af_configstring_piece_ok(const char* cmd, bool last) {
+    char* text = (char*)t5o(BigConfigstring);
+    size_t length = strlen(text);
+
+    Cmd_TokenizeStringWithLimit(cmd, AF_CONFIGSTRING_TOKENS);
+    const char* piece = af_cmd_argv(AF_CONFIGSTRING_TOKENS - 1);
+    size_t pieceLength = strlen(piece);
+    bool ok = length + pieceLength < T5_BigConfigstringSize - 1;
+    if (ok && last) {
+        memcpy(text + length, piece, pieceLength + 1);
+    }
+    // Before the whole is split, like the game: the arguments share a buffer.
+    Cmd_EndTokenizedString();
+
+    if (ok && last) {
+        ok = text[0] == 'd' && af_configstring_ok(text);
+        // The game appends the piece itself.
+        text[length] = 0;
+    }
+    return ok;
+}
+
+/** Zombies only, "3 <first> <count>" clears configstrings without checking either. */
+static bool af_configstring_clear_ok(const char* cmd) {
+    Cmd_TokenizeStringWithLimit(cmd, 3);
+    int first = af_cmd_arg_number(1);
+    int count = af_cmd_arg_number(2);
+    Cmd_EndTokenizedString();
+    return count <= 0 || (first >= 0 && first < T5_MaxConfigstrings_ZM &&
+                          count <= T5_MaxConfigstrings_ZM - first);
+}
+
+/**
+ * The commands that are run inside CL_CGameNeedsServerCommand, before it returns. The
  * game's own tokenizer calls, in the same order as the game, so argv is what it sees.
  * The game switches on argv(0)[0] alone, so "dxyz" is handled as "d" too.
  */
-static bool af_configstring_ok(const char* cmd) {
-    bool ok = true;
+static bool af_client_command_ok(const char* cmd) {
     Cmd_TokenizeString(cmd);
-    if (af_cmd_argv(0)[0] == 'd') {
-        Cmd_EndTokenizedString();
-        Cmd_TokenizeStringWithLimit(cmd, AF_CONFIGSTRING_TOKENS);
-        // Compared unsigned by the game, a negative index is too big as well.
-        ok = isMultiplayer ? (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings
-                           : af_configstring_list_ok(af_cmd_argv(1));
-    }
+    char command = af_cmd_argv(0)[0];
     Cmd_EndTokenizedString();
+
+    bool ok = true;
+    if (command == 'd') {
+        ok = af_configstring_ok(cmd);
+    } else if (command == 'y' || command == 'z') {
+        ok = af_configstring_piece_ok(cmd, command == 'z');
+    } else if (command == '3' && !isMultiplayer) {
+        ok = af_configstring_clear_ok(cmd);
+    }
 
     if (!ok) {
         af_report("a server command with an invalid configstring");
@@ -799,6 +859,89 @@ static bool af_dyn_ent_ok() {
     return false;
 }
 
+/** Value of an upper case hex digit, -1 for any other character. */
+static int af_hex_digit(char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    return c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+/** Characters in front of the data in "N": 4 for the position, 1 for the length. */
+#define AF_STATS_HEADER 5
+
+/**
+ * "N <changes>" writes into the stats buffer of the player. A change is the position (4
+ * hex digits), the number of bytes - 1 (1 hex digit) and 2 digits per byte. The game
+ * checks neither the position nor the digits, and a length digit above 'F' overflows its
+ * stack buffers. The digits of the data are masked, any character is safe there.
+ */
+static bool af_stats_ok() {
+    if (af_cmd_argv(0)[0] != 'N') {
+        return true;
+    }
+
+    const char* p = af_cmd_argv(1);
+    int remaining = (int)strlen(p);
+    // The game ignores a change that is cut off, but not its length digit.
+    while (remaining >= AF_STATS_HEADER) {
+        int position = 0;
+        for (int i = 0; i < AF_STATS_HEADER; i++) {
+            int digit = af_hex_digit(p[i]);
+            if (digit < 0) {
+                af_report("a server command with invalid stats");
+                return false;
+            }
+            position = position << 4 | digit;
+        }
+        int length = (position & 0xF) + 1;
+        position >>= 4;
+        if (T5_StatsDataOffset + position + length > t5o(StatsSize)) {
+            af_report("a server command with invalid stats");
+            return false;
+        }
+        p += AF_STATS_HEADER + 2 * length;
+        remaining -= AF_STATS_HEADER + 2 * length;
+    }
+    return true;
+}
+
+/**
+ * Commands of CG_ServerCommand that only zombies has, or that mean something else in MP.
+ * The limits are from the client's code, not from captured commands.
+ */
+static bool af_zm_index_ok() {
+    if (isMultiplayer) {
+        return true;
+    }
+
+    bool ok = true;
+    uint32_t index = (uint32_t)af_cmd_arg_number(1);
+    switch (af_cmd_argv(0)[0]) {
+        case '?':  // clears the client's clientinfo
+            ok = index < T5_CgMaxClients_ZM;
+            break;
+        case '=':  // writes to the entity
+            ok = index < T5_MaxGentities_ZM;
+            break;
+        case '7':  // leaderboard and its values, which are copied to the stack
+            ok = index < T5_LeaderboardCount_ZM &&
+                 af_args_argc((int)Sys_GetValue(T5_CmdArgsSlot)) - 2 <=
+                     T5_LeaderboardMaxValues_ZM;
+            break;
+        case '^':  // Com_Error for a client that doesn't exist
+            ok = (uint32_t)af_cmd_arg_number(2) <
+                 (uint32_t)(*(dvar_s**)T5_DvarPtr_com_maxclients_ZM)->current.integer;
+            break;
+        default:
+            break;
+    }
+    if (!ok) {
+        af_report("a server command with an invalid index");
+    }
+    return ok;
+}
+
 int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber) {
     int clc = *(int*)t5o(ClientConnection);
     bool checked = false;
@@ -820,7 +963,7 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
             }
 
             // 0 makes CG_ExecuteNewServerCommands go on with the next command.
-            if (!af_configstring_ok(cmd)) {
+            if (!af_client_command_ok(cmd)) {
                 *(int*)(clc + t5o(LastExecutedServerCommandOffset)) = serverCommandNumber;
                 return 0;
             }
@@ -831,7 +974,8 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
     int res = CL_CGameNeedsServerCommand_Trampoline(localClientNum, serverCommandNumber);
     // On 1 the command is still tokenized for CG_ServerCommand. Returning 0 instead, the
     // caller doesn't end it, so end it here. The game already set the last executed one.
-    if (checked && res && !(af_weapon_ok() && af_dyn_ent_ok())) {
+    if (checked && res &&
+        !(af_weapon_ok() && af_dyn_ent_ok() && af_stats_ok() && af_zm_index_ok())) {
         Cmd_EndTokenizedString();
         return 0;
     }
