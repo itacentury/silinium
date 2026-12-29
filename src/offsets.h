@@ -991,8 +991,9 @@
 #define T5_ScorePingOffset 0x0
 // Region lock removal, ZM only. The boot function 0x372E68 (called from main at 0x37A34C) looks up the title ID in the
 // table at 0xA36808 (stride 0x14), sets the protocol version to 0x440 and then to 0xC40 if the entry's flag (+0x10) is
-// set, which only BLES01033 has. Read by the session search (0x611DEC), the hosted session (0x613328, 0x6135E4),
-// NetMsg_joinParty (0x51F35C) and SV_DirectConnect (0x4C0CA4). MP doesn't read the flag. Name inferred.
+// set, which only BLES01033 has. Read by, among others, the session search (0x611DEC), the hosted session
+// (0x613328, 0x6135E4), NetMsg_joinParty (0x51F35C) and SV_DirectConnect (0x4C0CA4). MP doesn't read the flag. Name
+// inferred.
 #define T5_NetProtocol_ZM 0xA5BEC8
 #define T5_NetProtocol_GermanValue_ZM 0x37313C // li r8,0xC40
 // Voice chat and video recording removal. Call chains, the other flag writers, why recording looks unreachable and

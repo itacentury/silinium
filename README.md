@@ -12,7 +12,7 @@ It is a fork of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader) by iMCSx.
 
 ## Features
 * [Mod loader](FEATURES.md#mod-loader): replaces game scripts with the files of a mod and patches their checksums, and shows a notification once Silinium is loaded (MP and ZM).
-* [No region lock](FEATURES.md#no-region-lock-for-the-german-version): lets the German version (BLES01033) play zombies with all other versions.
+* [No region lock](FEATURES.md#no-region-lock-for-the-german-version): lets the German version (BLES01033) play zombies with all other versions (not yet tested on console).
 * [GSC functions](FEATURES.md#gsc-functions): `setmemory` and `callkeyboard` for the scripts of a mod.
 * [Host menu](FEATURES.md#host-menu): host options, patches, account tools and player management (MP; ZM with [fewer options](FEATURES.md#host-menu-in-zombies)).
 * [Always on in multiplayer](FEATURES.md#always-on-in-multiplayer): host protections, the wager HUD fix (`xblive_wagermatch`), no restrictions on class names and the clan tag, variable zoom, no forfeit when all opponents leave, your own playercard in the killcam and friends menu fix.

@@ -60,7 +60,7 @@ void get_or_create_mod_path(char* path);
 void hooks_reload_mod_path();
 int apply_patches();
 /**
- * Detects MP/ZM and removes voice chat and video recording.
+ * Detects MP/ZM and removes voice chat, video recording (MP) and the region lock (ZM).
  *
  * Runs in module_start, before the game's main.
  *

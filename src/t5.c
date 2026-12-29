@@ -400,7 +400,9 @@ int init_game() {
         return -3;
     }
 
-    // The game's main has set it by now. 0x440, or 0xC40 if the region lock is still on.
+    // 0x440, or 0xC40 if the region lock is still on. The launcher only waits for the
+    // modules; that the game's main has set it by now is unverified. 0xFFFFFFFF, its
+    // initial value, means this ran too early.
     if (!isMultiplayer) {
         printf(T5INFO "Protocol version 0x%X.", *(volatile int*)T5_NetProtocol_ZM);
     }
