@@ -261,6 +261,12 @@
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
 #define T5_ForceHost_Patch_ZM 0x51BFEC // original: beq cr1 (0x4186FBF0), in 0x51B978
+// Zombies only: a public lobby whose members are all local players never starts, whatever party_minplayers says. The
+// host's lobby frame compares the member count with the local ones (0x4FF4D8), and the lobby's status text (0x5006C0)
+// then always asks for 1 more player. Static analysis, unverified.
+#define T5_LocalOnlyLobby_Patch_ZM 0x51C3F0 // original: beq cr6 (0x419A0090)
+#define T5_LocalOnlyLobbyText_Patch_ZM 0x500C60 // original: bne+ cr7 (0x40FEFE94)
+#define T5_LocalOnlyLobbyText_Target_ZM 0x500AF4 // the text for party_minplayers minus the member count
 // In NetMsg_ready (0x5210E0), where the host turns the "<party id>ready <0/1>" of a member into the value for its ready
 // byte. li r24, 1 instead takes every member as ready. Static analysis, unverified.
 #define T5_NetMsgReady_Patch_ZM 0x52120C // original: srwi r24, r28, 31 (0x57980FFE)
