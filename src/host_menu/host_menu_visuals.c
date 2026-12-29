@@ -534,16 +534,12 @@ static void draw_earned_killstreaks(const PlayerKillstreaks* killstreaks, float 
 }
 
 /**
- * On top of the box, so it follows a crouching or prone player.
+ * The name with the distance, one SMALL_TEXT_PX high.
  *
  * @param head position of the head, NULL without a model
  */
-static void draw_visual_name(int clientNum, const float* origin, const float* head) {
-    float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
-    ScreenPoint point;
-    if (!world_to_screen_above(origin, height, &point)) {
-        return;
-    }
+static void draw_visual_name(int clientNum, const float* origin, const float* head,
+                             float centerX, float top) {
     // Eye to eye: measured to the feet, a player right in front would be 1.5 m away.
     float eyes[3] = {origin[0], origin[1], origin[2] + EYE_HEIGHT};
     char distance[16];
@@ -552,11 +548,32 @@ static void draw_visual_name(int clientNum, const float* origin, const float* he
     char name[CLIENT_NAME_SIZE];
     strip_color_codes(VIEWER_CLIENT_NAME(clientNum), CLIENT_NAME_SIZE, name,
                       sizeof(name));
-    const PlayerKillstreaks* killstreaks = killstreaks_of(clientNum);
     char text[CLIENT_NAME_SIZE + 24];
     snprintf(text, sizeof(text), "%s [%s]", name, distance);
-    float top = point.y - SMALL_TEXT_PX;
-    draw_visual_label(text, point.x, top, white);
+    draw_visual_label(text, centerX, top, white);
+}
+
+/**
+ * The name and the earned killstreaks above it, on top of the box, so they follow a
+ * crouching or prone player.
+ *
+ * @param head position of the head, NULL without a model
+ */
+static void draw_above_player(int clientNum, const float* origin, const float* head) {
+    const HostMenuVisuals* visuals = &hostMenu.visuals;
+    float height = head ? head[2] + HEAD_TOP_OFFSET - origin[2] : NAME_HEIGHT;
+    ScreenPoint point;
+    if ((!visuals->names && !visuals->earnedKillstreaks) ||
+        !world_to_screen_above(origin, height, &point)) {
+        return;
+    }
+    float top = point.y;
+    if (visuals->names) {
+        top -= SMALL_TEXT_PX;
+        draw_visual_name(clientNum, origin, head, point.x, top);
+    }
+    const PlayerKillstreaks* killstreaks =
+        visuals->earnedKillstreaks ? killstreaks_of(clientNum) : 0;
     if (killstreaks) {
         draw_earned_killstreaks(killstreaks, point.x, top);
     }
@@ -764,25 +781,34 @@ static void draw_player_visuals(int clientNum, const unsigned int* tags) {
     void* dobj = Com_GetClientDObj(clientNum, viewer.localClientNum);
     float head[3];
     bool hasHead = dobj && CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_HEAD], head);
-    if (!teammate && hasHead) {
+    // The name, bones and weapon don't have the color, so they save its traces.
+    bool colored =
+        visuals->boxes || visuals->viewDirection || visuals->snapLines || visuals->arrows;
+    if (colored && !teammate && hasHead) {
         float chest[3];
         bool hasChest = CG_DObjGetWorldTagPos(cent, dobj, tags[BONE_SPINE], chest);
         color = enemy_sight_color(clientNum, head, hasChest ? chest : 0);
     }
-    if (dobj) {
+    if (visuals->bones && dobj) {
         draw_visual_bones(cent, dobj, tags);
     }
-    if (hasHead) {
+    if (visuals->boxes && hasHead) {
         draw_visual_box(origin, head[2], color);
+    }
+    if (visuals->viewDirection && hasHead) {
         draw_visual_view(clientNum, head, color);
     }
     float body[3] = {origin[0], origin[1], origin[2] + NAME_HEIGHT / 2};
-    if (!is_in_view(body)) {
+    if (visuals->arrows && !is_in_view(body)) {
         draw_direction_arrow(body, POINTER_SIZE, color);
     }
-    draw_visual_snap_line(origin, color);
-    draw_visual_weapon(cent);
-    draw_visual_name(clientNum, origin, hasHead ? head : 0);
+    if (visuals->snapLines) {
+        draw_visual_snap_line(origin, color);
+    }
+    if (visuals->weapons) {
+        draw_visual_weapon(cent);
+    }
+    draw_above_player(clientNum, origin, hasHead ? head : 0);
 }
 
 /**

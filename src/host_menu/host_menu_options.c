@@ -602,6 +602,14 @@ int host_menu_ui_init() {
     hostMenu.parent[HOST_MENU_VISUALS] = HOST_MENU_DEBUG;
     add_visual_option("Enemies", &hostMenu.visuals.enemies);
     add_visual_option("Teammates", &hostMenu.visuals.teammates);
+    add_visual_option("Names", &hostMenu.visuals.names);
+    add_visual_option("Earned Killstreaks", &hostMenu.visuals.earnedKillstreaks);
+    add_visual_option("Bones", &hostMenu.visuals.bones);
+    add_visual_option("Boxes", &hostMenu.visuals.boxes);
+    add_visual_option("View Direction", &hostMenu.visuals.viewDirection);
+    add_visual_option("Snap Lines", &hostMenu.visuals.snapLines);
+    add_visual_option("Off-Screen Arrows", &hostMenu.visuals.arrows);
+    add_visual_option("Weapons", &hostMenu.visuals.weapons);
 #endif
 
     hostMenu.parent[HOST_MENU_PLAYER] = HOST_MENU_PLAYERS;
