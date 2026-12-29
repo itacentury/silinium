@@ -38,6 +38,11 @@
 #define UI_GAMETYPE_LOCALIZED(i) ((char*)(UI_GAMETYPE(i) + T5_UiGametypeLocalizedOffset))
 #define UI_GAMETYPE_SPLITSCREEN(i) \
     (*(int*)(UI_GAMETYPE(i) + T5_UiGametypeSplitscreenOffset))
+#define UI_TRAINING_GAMETYPE_COUNT (*(int*)T5_UiTrainingGametypeCount)
+#define UI_TRAINING_GAMETYPE_NAME(i) \
+    ((char*)(T5_UiTrainingGametypes + (i) * T5_UiGametypeSize))
+#define UI_TRAINING_GAMETYPE_LOCALIZED2(i) \
+    (UI_TRAINING_GAMETYPE_NAME(i) + T5_UiTrainingGametypeLocalized2Offset)
 #define PARTY_MAP_RING_INDEX(party) (*(int*)((party) + T5_PartyMapRingIndexOffset))
 #define PARTY_MAP_RING_ENTRY(party, i) \
     (*(uint8_t*)((party) + T5_PartyMapRingOffset + (i)))
@@ -71,12 +76,14 @@ void party_map_arm_sync(void* uiContext, int openMenuCountBefore);
 void party_map_sync(void* uiContext);
 void party_map_clear_sync();
 /**
- * Adds the wager gametypes to the game's gametype list, before select_game_mode opens.
+ * Adds the wager gametypes to the game's gametype list and all of that list to the one
+ * of Combat Training, before select_game_mode opens.
  *
  * The game's list stops at maxnum_gametype, which leaves out the wager gametypes the
  * table has right after it. Adds the following indices like UI_AssetCache does, in the
  * table's order: the menu looks description and icon up by list index. UI_AssetCache may
- * load the list again, so this runs before every open.
+ * load the lists again, so this runs before every open. The Combat Training list is only
+ * read there, so it is extended in every mode.
  */
 void party_map_extend_gametype_list();
 /**

@@ -513,7 +513,7 @@ void party_map_keep_matchmaking_playlist(bool inGame) {
            matchmakingPlaylist);
 }
 
-void party_map_extend_gametype_list() {
+static void add_wager_gametypes() {
     void* table = NULL;
     StringTable_Find(GAMETYPES_TABLE, &table);
     if (!table) {
@@ -538,6 +538,37 @@ void party_map_extend_gametype_list() {
         printf(T5INFO "Added %s (%s) to the gametype list.", name,
                UI_GAMETYPE_LOCALIZED(count));
     }
+}
+
+static bool training_list_has_gametype(const char* name) {
+    for (int i = 0; i < UI_TRAINING_GAMETYPE_COUNT; i++) {
+        if (!I_stricmp(UI_TRAINING_GAMETYPE_NAME(i), name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Appends the gametypes the Combat Training list lacks, its own keep their index. */
+static void add_training_gametypes() {
+    for (int i = 0; i < UI_GAMETYPE_COUNT; i++) {
+        int count = UI_TRAINING_GAMETYPE_COUNT;
+        if (count < 0 || count >= T5_UiGametypeMax) {
+            return;
+        }
+        if (training_list_has_gametype(UI_GAMETYPE_NAME(i))) {
+            continue;
+        }
+        memcpy(UI_TRAINING_GAMETYPE_NAME(count), UI_GAMETYPE_NAME(i), T5_UiGametypeSize);
+        memcpy(UI_TRAINING_GAMETYPE_LOCALIZED2(count), UI_GAMETYPE_LOCALIZED(i),
+               T5_UiGametypeLocalizedSize);
+        UI_TRAINING_GAMETYPE_COUNT = count + 1;
+    }
+}
+
+void party_map_extend_gametype_list() {
+    add_wager_gametypes();
+    add_training_gametypes();
 }
 
 void party_map_sync(void* uiContext) {
