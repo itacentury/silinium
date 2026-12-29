@@ -84,6 +84,7 @@ SIZE_OPTIMIZED = {
     "gameplay/last_kill_damage.c",
     "gameplay/no_forfeit.c",
     "gameplay/players.c",
+    "gameplay/precam_anims.c",
     "gameplay/sniper_wallbang.c",
     "gameplay/variable_zoom.c",
     "hooks.c",

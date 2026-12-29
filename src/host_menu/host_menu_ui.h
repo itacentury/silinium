@@ -132,6 +132,7 @@ typedef struct HostMenu {
     bool lastKillDamage;
     bool disableBomb;     ///< SnD: nobody can plant the bomb
     bool sniperWallbang;  ///< sniper bullets of the host's team pass every wall
+    bool precamAnims;     ///< weapon animations as in the killcam
     signed char playersToStart;
     signed char maxPlayers;
     signed char prestige;
