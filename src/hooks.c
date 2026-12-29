@@ -110,6 +110,25 @@ char* Scr_LoadRawFile_FastFile_Hook(scriptInstance_t inst, const char* filename,
                                                archive);
 }
 
+#ifdef SILINIUM_DEBUG
+/**
+ * Logs the compiled server checksum next to the one of the table. Without a mod they show
+ * whether this game version (such as the German one) has the same scripts as the others;
+ * clients drop the connection if theirs differ from the host's.
+ */
+static void log_zombies_checksum(const scrChecksum_t* checksum) {
+    dvar_s* mapname = Dvar_FindVar("mapname");
+    if (!mapname) {
+        return;
+    }
+    const ChecksumEntry* entry = checksum_lookup(false, mapname->current.string, "zom");
+    printf(T5INFO "Checksum of '%s': 0x%08X / 0x%08X / 0x%08X, table 0x%08X / 0x%08X.",
+           mapname->current.string, checksum->checksum, checksum->programLen,
+           checksum->substract, entry ? entry->checksum : 0,
+           entry ? entry->programLen : 0);
+}
+#endif
+
 void Scr_GetChecksum_Hook(scrChecksum_t* checksum, scriptInstance_t inst) {
     // Fill all three values from the real compile first; they stay as is when nothing is
     // patched.
@@ -118,6 +137,11 @@ void Scr_GetChecksum_Hook(scrChecksum_t* checksum, scriptInstance_t inst) {
     // Runs once per load right after the compile, before the VM sends any notify.
     if (inst == SCRIPTINSTANCE_SERVER) {
         host_menu_on_server_scripts_loaded();
+#ifdef SILINIUM_DEBUG
+        if (!isMultiplayer) {
+            log_zombies_checksum(checksum);
+        }
+#endif
     }
 
     // modPath keeps the last resolved mod until the next load re-resolves it, so every
