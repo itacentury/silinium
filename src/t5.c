@@ -371,11 +371,6 @@ static void init_mp_features() {
         printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
     }
 
-    if ((err = keep_host_init()) < 0) {
-        printf(T5ERROR "Keep Host init failed (0x%08X), it may be partially active.",
-               err);
-    }
-
     if ((err = precam_anims_init()) < 0) {
         printf(T5ERROR "Precam Animations init failed (0x%08X).", err);
     }
@@ -409,6 +404,10 @@ int init_game() {
         printf(T5ERROR "Host menu init failed (0x%08X).", err);
     } else {
         printf(T5INFO "Host menu ready.");
+    }
+    if ((err = keep_host_init()) < 0) {
+        printf(T5ERROR "Keep Host init failed (0x%08X), it may be partially active.",
+               err);
     }
     if (isMultiplayer) {
         init_mp_features();

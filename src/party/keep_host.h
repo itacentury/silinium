@@ -4,12 +4,12 @@
 /**
  * @file keep_host.h
  * @brief Keeps the local player host of the lobby while Force Host is on, and takes the
- *        host as a member with Force Host Migration (MP only).
+ *        host as a member with Force Host Migration.
  *
  * The game marks every new lobby for a host migration: once enough players are there, the
  * host asks all members for a better host before the countdown starts. A member that
- * loses its connection to the host can start the same vote. Traced statically, see
- * offsets.h.
+ * loses its connection to the host can start the same vote. MP and zombies work the
+ * same, addresses in comments are MP's. Traced statically, see offsets.h.
  */
 
 #include <stdbool.h>

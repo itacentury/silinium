@@ -796,9 +796,6 @@ static void apply_loaded_stats() {
 }
 
 static void run_mp_frame(bool inGame) {
-    run_force_migration(inGame);
-    keep_host_update();
-
     // Messages left over from a match the host never spawned in name its players. Kept
     // while a server runs, so the ones queued during the host's loading screen survive.
     // The spawn flag is reset too, it would otherwise carry over until the next server
@@ -938,10 +935,6 @@ static void run_mod_reload() {
 }
 
 /**
- * Lobby menus can only be opened from the UI thread, and party state is only changed from
- * it.
- */
-/**
  * Sets every member that isn't ready to ready, also those who join later. Their consoles
  * keep sending "not ready", which the patch of the option turns into ready.
  */
@@ -974,6 +967,10 @@ static void run_ready_all_players() {
     }
 }
 
+/**
+ * Lobby menus can only be opened from the UI thread, and party state is only changed from
+ * it.
+ */
 static void run_lobby_frame(void* uiContext) {
     run_lobby_kick();
     restore_bans();
@@ -1038,6 +1035,8 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     bool inGame = host_menu_in_game();
     // Before restore_bans, so nothing comes back in the same frame.
     run_unban_all();
+    run_force_migration(inGame);
+    keep_host_update();
     if (isMultiplayer) {
         run_mp_frame(inGame);
     } else {

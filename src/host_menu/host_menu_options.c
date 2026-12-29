@@ -193,6 +193,9 @@ static void force_host() {
         {T5_TooFewPlayers_Patch_ZM, 0x4082F948,
          PPC_B(T5_TooFewPlayers_Patch_ZM, T5_TooFewPlayers_Target_ZM)},
         {T5_AloneInLobby_Patch_ZM, 0x39800001, 0x39800000},
+        {T5_GoodHost_NatPatch_ZM, 0x4182FF3C, PPC_NOP},
+        {T5_GoodHost_BandwidthPatch_ZM, 0x39200000, 0x39200001},
+        {T5_GoodHost_AllowHostPatch_ZM, 0x41860040, PPC_NOP},
     };
     const InstructionPatch* patches = isMultiplayer ? mpPatches : zmPatches;
     int count = isMultiplayer ? sizeof(mpPatches) / sizeof(*mpPatches)
@@ -562,9 +565,7 @@ static void init_main_tab() {
     init_tab(HOST_MENU_MAIN, "MAIN");
     add_option(HOST_MENU_MAIN, "Force Host", HOST_MENU_TYPE_BOOL, &hostMenu.forceHost, 0,
                0, force_host);
-    if (isMultiplayer) {
-        add_force_migration_option();
-    }
+    add_force_migration_option();
     add_option(HOST_MENU_MAIN, "Players to Start", HOST_MENU_TYPE_INT,
                &hostMenu.playersToStart, 1, HOST_MENU_CLIENTS, set_players_to_start);
     if (!isMultiplayer) {
