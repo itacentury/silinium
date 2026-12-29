@@ -102,10 +102,15 @@ void party_map_extend_gametype_list();
 #ifdef SILINIUM_DEBUG
 /**
  * Debug builds only: logs the gametypes table and the loaded materials and localized
- * strings that match a gametype, to see what select_game_mode shows. Only reads.
+ * strings that match a gametype, to see what select_game_mode shows. Only reads, but
+ * without the game's lock on the assets: a zone unloaded at that moment could make it
+ * read freed memory.
  */
 void party_map_start_gametype_dump();
-/** Logs the next part of a started dump. Every frame, on the main thread. */
+/**
+ * Logs the next part of a started dump. Every frame in the lobby, on the main thread: a
+ * dump started in a match waits until the return to the lobby.
+ */
 void party_map_run_gametype_dump();
 #endif
 /**

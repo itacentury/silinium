@@ -543,7 +543,8 @@ static void fix_wager_gametype_cells() {
     if (!table || STRING_TABLE_COLUMNS(table) <= T5_GametypesTableIconColumn) {
         return;
     }
-    // The table has the wager gametypes in this order.
+    // The table has the wager gametypes in this order. If a row is missing or in another
+    // order, the remaining ones keep the game's cells.
     int next = 0;
     for (int row = 0; row < STRING_TABLE_ROWS(table); row++) {
         const char* name = STRING_TABLE_CELL(table, row, 0);
