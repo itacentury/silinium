@@ -21,10 +21,10 @@
  * before they had their own options: everything that is drawn, the team colors, and that
  * nothing is drawn for dead players or while the local player is dead. Unverified: the
  * options on their own and combined, 480p and 576p, the planes, the d-pad icons at
- * deployed killstreaks, the HUD icon of the flash grenade, that ui_friendlyfire reaches
- * clients other than the host, the eye height without a model, that tomahawks on the
- * ground are left out, and which killstreak a delivery belongs to (with DELIVERY_RADIUS a
- * guess).
+ * deployed killstreaks and markers, the HUD icon of the flash grenade, that
+ * ui_friendlyfire reaches clients other than the host, the eye height without a model,
+ * that tomahawks on the ground are left out, and which killstreak a delivery belongs to
+ * (with DELIVERY_RADIUS a guess).
  */
 
 #ifdef SILINIUM_DEBUG
@@ -988,7 +988,8 @@ static void draw_named_entity(int cent, const char* name) {
     draw_entity_label(cent, text, point.x, point.y);
 }
 
-/** For entities without a weapon: the icon, or the name if it is missing. */
+/** For entities whose weapon has no fitting icon: this one, or the name if it is missing.
+ */
 static void draw_dpad_entity(int cent, DpadIcon icon, const char* name) {
     ScreenPoint point;
     if (!world_to_screen(CENTITY_ORIGIN(cent), &point)) {
@@ -1292,12 +1293,6 @@ static void draw_explosive_range(int cent) {
     }
 }
 
-/** Valkyrie rockets and the thrown markers of deliveries. */
-static bool is_killstreak_missile(int cent) {
-    return is_weapon_named(CENTITY_WEAPON(cent), VALKYRIE_WEAPON) ||
-           marker_icon(cent) != DPAD_ICON_COUNT;
-}
-
 /**
  * Planted equipment, grenades, projectiles and markers. A threat is shown without its
  * option.
@@ -1313,8 +1308,17 @@ static void draw_missile(int cent) {
         draw_threat_arrow(cent);
         return;
     }
-    bool shown =
-        is_killstreak_missile(cent) ? visuals->deployedKillstreaks : visuals->equipment;
+    int weapon = CENTITY_WEAPON(cent);
+    DpadIcon marker = marker_icon(cent);
+    if (marker != DPAD_ICON_COUNT) {
+        // Its own icons differ from that of the helicopter and the crate.
+        if (visuals->deployedKillstreaks) {
+            draw_dpad_entity(cent, marker, WEAPON_VARIANT_NAME(weapon_variant(weapon)));
+        }
+        return;
+    }
+    bool shown = is_weapon_named(weapon, VALKYRIE_WEAPON) ? visuals->deployedKillstreaks
+                                                          : visuals->equipment;
     if (threat || shown) {
         draw_weapon_entity(cent);
     }

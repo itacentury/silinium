@@ -95,7 +95,7 @@ The boxes, lines and arrows of enemies turn yellow if you see them or they see y
 
 The distance at equipment and killstreaks is green for your side and red for enemies. It is white if the side is unknown, which either of Enemies and Teammates shows: in team modes without an owner and a team, like all flash, concussion, smoke and gas grenades, whoever threw them. In modes without teams these look like those of the player in slot 0.
 
-Killstreaks have the icon that is also shown for them at the names, the helicopter and the crate of a delivery that of the Sentry Gun, SAM Turret or care package they were called for. Only the thrown marker tells which one it is: if it was too far away to be seen, or both Enemies and Teammates were off, they have the icon of the care package, and so does a helicopter that started while you watched a killcam, if the marker is gone afterwards, and with several deliveries at once the icons may be swapped.
+Killstreaks have the icon that is also shown for them at the names, the marker, the helicopter and the crate of a delivery that of the Sentry Gun, SAM Turret or care package they were called for. Only the thrown marker tells which one it is: if it was too far away to be seen, or both Enemies and Teammates were off, the helicopter and the crate have the icon of the care package, and so does a helicopter that started while you watched a killcam, if the marker is gone afterwards, and with several deliveries at once the icons may be swapped.
 
 Except for the killstreaks at the names, the visuals are client side, not limited to matches you host, and show only what the server sends, so distant equipment and killstreaks may be missing. In split screen each player gets their own.
 
