@@ -46,7 +46,7 @@ All sources are in `src/`: the core (entry, hooks, offsets, helpers) in the root
 
 ## Memory budget
 
-The module's segments take 64 KB pages from the game's budget, and system modules the game can't load from the rest may crash it. The release text segment is close to its page limit.
+The module's segments take 64 KB pages from the game's budget, and system modules the game can't load from the rest may crash it.
 
 - Avoid large static buffers. Compare the `segment` lines of `build.py` before and after a change; it warns above `EXPECTED_PAGES` and fails above `MAX_MODULE_PAGES`. The measurements behind them are in its comments.
 - Files whose code rarely runs go into `SIZE_OPTIMIZED` in `build.py` (`-Os` in release builds), new files get `-O2` by default. The linker keeps unused functions.

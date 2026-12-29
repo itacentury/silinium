@@ -72,6 +72,7 @@ CONFIG_CFLAGS = {"debug": ("-O1", "-g", "-DSILINIUM_DEBUG"), "release": ("-O2",)
 # every string dvar the game formats, but there the syscall is the cost, not the code around it.
 # friend_party.c hooks CG_IsPartyMember, which the game may call often, but the hook is tiny.
 # So are the ones of gameplay/ that run per player and frame (disable_bomb.c, variable_zoom.c).
+# The ones of sniper_wallbang.c run per bullet and per surface it hits, and only do a few checks.
 # host_menu.c hooks VM_Notify, which every script notify calls, but the hook only does a few
 # comparisons and calls into files that are built for size anyway.
 # Don't add a helper to utils.c that is called often and does its work in its own code.
@@ -82,6 +83,8 @@ SIZE_OPTIMIZED = {
     "gameplay/killcam_playercard.c",
     "gameplay/last_kill_damage.c",
     "gameplay/no_forfeit.c",
+    "gameplay/players.c",
+    "gameplay/sniper_wallbang.c",
     "gameplay/variable_zoom.c",
     "hooks.c",
     "host_menu/host_menu.c",
@@ -124,8 +127,8 @@ LDLIBS = ("-lc", "-lfs_stub", "-llv2_stub", "-lsysutil_stub")
 PAGE_SIZE = 0x10000
 MAX_MODULE_PAGES = 7
 # What the module takes now; more only warns, so a change doesn't take another page unnoticed. If
-# the page is worth it, raise this.
-EXPECTED_PAGES = {"debug": 5, "release": 4}
+# the page is worth it, raise this. Snipers Wallbang Any Wall took the third text page in release.
+EXPECTED_PAGES = {"debug": 5, "release": 5}
 PT_LOAD = 1
 # Same container as the HEN build of InfinityOps.sprx: retail APP SELF, key revision 4.
 SCETOOL_ARGS = (
