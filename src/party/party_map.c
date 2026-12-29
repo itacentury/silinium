@@ -414,8 +414,8 @@ static void send_party_map_if_changed(bool lobbyHosted, bool gameHosted) {
 // only hides with the dvar, and the server scripts show score popups. Private matches
 // only: whether the dvar triggers wager bets or payouts in a public match is unknown,
 // private matches save no stats. Combat Training saves its own, so it is left out too and
-// may show both kill feeds. Consoles without Silinium still get the scripts' part
-// from the host.
+// shows both kill feeds (seen with Gun Game). Consoles without Silinium still get the
+// scripts' part from the host.
 static bool wagerMatchForced;
 static bool wagerMatchOriginal;
 static bool wagerMatchSeenInGame;
