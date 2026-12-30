@@ -1032,8 +1032,7 @@ static void run_end_game() {
     Cbuf_AddText(0, buffer);
 }
 
-/** The same command as Restart Level in the pause menu, it only acts on the own server.
- */
+/** Restart Level of the pause menu, it only acts on the own server. */
 static void run_restart_game() {
     if (!hostMenu.restartGamePending) {
         return;
