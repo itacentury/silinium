@@ -736,7 +736,8 @@ static bool af_configstring_ok(const char* cmd) {
 /**
  * "y" and "z" append their last argument to the text "x" started, "z" then runs the
  * whole. Too much text is a Com_Error. "x" always starts a "d" and cuts what is too long,
- * without an "x" the text could be any command, "z" itself included.
+ * without an "x" the text could be any command, "z" itself included. After a rejected
+ * piece the rest is rejected too, up to the next "x".
  */
 static bool af_configstring_piece_ok(const char* cmd, bool last) {
     char* text = (char*)t5o(BigConfigstring);
@@ -756,6 +757,10 @@ static bool af_configstring_piece_ok(const char* cmd, bool last) {
         ok = text[0] == 'd' && af_configstring_ok(text);
         // The game appends the piece itself.
         text[length] = 0;
+    }
+    if (!ok) {
+        // Not empty: a later piece starting with 'd' would then pass as a command.
+        strcpy(text, "!");
     }
     return ok;
 }
