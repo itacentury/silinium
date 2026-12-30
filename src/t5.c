@@ -35,11 +35,11 @@ void init_offsets() {
     t5ni(Hunk_AllocateTempMemoryHigh);
 }
 
-/** MP natives used by both the anti-freeze and the host menu, set before either inits. */
-static void init_mp_offsets() {
-    t5nmi(SV_Cmd_ArgvBuffer);
-    t5nmi(Material_RegisterHandle);
-    t5nmi(I_stricmp);
+/** Natives used by both the anti-freeze and the host menu, set before either inits. */
+static void init_shared_offsets() {
+    t5ni(SV_Cmd_ArgvBuffer);
+    t5ni(Material_RegisterHandle);
+    t5ni(I_stricmp);
 }
 
 int init_hooks() {
@@ -354,6 +354,33 @@ int init_boot() {
     return 0;
 }
 
+static void init_anti_freeze() {
+    int err;
+    if ((err = anti_freeze_init()) < 0) {
+        printf(T5ERROR "Anti-Freeze init failed (0x%08X), it may be partially active.",
+               err);
+    } else {
+        printf(T5INFO "Anti-Freeze ready.");
+    }
+}
+
+/** Features that only exist for MP. */
+static void init_mp_features() {
+    int err;
+    if ((err = friend_party_init()) < 0) {
+        printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
+    }
+
+    if ((err = precam_anims_init()) < 0) {
+        printf(T5ERROR "Precam Animations init failed (0x%08X).", err);
+    }
+
+    if ((err = variable_zoom_init()) < 0) {
+        printf(T5ERROR "Variable Zoom init failed (0x%08X), it may be partially active.",
+               err);
+    }
+}
+
 int init_game() {
     // Init offsets / hooks / patches according MP/ZM
     int err;
@@ -367,43 +394,21 @@ int init_game() {
         return -3;
     }
 
-    // The Host menu and the anti-freeze only exist for MP, the loader keeps running if
-    // they fail.
+    // The loader keeps running if any of these fail.
+    init_shared_offsets();
+    notify_init();
+    init_anti_freeze();
+    if ((err = host_menu_init()) < 0) {
+        printf(T5ERROR "Host menu init failed (0x%08X).", err);
+    } else {
+        printf(T5INFO "Host menu ready.");
+    }
+    if ((err = keep_host_init()) < 0) {
+        printf(T5ERROR "Keep Host init failed (0x%08X), it may be partially active.",
+               err);
+    }
     if (isMultiplayer) {
-        init_mp_offsets();
-        notify_init();
-        if ((err = anti_freeze_init()) < 0) {
-            printf(T5ERROR
-                   "Anti-Freeze init failed (0x%08X), it may be partially active.",
-                   err);
-        } else {
-            printf(T5INFO "Anti-Freeze ready.");
-        }
-
-        if ((err = host_menu_init()) < 0) {
-            printf(T5ERROR "Host menu init failed (0x%08X).", err);
-        } else {
-            printf(T5INFO "Host menu ready.");
-        }
-
-        if ((err = friend_party_init()) < 0) {
-            printf(T5ERROR "Friends As Party init failed (0x%08X).", err);
-        }
-
-        if ((err = keep_host_init()) < 0) {
-            printf(T5ERROR "Keep Host init failed (0x%08X), it may be partially active.",
-                   err);
-        }
-
-        if ((err = precam_anims_init()) < 0) {
-            printf(T5ERROR "Precam Animations init failed (0x%08X).", err);
-        }
-
-        if ((err = variable_zoom_init()) < 0) {
-            printf(T5ERROR
-                   "Variable Zoom init failed (0x%08X), it may be partially active.",
-                   err);
-        }
+        init_mp_features();
     }
 
     // Show a warning on boot in case no mod is set

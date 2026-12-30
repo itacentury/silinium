@@ -14,7 +14,7 @@
 
 #include "host_menu_internal.h"
 
-/** cl_ingame on the previous input poll while the menu was open. */
+/** host_menu_in_game on the previous input poll while the menu was open. */
 static bool wasInGame;
 
 /**
@@ -100,7 +100,7 @@ static int tab_index(int m) {
     while (!is_tab(m)) {
         m = hostMenu.parent[m];
     }
-    for (int i = 0; i < TAB_COUNT; i++) {
+    for (int i = 0; i < tabCount; i++) {
         if (tabs[i] == m) {
             return i;
         }
@@ -130,7 +130,7 @@ static bool waitRelease;
 
 /** Next (+1) or previous (-1) tab, wrapping around. */
 static void switch_tab(int m, int step) {
-    int i = (tab_index(m) + step + TAB_COUNT) % TAB_COUNT;
+    int i = (tab_index(m) + step + tabCount) % tabCount;
     hostMenu.current = tabs[i];
 }
 
@@ -166,7 +166,7 @@ static uint32_t hiddenPadButtons[CELL_PAD_MAX_PORT_NUM];
  * both, which port belongs to whom isn't known here.
  */
 static uint16_t sprint_button() {
-    if (!Dvar_GetBool("cl_ingame")) {
+    if (!host_menu_in_game()) {
         return 0;
     }
     // The keys and the pad bits of L3 and R3 both follow each other.
@@ -202,7 +202,7 @@ int PadGetData_Hook(uint32_t port, CellPadData* data) {
             memset(&data->button[CELL_PAD_BTN_OFFSET_PRESS_RIGHT], 0,
                    (CELL_PAD_BTN_OFFSET_PRESS_R2 - CELL_PAD_BTN_OFFSET_PRESS_RIGHT + 1) *
                        sizeof(*data->button));
-        } else if (is_open_combo(digital1, digital2)) {
+        } else if (is_open_combo(digital1, digital2) && host_menu_available()) {
             // The Triangle of the open combo would open the friends menu in the lobby and
             // switch the weapon in game, and its L1 would count as a press in the menu.
             // The menu thread only sets hostMenu.open later. Only the exact combo counts.
@@ -239,18 +239,24 @@ void host_menu_ui_handle_input() {
     uint16_t digital2 = hostMenu.pad.button[CELL_PAD_BTN_OFFSET_DIGITAL2];
 
     if (!hostMenu.open) {
-        if (is_open_combo(digital1, digital2)) {
+        if (is_open_combo(digital1, digital2) && host_menu_available()) {
             // Back on the tab that was open last.
             hostMenu.current = tabs[tab_index(hostMenu.current)];
             cellAtomicStore32(&hostMenu.buttonTaps, 0);
             hostMenu.open = true;
             waitRelease = true;
-            wasInGame = Dvar_GetBool("cl_ingame");
+            wasInGame = host_menu_in_game();
             if (!wasInGame) {
                 rescan_lobby_mod();
             }
             sys_timer_usleep(200000);
         }
+        return;
+    }
+
+    // A campaign level started with the menu open.
+    if (!host_menu_available()) {
+        close_menu();
         return;
     }
 
@@ -267,7 +273,7 @@ void host_menu_ui_handle_input() {
         return;
     }
 
-    bool inGame = Dvar_GetBool("cl_ingame");
+    bool inGame = host_menu_in_game();
     // The menu stays open when a match ends, so the lobby line needs a fresh scan.
     if (wasInGame && !inGame) {
         rescan_lobby_mod();

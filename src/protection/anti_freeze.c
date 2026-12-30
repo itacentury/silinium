@@ -25,7 +25,11 @@
  *   dynamic entity lists with both numbers without a check and writes to the entry. The
  *   position and direction after them reach the physics unchecked too.
  * - "d <index> <value>" (server command): the configstring index is only checked with a
- *   Com_Error above 0xAC1.
+ *   Com_Error above 0xAC1. A long one comes in pieces, "x" starts it, "y" goes on and "z"
+ *   ends and runs it (0x1A6F00), too much text is a Com_Error as well.
+ * - "N <changes>" (server command): 0x6A1E20 writes to the stats buffer at a position
+ *   from the command without a check, and overflows its stack with a bad length digit.
+ *   Like the ones below for zombies, found by going through the code, no known attack.
  * - r_stereo3DMode 1: a host can set any dvar of a client, with "v <name> <value> ..."
  *   (server command, setclientdvar), the dvar configstrings and the systeminfo of the
  *   gamestate. This one draws the second eye 750 lines further down (0x7906A0,
@@ -35,7 +39,8 @@
  *   ways end in Dvar_SetVariant, which refuses a mode that doesn't fit the layout. The
  *   source argument is 0 for the game's menus and for most of a host's ways, it can't
  *   tell them apart. The game's own option, r_stereo3DOn, restarts the game when it
- *   changes (inferred from the code), so it is refused while connected to a server.
+ *   changes (inferred from the code), so it is refused while connected to a server, in
+ *   zombies only to someone else's.
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
  *   builds them itself with a pointer of its own memory, the renderer (0x798490) uses the
  *   pointer as is. Sent from another console (chat, player name), the bytes after
@@ -57,6 +62,17 @@
  *   per bo1-re): a string dvar's value pointed to unmapped memory. Which dvar and how it
  *   got there is unknown. Such a value is read as "" and logged with the dvar's name.
  *   Code that reads the value directly isn't covered.
+ *
+ * Zombies has the same code and gaps (static, addresses in offsets.h), with these
+ * differences in the server commands:
+ * - Text can have its length in front ("d") or be a piece of such a text ("x", "y",
+ *   "z"), so icons are masked instead of cut out.
+ * - More of them use a number unchecked: "3" (clears configstrings), "?" (clears a
+ *   clientinfo, 0x12D7C8), "=" (entity, 0x12C44C) and "7" (leaderboard and its values,
+ *   0x601630). "^" (client, 0x53A348) ends the match with a Com_Error.
+ *
+ * All other server commands of both games check their numbers, use none as an index or
+ * only look them up in a list. What a valid configstring can hold wasn't looked at.
  *
  * A real icon's pointer holds a NUL: materials are in the type 6 asset pool at 0xDD8C68
  * (eboot BSS, from the pool table 0xB320F4; its size is unverified), so the first byte is
@@ -172,7 +188,8 @@ static bool af_has_icon(const char* s) {
  */
 #define AF_MAX_HASH_CHAIN 256
 
-#define XASSET_ENTRY(index) (T5_XAssetEntryPool + (uint32_t)(index) * T5_XAssetEntrySize)
+#define XASSET_ENTRY(index) \
+    (t5o(XAssetEntryPool) + (uint32_t)(index) * T5_XAssetEntrySize)
 #define XASSET_ENTRY_TYPE(entry) (*(const uint32_t*)((entry) + T5_XAssetEntryTypeOffset))
 #define XASSET_ENTRY_HEADER(entry) \
     (*(const uint32_t*)((entry) + T5_XAssetEntryHeaderOffset))
@@ -201,10 +218,10 @@ static uint32_t af_asset_hash(uint32_t type, const char* name) {
  * with the DB thread can only miss a material.
  */
 static int af_material_chain_position(const char* name, uint32_t material) {
-    const uint16_t* hashTable = (const uint16_t*)T5_XAssetHashTable;
+    const uint16_t* hashTable = (const uint16_t*)t5o(XAssetHashTable);
     uint16_t index =
-        hashTable[af_asset_hash(T5_AssetTypeMaterial, name) % T5_XAssetHashTableSize];
-    for (int i = 0; index && index < T5_XAssetEntryPoolSize && i < AF_MAX_HASH_CHAIN;
+        hashTable[af_asset_hash(T5_AssetTypeMaterial, name) % t5o(XAssetHashTableSize)];
+    for (int i = 0; index && index < t5o(XAssetEntryPoolSize) && i < AF_MAX_HASH_CHAIN;
          i++) {
         uint32_t entry = XASSET_ENTRY(index);
         if (XASSET_ENTRY_TYPE(entry) == T5_AssetTypeMaterial &&
@@ -498,6 +515,22 @@ static bool af_strip_icons(char* s) {
 }
 
 /**
+ * Replaces the '^' of every icon in place, so the text keeps its length.
+ *
+ * @return true if anything was replaced
+ */
+static bool af_mask_icons(char* s) {
+    bool masked = false;
+    for (; *s; s++) {
+        if (af_is_icon(s)) {
+            *s = '.';
+            masked = true;
+        }
+    }
+    return masked;
+}
+
+/**
  * A color code as the draw loop (0x798490) reads it: it takes no maxChars step and two
  * cursor steps. Other '^' codes and multi-byte characters (some languages only) are
  * unverified and counted as one step per byte.
@@ -642,7 +675,7 @@ static const char* af_sanitize_text(const char* text, int length, char* buffer,
     return buffer;
 }
 
-/** Argc of a CmdArgs (T5_CmdArgsSlot or T5_SvCmdArgs) at its current nesting. */
+/** Argc of a CmdArgs (T5_CmdArgsSlot or t5o(SvCmdArgs)) at its current nesting. */
 static int af_args_argc(int base) {
     return *(int*)(base + T5_CmdArgsArgcOffset + *(int*)base * 4);
 }
@@ -666,20 +699,100 @@ static int af_cmd_arg_number(int arg) {
 }
 
 /**
- * "d <index> <value>" is run inside CL_CGameNeedsServerCommand, before it returns. The
+ * Whether the "<hex index> <hex length> <text>" entries of a zombies "d" are valid, read
+ * like the game does: the next entry starts right behind the text. A too big index is a
+ * Com_Error, the length goes unchecked into a memcpy.
+ */
+static bool af_configstring_list_ok(const char* p) {
+    const char* listEnd = p + strlen(p);
+    while (*p) {
+        char* end;
+        if ((uint32_t)game_strtol(p, &end, 16) >= T5_MaxConfigstrings_ZM) {
+            return false;
+        }
+        int length = (int)game_strtol(end, &end, 16);
+        // The game skips the character behind the length.
+        if (length < 0 || !*end || length > listEnd - (end + 1)) {
+            return false;
+        }
+        p = end + 1 + length;
+    }
+    return true;
+}
+
+/** Arguments the game splits "d" and its pieces into, the last one takes the rest. */
+#define AF_CONFIGSTRING_TOKENS (isMultiplayer ? 3 : 2)
+
+/** "d <index> <value>" in MP, "d <list>" in zombies. */
+static bool af_configstring_ok(const char* cmd) {
+    Cmd_TokenizeStringWithLimit(cmd, AF_CONFIGSTRING_TOKENS);
+    // Compared unsigned by the game, a negative index is too big as well.
+    bool ok = isMultiplayer ? (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings
+                            : af_configstring_list_ok(af_cmd_argv(1));
+    Cmd_EndTokenizedString();
+    return ok;
+}
+
+/**
+ * "y" and "z" append their last argument to the text "x" started, "z" then runs the
+ * whole. Too much text is a Com_Error. "x" always starts a "d" and cuts what is too long,
+ * without an "x" the text could be any command, "z" itself included. After a rejected
+ * piece the rest is rejected too, up to the next "x".
+ */
+static bool af_configstring_piece_ok(const char* cmd, bool last) {
+    char* text = (char*)t5o(BigConfigstring);
+    size_t length = strlen(text);
+
+    Cmd_TokenizeStringWithLimit(cmd, AF_CONFIGSTRING_TOKENS);
+    const char* piece = af_cmd_argv(AF_CONFIGSTRING_TOKENS - 1);
+    size_t pieceLength = strlen(piece);
+    bool ok = length + pieceLength < T5_BigConfigstringSize - 1;
+    if (ok && last) {
+        memcpy(text + length, piece, pieceLength + 1);
+    }
+    // Before the whole is split, like the game: the arguments share a buffer.
+    Cmd_EndTokenizedString();
+
+    if (ok && last) {
+        ok = text[0] == 'd' && af_configstring_ok(text);
+        // The game appends the piece itself.
+        text[length] = 0;
+    }
+    if (!ok) {
+        // Not empty: a later piece starting with 'd' would then pass as a command.
+        strcpy(text, "!");
+    }
+    return ok;
+}
+
+/** Zombies only, "3 <first> <count>" clears configstrings without checking either. */
+static bool af_configstring_clear_ok(const char* cmd) {
+    Cmd_TokenizeStringWithLimit(cmd, 3);
+    int first = af_cmd_arg_number(1);
+    int count = af_cmd_arg_number(2);
+    Cmd_EndTokenizedString();
+    return count <= 0 || (first >= 0 && first < T5_MaxConfigstrings_ZM &&
+                          count <= T5_MaxConfigstrings_ZM - first);
+}
+
+/**
+ * The commands that are run inside CL_CGameNeedsServerCommand, before it returns. The
  * game's own tokenizer calls, in the same order as the game, so argv is what it sees.
  * The game switches on argv(0)[0] alone, so "dxyz" is handled as "d" too.
  */
-static bool af_configstring_ok(const char* cmd) {
-    bool ok = true;
+static bool af_client_command_ok(const char* cmd) {
     Cmd_TokenizeString(cmd);
-    if (af_cmd_argv(0)[0] == 'd') {
-        Cmd_EndTokenizedString();
-        Cmd_TokenizeStringWithLimit(cmd, 3);
-        // Compared unsigned by the game, a negative index is too big as well.
-        ok = (uint32_t)af_cmd_arg_number(1) < T5_MaxConfigstrings;
-    }
+    char command = af_cmd_argv(0)[0];
     Cmd_EndTokenizedString();
+
+    bool ok = true;
+    if (command == 'd') {
+        ok = af_configstring_ok(cmd);
+    } else if (command == 'y' || command == 'z') {
+        ok = af_configstring_piece_ok(cmd, command == 'z');
+    } else if (command == '3' && !isMultiplayer) {
+        ok = af_configstring_clear_ok(cmd);
+    }
 
     if (!ok) {
         af_report("a server command with an invalid configstring");
@@ -743,7 +856,7 @@ static bool af_dyn_ent_ok() {
     // The game cuts the id to 16 bits.
     uint32_t drawType = (uint32_t)af_cmd_arg_number(2);
     if (drawType < T5_DynEntDrawTypes &&
-        (uint16_t)af_cmd_arg_number(1) < ((const uint16_t*)T5_DynEntCounts)[drawType] &&
+        (uint16_t)af_cmd_arg_number(1) < ((const uint16_t*)t5o(DynEntCounts))[drawType] &&
         af_dyn_ent_floats_ok()) {
         return true;
     }
@@ -752,29 +865,112 @@ static bool af_dyn_ent_ok() {
     return false;
 }
 
+/** Value of an upper case hex digit, -1 for any other character. */
+static int af_hex_digit(char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    return c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+/** Characters in front of the data in "N": 4 for the position, 1 for the length. */
+#define AF_STATS_HEADER 5
+
+/**
+ * "N <changes>" writes into the stats buffer of the player. A change is the position (4
+ * hex digits), the number of bytes - 1 (1 hex digit) and 2 digits per byte. The game
+ * checks neither the position nor the digits, and a length digit above 'F' overflows its
+ * stack buffers. The digits of the data are masked, any character is safe there.
+ */
+static bool af_stats_ok() {
+    if (af_cmd_argv(0)[0] != 'N') {
+        return true;
+    }
+
+    const char* p = af_cmd_argv(1);
+    int remaining = (int)strlen(p);
+    // The game ignores a change that is cut off, but not its length digit.
+    while (remaining >= AF_STATS_HEADER) {
+        int position = 0;
+        for (int i = 0; i < AF_STATS_HEADER; i++) {
+            int digit = af_hex_digit(p[i]);
+            if (digit < 0) {
+                af_report("a server command with invalid stats");
+                return false;
+            }
+            position = position << 4 | digit;
+        }
+        int length = (position & 0xF) + 1;
+        position >>= 4;
+        if (T5_StatsDataOffset + position + length > t5o(StatsSize)) {
+            af_report("a server command with invalid stats");
+            return false;
+        }
+        p += AF_STATS_HEADER + 2 * length;
+        remaining -= AF_STATS_HEADER + 2 * length;
+    }
+    return true;
+}
+
+/**
+ * Commands of CG_ServerCommand that only zombies has, or that mean something else in MP.
+ * The limits are from the client's code, not from captured commands.
+ */
+static bool af_zm_index_ok() {
+    if (isMultiplayer) {
+        return true;
+    }
+
+    bool ok = true;
+    uint32_t index = (uint32_t)af_cmd_arg_number(1);
+    switch (af_cmd_argv(0)[0]) {
+        case '?':  // clears the client's clientinfo
+            ok = index < T5_CgMaxClients_ZM;
+            break;
+        case '=':  // writes to the entity
+            ok = index < T5_MaxGentities_ZM;
+            break;
+        case '7':  // leaderboard and its values, which are copied to the stack
+            ok = index < T5_LeaderboardCount_ZM &&
+                 af_args_argc((int)Sys_GetValue(T5_CmdArgsSlot)) - 2 <=
+                     T5_LeaderboardMaxValues_ZM;
+            break;
+        case '^':  // Com_Error for a client that doesn't exist
+            ok = (uint32_t)af_cmd_arg_number(2) <
+                 (uint32_t)(*(dvar_s**)T5_DvarPtr_com_maxclients_ZM)->current.integer;
+            break;
+        default:
+            break;
+    }
+    if (!ok) {
+        af_report("a server command with an invalid index");
+    }
+    return ok;
+}
+
 int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber) {
-    int clc = *(int*)T5_ClientConnection;
+    int clc = *(int*)t5o(ClientConnection);
     bool checked = false;
     if (clc) {
-        clc += localClientNum * T5_ClientConnectionSize;
-        int sequence = *(int*)(clc + T5_ServerCommandSequenceOffset);
+        clc += localClientNum * t5o(ClientConnectionSize);
+        int sequence = *(int*)(clc + t5o(ServerCommandSequenceOffset));
 
         // Outside of this window the game raises its own error, leave that to it.
         if (serverCommandNumber <= sequence &&
             serverCommandNumber > sequence - T5_MaxReliableCommands) {
-            char* cmd = (char*)(clc + T5_ServerCommandsOffset +
+            char* cmd = (char*)(clc + t5o(ServerCommandsOffset) +
                                 (serverCommandNumber & (T5_MaxReliableCommands - 1)) *
-                                    T5_ServerCommandSize);
+                                    t5o(ServerCommandSize));
 
             // No server command needs a text icon, the game only builds them locally. The
             // rest of the command still runs, e.g. a configstring with a player name.
-            if (af_strip_icons(cmd)) {
+            if (isMultiplayer ? af_strip_icons(cmd) : af_mask_icons(cmd)) {
                 af_report("a text icon in a server command");
             }
 
             // 0 makes CG_ExecuteNewServerCommands go on with the next command.
-            if (!af_configstring_ok(cmd)) {
-                *(int*)(clc + T5_LastExecutedServerCommandOffset) = serverCommandNumber;
+            if (!af_client_command_ok(cmd)) {
+                *(int*)(clc + t5o(LastExecutedServerCommandOffset)) = serverCommandNumber;
                 return 0;
             }
             checked = true;
@@ -784,7 +980,8 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
     int res = CL_CGameNeedsServerCommand_Trampoline(localClientNum, serverCommandNumber);
     // On 1 the command is still tokenized for CG_ServerCommand. Returning 0 instead, the
     // caller doesn't end it, so end it here. The game already set the last executed one.
-    if (checked && res && !(af_weapon_ok() && af_dyn_ent_ok())) {
+    if (checked && res &&
+        !(af_weapon_ok() && af_dyn_ent_ok() && af_stats_ok() && af_zm_index_ok())) {
         Cmd_EndTokenizedString();
         return 0;
     }
@@ -797,7 +994,7 @@ int CL_CGameNeedsServerCommand_Hook(int localClientNum, int serverCommandNumber)
  */
 int CL_RelayPacket_Hook(int localClientNum, void* msg) {
     if (I_stricmp(af_cmd_argv(0), "relay") == 0 &&
-        (uint32_t)af_cmd_arg_number(1) >= T5_PartyMaxMembers) {
+        (uint32_t)af_cmd_arg_number(1) >= t5o(PartyMaxMembers)) {
         af_report("a relay packet with an invalid member index");
         return 1;
     }
@@ -964,11 +1161,11 @@ static int af_netchan_client(uint32_t chan) {
     if (NETCHAN_INT(chan, T5_NetchanSockOffset) != T5_NetchanSockServer || !SV_CLIENTS) {
         return -1;
     }
-    int offset = (int)chan - T5_ClientNetchanOffset - SV_CLIENTS;
-    if (offset < 0 || offset % T5_ClientSize != 0) {
+    int offset = (int)chan - t5o(ClientNetchanOffset) - SV_CLIENTS;
+    if (offset < 0 || offset % t5o(ClientSize) != 0) {
         return -1;
     }
-    int clientNum = offset / T5_ClientSize;
+    int clientNum = offset / t5o(ClientSize);
     return clientNum < HOST_MENU_MAX_CLIENTS ? clientNum : -1;
 }
 
@@ -1187,7 +1384,7 @@ typedef char af_dvar_size_check[sizeof(dvar_s) == T5_DvarSize ? 1 : -1];
 
 /** Index of dvar in the dvar pool, -1 outside of it. */
 static int af_dvar_index(const dvar_s* dvar) {
-    uint32_t offset = (uint32_t)dvar - T5_DvarPool;
+    uint32_t offset = (uint32_t)dvar - t5o(DvarPool);
     if (offset >= T5_DvarPoolSize * T5_DvarSize || offset % T5_DvarSize != 0) {
         return -1;
     }
@@ -1297,19 +1494,31 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
  * and the layout still follows the mode. Both directions are refused: the game's code
  * only registers and reads the mode, it never sets it, not for split screen either.
  * Whether a menu or config sets it by name is unverified.
+ *
+ * The zombies menus are a level with a local server, where the client presumably counts
+ * as connected too (not measured), so there the option is only refused without a server
+ * of its own.
  */
 static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
-    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DMode) {
+    if (dvar == *(dvar_s**)t5o(DvarPtr_r_stereo3DMode)) {
         int mode = (int)(value0 >> 32);  // value.integer, the first word
-        int height = *(const int*)T5_RendererSceneHeight;
+        int height = *(const int*)t5o(RendererSceneHeight);
         return mode != dvar->current.integer &&
                ((height == T5_RendererSceneHeight2D && mode != 0) ||
                 (height == T5_RendererSceneHeight3D && mode != 1));
     }
-    if (dvar == *(dvar_s**)T5_DvarPtr_r_stereo3DOn) {
+    if (dvar == *(dvar_s**)t5o(DvarPtr_r_stereo3DOn)) {
+        // Read through its pointer: Dvar_GetBool waits for the dvar lock, which a caller
+        // of Dvar_SetVariant may hold.
+        if (!isMultiplayer) {
+            const dvar_s* svRunning = *(dvar_s**)T5_DvarPtr_sv_running_ZM;
+            if (svRunning && svRunning->current.enabled) {
+                return false;
+            }
+        }
         bool on = (value0 >> 56) != 0;  // value.enabled, the first byte
-        return on != dvar->current.enabled &&
-               *(const int*)T5_ClientConnectionState >= T5_ClientConnectionStateConnected;
+        return on != dvar->current.enabled && *(const int*)t5o(ClientConnectionState) >=
+                                                  T5_ClientConnectionStateConnected;
     }
     return false;
 }
@@ -1328,9 +1537,9 @@ bool anti_freeze_client_command_ok(int clientNum, const char* cmd) {
     }
 
     // All arguments, an empty one ("") doesn't end the command.
-    int argc = af_args_argc(T5_SvCmdArgs);
+    int argc = af_args_argc(t5o(SvCmdArgs));
     for (int i = 1; i < argc; i++) {
-        if (af_has_icon(af_args_argv(T5_SvCmdArgs, i))) {
+        if (af_has_icon(af_args_argv(t5o(SvCmdArgs), i))) {
             af_report("chat with a text icon");
             printf(T5WARNING "Anti-Freeze: the chat came from client %i.", clientNum);
             host_menu_report_client(clientNum, NULL, HOST_MENU_REPORT_FREEZE);
@@ -1386,7 +1595,7 @@ static bool af_strip_field(char* field, int size) {
  */
 void Party_WriteMembers_Hook(int party, int unknown, int firstMember, int targetMember,
                              void* msg) {
-    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+    for (int i = 0; i < t5o(PartyMaxMembers); i++) {
         if (!PARTY_MEMBER_USED(party, i)) {
             continue;
         }
@@ -1417,24 +1626,24 @@ static bool af_debug_read_works() {
 }
 
 int anti_freeze_init() {
-    t5nmi(BG_GetNumWeapons);
-    t5nmi(Cmd_TokenizeString);
-    t5nmi(Cmd_TokenizeStringWithLimit);
-    t5nmi(Cmd_EndTokenizedString);
-    t5nmi(Sys_GetValue);
-    t5nmi(game_strtol);
-    t5nmi(game_atof);
-    t5nmhi(CL_CGameNeedsServerCommand);
-    t5nmhi(CL_RelayPacket);
-    t5nmhi(Netchan_Process);
-    t5nmhi(AddBaseDrawTextCmd);
-    t5nmhi(R_AddCmdDrawConsoleText);
-    t5nmhi(SV_UserinfoChanged);
-    t5nmhi(SV_GetUserinfo);
-    t5nmhi(Party_WriteMembers);
-    t5nmhi(DB_LoadXAssets);
-    t5nmhi(Dvar_ValueToString);
-    t5nmhi(Dvar_SetVariant);
+    t5ni(BG_GetNumWeapons);
+    t5ni(Cmd_TokenizeString);
+    t5ni(Cmd_TokenizeStringWithLimit);
+    t5ni(Cmd_EndTokenizedString);
+    t5ni(Sys_GetValue);
+    t5ni(game_strtol);
+    t5ni(game_atof);
+    t5nhi(CL_CGameNeedsServerCommand);
+    t5nhi(CL_RelayPacket);
+    t5nhi(Netchan_Process);
+    t5nhi(AddBaseDrawTextCmd);
+    t5nhi(R_AddCmdDrawConsoleText);
+    t5nhi(SV_UserinfoChanged);
+    t5nhi(SV_GetUserinfo);
+    t5nhi(Party_WriteMembers);
+    t5nhi(DB_LoadXAssets);
+    t5nhi(Dvar_ValueToString);
+    t5nhi(Dvar_SetVariant);
 
     sys_lwmutex_attribute_t attr;
     sys_lwmutex_attribute_initialize(attr);

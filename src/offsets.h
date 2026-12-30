@@ -36,8 +36,12 @@
 #define T5_Dvar_SetVariant_CheatCheckTarget 0x4C8D4C // TODO: describe the code at this address (per disassembly)
 #define T5_Dvar_SetVariant_CheatCheckTarget_ZM 0x456794
 
-// Host menu (MP only), names of the game functions are inferred from usage
+// Host menu, names of the game functions are inferred from usage. In zombies it only has a part of the options, so what
+// the others need has no _ZM define. The _ZM addresses come from matching the MP functions against the ZM EBOOT (static
+// analysis, see bo1-re) and are unverified on the console unless their comment says otherwise. Confirmed on a console as a
+// whole: opening, drawing (pictures, text, fonts) and controlling the menu.
 #define T5_Cbuf_AddText 0x399CC8
+#define T5_Cbuf_AddText_ZM 0x395BA8
 #define T5_Menus_OpenByName 0x45EC08
 // Open menu stack in the UI context Menu_PaintAll gets: entries of T5_UiMenuStackEntrySize at T5_UiMenuStackOffset,
 // the first word is the menuDef_t* (0x465624 loads it and reads +0xB4 from it), the count at T5_UiOpenMenuCountOffset
@@ -48,30 +52,41 @@
 #define T5_UiMenuStackMax 16
 #define T5_UiOpenMenuCountOffset 0x1578
 #define T5_R_AddCmdDrawStretchPic 0x751940
+#define T5_R_AddCmdDrawStretchPic_ZM 0x692140
 #define T5_R_AddCmdDrawText 0x754410
+#define T5_R_AddCmdDrawText_ZM 0x694420
 #define T5_SV_Cmd_ArgvBuffer 0x3997C8
+#define T5_SV_Cmd_ArgvBuffer_ZM 0x3956B0
 #define T5_I_stricmp 0x4DD8C0 // ClientCommand matches command names with it, folds only A-Z
+#define T5_I_stricmp_ZM 0x46A890
 #define T5_UI_OpenKeyboard 0x56A118
 // Name inferred. Only called from UI_Refresh (0x432FF8), which in game (connection state 10) only runs while a menu
 // catches the keys (keyCatchers & 0x10, checked at 0x1DC36C): without one the dialog is never unloaded.
 #define T5_UI_UpdateKeyboard 0x56A270
 // int, the keyboard's state (meanings inferred from the disassembly): UI_OpenKeyboard sets 1 only if
-// cellOskDialogLoadAsync succeeded, otherwise the callback never runs. The sysutil callback (0x56A070) sets 2
-// (finished) on OSKDIALOG_FINISHED and 0 on OSKDIALOG_UNLOADED. UI_UpdateKeyboard runs only in states 1 and 2; in
-// state 2 it unloads the dialog, calls the callback with the text for result 0 and with (NULL, 0) for results 1-3
-// (cancel, abort, no text), not at all for other results, then sets 3 (unloading).
+// cellOskDialogLoadAsync succeeded, otherwise the callback never runs. The game's sysutil callback (0x565978)
+// passes the dialog's events on to 0x56A070, which sets 2 (finished) on OSKDIALOG_FINISHED and 0 on
+// OSKDIALOG_UNLOADED. UI_UpdateKeyboard runs only in states 1 and 2; in state 2 it unloads the dialog, calls the
+// callback with the text for result 0 and with (NULL, 0) for results 1-3 (cancel, abort, no text), not at all for
+// other results, then sets 3 (unloading).
 #define T5_KeyboardState 0x1B2942C
 #define T5_KeyboardStateClosed 0
 #define T5_KeyboardStateOpen 1
 #define T5_KeyboardStateFinished 2
 #define T5_Dvar_GetBool 0x4C7BF0
+#define T5_Dvar_GetBool_ZM 0x455638
 #define T5_R_TextHeight 0x734340
+#define T5_R_TextHeight_ZM 0x6749D8
 #define T5_R_TextWidth 0x734570
+#define T5_R_TextWidth_ZM 0x674C08
 #define T5_SL_GetString 0x5B9A28
+#define T5_SL_GetString_ZM 0x5A3458
 #define T5_R_RegisterFont 0x734350
+#define T5_R_RegisterFont_ZM 0x6749E8
 // DB_FindXAssetHeader(material, name, errorIfMissing 1, wait forever): a miss creates a default entry, only for fixed
 // names.
 #define T5_Material_RegisterHandle 0x7458D8
+#define T5_Material_RegisterHandle_ZM 0x685C28
 // (party, memberIndex, reason), name inferred. The stock kick: used by the kickPlayer UI script (0x44ADF8) and wager
 // kicks. Sends "%ikicked %s" to the member, then removes every member at its netadr (guests on the same console) with
 // 0x208BD8 (party, memberIndex, notify 0, reason). That loop does not skip the host's slot, so the stock kickPlayer
@@ -79,22 +94,27 @@
 // (LobbyParty + 0x57E0 = GameParty, set at 0x1E8B04) if we host it, for either notify value: notify 1 only sends
 // "endparty <reason>" first (0x208D00), then joins the same path at 0x208D60.
 #define T5_Party_KickMember 0x20DA18
+#define T5_Party_KickMember_ZM 0x51A958 // removes the members with 0x5167E8
 // (xuid), 1 if the XUID is one of the 4 local users' (table at 0x2000A10, stride 0x48, XUID at +0x28). Name inferred,
 // whether the table only holds signed-in users is unverified.
 #define T5_Live_IsLocalXuid 0x68BFC8
+#define T5_Live_IsLocalXuid_ZM 0x603ED0 // table at 0x1C33E88, same layout
 // (party), the xupdatepartystate command (0x1D02C0, with LobbyParty). Returns unless the party is active and the
 // local player hosts it (0x1E7068), then copies ui_mapname / ui_gametype into the party (0x1EAE70 / 0x1EAE38) and
 // sends partystate, which carries both to the members. Name inferred.
 #define T5_Party_UpdateState 0x207770
+#define T5_Party_UpdateState_ZM 0x515178
 // (party) formats MENU_LOBBYPLAYERCOUNT ("count/max") from party_playerCount and party_maxplayers into the string
 // dvars party_lobbyPlayerCount / party_partyPlayerCount (0x21B2B8 - 0x21B308), which the lobby menus show. Only
 // Party_UpdateState (0x2077CC) and Party_SendPartyState (0x209430) call it, besides joins and leaves, so a changed
 // party_maxplayers shows up only after it runs again. A party without members (T5_Party_GetMemberCount 0) sets both
 // dvars to "" (0x21B478), and the game calls it for either party, so the last call decides. Name inferred.
 #define T5_Party_UpdatePlayerCountStrings 0x21B278
+#define T5_Party_UpdatePlayerCountStrings_ZM 0x5257F0
 // (party) 0 unless the party has +0x5718 and +0x5714 set, else the members with a status above 2 (+0x11B0, stride
 // 0x220). Name inferred.
 #define T5_Party_GetMemberCount 0x1E6748
+#define T5_Party_GetMemberCount_ZM 0x4F9928
 // Members of a private match or Combat Training take the map and gametype from partystate as strings
 // (Com_SessionModeIs(3) at 0x2003C8, (5) at 0x2004A8, host side 0x209678 / 0x209778). Host and members look the
 // display name for party_gametype up in a list of their own (0x42D8F8), a name missing there stays the internal one: in
@@ -112,6 +132,7 @@
 // () onlinegame && !xblive_privatematch && !xblive_basictraining && !xblive_theater, dvar reads only. Wager matches
 // pass.
 #define T5_Com_IsPublicOnlineGame 0x39EC58
+#define T5_Com_IsPublicOnlineGame_ZM 0x39AD80 // onlinegame && !xblive_privatematch
 // (localClientNum, rotationIndex) sets ui_mapname / ui_gametype (and xblive_rankedmatch, party_teambased, ...) from the
 // current playlist's rotation entry. Wager matches pick the playlist by wagerCategory instead.
 #define T5_Playlist_SetRotationEntry 0x440910
@@ -175,11 +196,14 @@
                                   // list for both parties, cleared by the party reset 0x1F98B0
                                   // (memset at 0x1F9A48) for either party. Takes the first entry with an empty
                                   // name, in a full list the one with the smallest time, I_strncpyz(.., 0x20)
+#define T5_Party_BanName_ZM 0x4FA1B0 // banClient (0x4C2948) calls it
 #define T5_Party_IsBanned 0x1E7830 // (name), 1 if the name is in the ban list Party_BanName fills, 0 for a null or
                                    // empty name. r3 at the join check 0x2134CC is a 0x20 copy of the joining name,
                                    // compared case-sensitively (0x4DCF50)
+#define T5_Party_IsBanned_ZM 0x4FA6A8
 #define T5_PartyBanListOffset 0x53CC // on LobbyParty, 16 entries: +0x00 name (0x20), +0x20 int from 0x169528C
                                      // (a time, unverified)
+#define T5_PartyBanListOffset_ZM 0x15DC
 #define T5_PartyBanEntrySize 0x24
 // (feature, clan, name, plain, out): for the "tagcolor" feature writes "[^%i%s^7]%s" to out, for "tagrot" the same with a
 // color that changes over time, otherwise leaves out as it is. The caller fills out with the plain text first, the lobby
@@ -191,40 +215,70 @@
 #define T5_RankIcon_Lookup 0x1DAB40
 
 // Both are tail calls of CL_ConsolePrint (0x1AF228) with channel 2 / 3
-#define T5_CG_GameMessage 0x113550 // (localClientNum, msg)
+#define T5_CG_GameMessage 0x113550 // (localClientNum, msg), in ZM a third parameter follows, 0 in the game's own calls
+#define T5_CG_GameMessage_ZM 0x534C00
 #define T5_Sys_IsMainThread 0x3D2CF8 // compares the current thread id with the saved one
+#define T5_Sys_IsMainThread_ZM 0x3B2CF0
 #define T5_Scr_Notify 0x354F08 // (ent, stringValue, paramcount), Scr_NotifyNum on ent->s.number
 #define T5_GEntities 0x12AB290 // g_entities
 #define T5_GEntitySize 0x2F8
 // FindEntityId(inst, entnum, classnum, clientNum), name inferred from CoD4: Scr_NotifyNumInternal (0x5D34F8) calls it
 // at 0x5D3678 and passes the result to VM_Notify as the owner id, skipping the notify if it is 0. Leaf function that
 // looks up entnum + 0x800000 in the class map at 0xB62DD0 and never allocates (unlike Scr_GetEntityId at 0x5C2B00).
-// MP-only (host menu), so no _ZM define; the ZM counterpart would be 0x5AFDA0 (bo1-re match, unverified).
+// Only used in MP, so no _ZM define; the ZM counterpart would be 0x5AFDA0 (bo1-re match, unverified).
 #define T5_FindEntityId 0x5C60B8
 // (clientNum, type, text): sends a server command to one client, or to all for clientNum -1. The GSC method
 // setclientdvar (0x2C8E50) sends v <name> "<value>" with type 1. The client's handler (0x166010) takes any dvar name and
 // creates a missing dvar (0x4CED78).
 #define T5_SV_GameSendServerCommand 0x3E95F0
 #define T5_ClServerId 0xD25EF0 // cl.serverId, UIScript_scriptmenuresponse (0x44BB18) sends it as "cmd mr %i %i %s"
+#define T5_ClServerId_ZM 0x16F4980 // UIScript_scriptmenuresponse (0x3ED100)
 
 #define T5_PadGetData 0x8C6A98 // import stub of cellPadGetData
+#define T5_PadGetData_ZM 0x7DB9D8 // confirmed on a console
 // Bindings of the first local client: pointer to the command text or 0, one entry per key number. Traced statically from
-// unbind (0x1C3598) and unbindall (0x1C32E0), which index 0xD19798 + client * 0x1128 + 0x12C + key * 0x10. MP-only.
+// unbind (0x1C3598) and unbindall (0x1C32E0), which index 0xD19798 + client * 0x1128 + 0x12C + key * 0x10.
 #define T5_KeyBindings 0xD198C4
+#define T5_KeyBindings_ZM 0xB4EB78 // unbindall (0x1758B8) indexes 0xB4EA4C the same way, the key numbers match MP; confirmed on a console
 #define T5_KeyBindingSize 0x10
 #define T5_KeyLeftStick 16 // BUTTON_LSTICK in the game's key names, BUTTON_RSTICK is 17
 #define T5_VM_Notify 0x5CD370
+#define T5_VM_Notify_ZM 0x5B7288
+// unsigned int, scrVarPub[0].levelId in ZM (scrVarPub at 0x1AE9600, 0x58 per instance), the owner id of the scripts'
+// "level". 0x5B5D58 allocates it with the time array and anim objects, in CoD4's order. Static analysis, unverified.
+#define T5_ScrLevelId_ZM 0x1AE9620
+#define T5_VarTypePrecodePos 8 // name from CoD4, type of the stack entry below a notify's parameters (0x5BD8CC, 0x5B766C in ZM)
 // (localClientNum, uiContext). In a match the 2D function of each local client calls it (0xF25EC).
 #define T5_Menu_PaintAll 0x465368
+#define T5_Menu_PaintAll_ZM 0x407150 // called by UI_Refresh (0x3DF030) and cgame (0xD2AC0) like in MP; confirmed on a console
 // (localClientNum, stereo view?) starts the frame's full screen command list (0x74ECE0) after the views of all local
 // clients. The backend runs it behind them on the whole buffer (0x797B48); the lobby's menus are drawn there too. Called
 // once per frame (0x1DCAEC, 0x1DCDF4). Traced statically, name inferred.
 #define T5_SCR_DrawFullScreen 0x1DC4B0
+#define T5_SCR_DrawFullScreen_ZM 0x179798 // command list 0x68F508, after the views (0x17A11C, 0x17A27C); confirmed on a console
 #define T5_CL_GetLocalClientActiveCount 0x704D70 // () -> active local clients, more than 1 in a split screen match
+#define T5_CL_GetLocalClientActiveCount_ZM 0x17E500 // same code as MP, confirmed on a console
 #define T5_ClientCommand 0x2D6140
+#define T5_ClientCommand_ZM 0x26CFF8
 #define T5_ClientEndFrame 0x2BE130
 
 #define T5_ForceHost_Patch 0x20EE5C // original: beq (0x4182FD0C)
+#define T5_ForceHost_Patch_ZM 0x51BFEC // original: beq cr1 (0x4186FBF0), in 0x51B978
+// Zombies only: a public lobby whose members are all local players never starts, whatever party_minplayers says. The
+// host's lobby frame compares the member count with the local ones (0x4FF4D8), and the lobby's status text (0x5006C0)
+// then always asks for 1 more player. Confirmed on a console: with the first patch a public lobby starts alone. The patch
+// of the text is unverified.
+#define T5_LocalOnlyLobby_Patch_ZM 0x51C3F0 // original: beq cr6 (0x419A0090)
+#define T5_LocalOnlyLobbyText_Patch_ZM 0x500C60 // original: bne+ cr7 (0x40FEFE94)
+#define T5_LocalOnlyLobbyText_Target_ZM 0x500AF4 // the text for party_minplayers minus the member count
+// Zombies only: in SV_WakeServer the server ends an online or LAN match with EXE_TOOFEWPLAYERS once all players are
+// connected and exactly one client is left. The branch skips that for any other count. Confirmed on a console in a
+// public match.
+#define T5_TooFewPlayers_Patch_ZM 0x4CD948 // original: bne (0x4082F948)
+#define T5_TooFewPlayers_Target_ZM 0x4CD290
+// In NetMsg_ready (0x5210E0), where the host turns the "<party id>ready <0/1>" of a member into the value for its ready
+// byte. li r24, 1 instead takes every member as ready. Static analysis, unverified.
+#define T5_NetMsgReady_Patch_ZM 0x52120C // original: srwi r24, r28, 31 (0x57980FFE)
 // 0x697B20 (controller, slots) rates the console as a good host. It returns false if the Demonware NAT type is 3, if
 // the allow-host byte 0x1FE0908 is clear (set by the Live init, cleared for good by SV_ServerThread when the server
 // lags, which then runs hostmigration_start: 0x3F0530), if the host ratio from the stats fails (0x6ABF30, dvars
@@ -235,12 +289,14 @@
 // patches skip the NAT, bandwidth and allow-host checks; the host ratio and the Demonware network stay. Traced
 // statically, names and meanings inferred.
 #define T5_Live_IsGoodHost 0x697B20
+#define T5_Live_IsGoodHost_ZM 0x60E470 // same checks without the host ratio, allow-host byte 0x1C13D88
 // Party_StayHost passes (*(*(party + 0) + 0x7B0), *(*(party + 0) + 0x48) + *(*(party + 0) + 0x4C)) to
 // T5_Live_IsGoodHost (0x2162A0, all lwz); the own nomination adds the same two counts (0x218584). Probably the
 // controller and the slot counts. The same pointer is the session T5_Party_SendMessage takes, with its +0x7B0 as the
 // localClientNum, so +0x7B0 may be the local client instead. Meanings unverified.
 #define T5_PartySettingsOffset 0x0 // pointer, name inferred
 #define T5_PartySettingsControllerOffset 0x7B0
+#define T5_PartySettingsControllerOffset_ZM 0x200 // read by Party_StayHost (0x522A14)
 #define T5_PartySettingsSlotsOffset 0x48
 #define T5_PartySettingsExtraSlotsOffset 0x4C
 #define T5_GoodHost_NatPatch 0x697CC4 // NAT type 3 -> no good host, original: beq (0x4182FEBC)
@@ -248,6 +304,9 @@
 // allow-host byte clear -> no good host, original: bne cr1 T5_GoodHost_AllowHostTarget (0x40860034)
 #define T5_GoodHost_AllowHostPatch 0x697B7C
 #define T5_GoodHost_AllowHostTarget 0x697BB0
+#define T5_GoodHost_NatPatch_ZM 0x60E5CC // original: beq (0x4182FF3C)
+#define T5_GoodHost_BandwidthPatch_ZM 0x60E694 // the result for too little bandwidth, original: li r9, 0 (0x39200000)
+#define T5_GoodHost_AllowHostPatch_ZM 0x60E4C8 // original: beq cr1 (0x41860040)
 // SV_ServerThread, public online games with sv_endGameIfISuck (default 1) only: a ring of the last 200 server frames
 // (0x1703954) marks each frame with more than 2 clients where more of them are lagged out than not. Above 100 marked
 // frames it clears the allow-host byte (0x68C2B8) and runs hostmigration_start, whose server handler (0x3E02C8)
@@ -283,10 +342,13 @@
 #define T5_GamerProfile_UpdateDvarsFromProfile 0x563080 // also sets clanName from the profile
 #define T5_GamerProfile_UpdateProfileFromDvars 0x562090
 #define T5_Dvar_GetString 0x4C7370
+#define T5_Dvar_GetString_ZM 0x454DB8
 // (name, value): an unknown name registers a new string dvar with the value (Dvar_RegisterNew 0x4C9B98, type 7, flags
 // 0x4000, at 0x4CF2D8).
 #define T5_Dvar_SetStringByName 0x4CF170
+#define T5_Dvar_SetStringByName_ZM 0x45BF70
 #define T5_Dvar_SetInt 0x4CB970 // (dvar, value), formats "%i" and sets it; NetMsg_go sets playlist with it (0x1F5338)
+#define T5_Dvar_SetInt_ZM 0x459348
 #define T5_KeyboardInvalidChars_Patch 0x3FF264 // character check passed, original: bne cr1 (0x40860048)
 #define T5_KeyboardInvalidChars_Target 0x3FF2AC
 
@@ -319,8 +381,14 @@
 #define T5_PrestigeUnlock_EmblemIconLockedUi 0x6F8E0 // icon lock shown in the UI (0x6F808), original: bgt cr6 (0x4199FFC4)
 
 #define T5_PartyData 0x2023500
-#define T5_CgClientInfoBase 0xC3DFB8 // pointer, + i * 0x5D0 + 0x5DB04 = client name, + 0x5DB50 = clan tag (team message
-                                     // popup at 0x1727CC)
+#define T5_CgClientInfoBase 0xC3DFB8 // pointer to cg_t, + i * 0x5D0 + 0x5DB50 = clan tag (team message popup at
+                                     // 0x1727CC)
+#define T5_CgClientInfoBase_ZM 0x1728220
+#define T5_CgClientInfoSize 0x5D0
+#define T5_CgClientInfoSize_ZM 0x47C
+#define T5_CgClientNameOffset 0x5DB04 // char[], name of client 0 (clientinfo + 0xC)
+#define T5_CgClientNameOffset_ZM 0xBCEB0 // char[0x20], clientinfo + 0x10, copied from clientState + 0x44 by
+                                         // I_strncpyz at 0x555768 (static, unverified)
 #define T5_CgClientClanSize 8 // clan tag at clientinfo + 0x5DB50: filled from the snapshot by I_strncpyz(.., 8) at
                               // 0x1698B0, copied to the scoreboard with size 8 at 0x13C738, another field at + 0x5DB58
 #define T5_CgClientRankOffset 0x5DB30 // int, rankId (level - 1) at clientinfo + 0x38, copied from clientState + 0x64 at
@@ -330,58 +398,83 @@
                                       // 0xF95F8. 0 = free (FFA), 3 = spectator (values inferred, unverified)
 #define T5_CgClientNumOffset 0x0 // cg_t.clientNum, the local player's server client slot. 0x116D30 compares it in each of the
                                  // 4 local cg_t (stride 0x6B100), 0x155F7C indexes the 0x5D0 client info array with it
+#define T5_CgClientNumOffset_ZM 0x0
 #define T5_CgSnapOffset 0x28 // cg_t.snap, pointer to the current snapshot_t (0 before the first one): 0x16B7C8 (likely
                             // CG_ProcessSnapshots, name guessed) reads snap->serverTime through it, nextSnap is at + 0x2C
+#define T5_CgSnapOffset_ZM 0x30 // nextSnap at + 0x34, read by 0x557690
+// The clients in a zombies snapshot_t: clientState_t[T5_SnapMaxClients_ZM], the client number at + 0x0. 0x554888 copies
+// them to the clientinfo, where no clearing of a client who left was found (static, unverified).
+#define T5_SnapClientCountOffset_ZM 0x1A34 // int
+#define T5_SnapClientsOffset_ZM 0x44180
+#define T5_SnapClientSize_ZM 0x80
+#define T5_SnapMaxClients_ZM 32 // inferred from the next known field at + 0x45184
 #define T5_SnapPingOffset 0x4 // int, snapshot_t.ping in ms, copied by CL_GetSnapshot (0x1A5A98) from the client snapshot
                               // + 0x18. Measured by the client per snapshot as in Q3 (unverified for T5)
+#define T5_SnapPingOffset_ZM 0x4 // copied by CL_GetSnapshot (0x4D5058) from the client snapshot + 0x14
 #define T5_LobbyParty 0xD53910 // party struct (id 0 at +0x57B8), checked by Party_IsHost (0x698490) (static, unverified),
                                // the pregame lobby (verified in game)
+#define T5_LobbyParty_ZM 0x17218A8 // id at +0x19AC
 #define T5_GameParty 0xD5A090 // second party struct Party_IsHost checks (id 1), set up at 0x1E8B38, the private party
                               // (verified in game)
+#define T5_GameParty_ZM 0x1724228
 #define T5_PartyHostIndexOffset 0x5668 // int, member index of the host. The start of a vote (0x2187F8, 0x2184F8) doesn't
                                        // write it (static)
+#define T5_PartyHostIndexOffset_ZM 0x1878
 #define T5_PartyMigratingOffset 0x8 // byte, a vote for a new host is running, no matter who started it. Set at 0x21856C, cleared
                                     // by the new host's partystate (0x20031C), the timeout (0x2196D0) and leaving
-                                    // (0x1F9A70). The host checks it before it starts a vote (0x20F4C8). Traced statically
+                                    // (0x1F9A70). The host checks it before it starts a vote (0x20F4C8). Same offset in
+                                    // ZM (set at 0x523AB8). Traced statically
 #define T5_PartyActiveOffset 0x5714
+#define T5_PartyActiveOffset_ZM 0x1928
 #define T5_PartyRunningOffset 0x5718 // int, 1 in the lobby, 0 during a match (static, unverified). A migration never
                                      // finishes while it is 0 (0x218CC4)
+#define T5_PartyRunningOffset_ZM 0x192C // read by the migration frame (0x523FDC)
 #define T5_PartyIsHostOffset 0x570C // int, local player is host
+#define T5_PartyIsHostOffset_ZM 0x1920
 #define T5_PartyWantsMigrationOffset 0x56EA // byte, the host asks for a better host before the next countdown. Set when a
                                             // lobby is created (0x20CFCC) and when a countdown is aborted (0x20F348).
                                             // Cleared when a migration ends: Party_BecomeHost (0x1EC280),
                                             // Party_MigrationFrame when the old host wins (0x219174), NetMsg_migrateto
                                             // (0x2199EC), also by 0x1E86C0. Traced statically.
+#define T5_PartyWantsMigrationOffset_ZM 0x18FE // read by the host's lobby frame (0x51C3F4)
 // (party) sends findbest to the members and starts the vote for a new host (0x2184F8). Callers: the host's lobby frame
 // (0x20F4DC), instead of starting the countdown while T5_PartyWantsMigrationOffset is set, and the lobby start
 // (0x1F1878). Each call clears all nominations (0x217188) and restarts the migration timer at +0x10 (0x218AA0).
 // Traced statically, name inferred.
 #define T5_Party_StartHostMigration 0x2187F8
+#define T5_Party_StartHostMigration_ZM 0x523D18 // the vote start is 0x523A40
 // (party, localClientNum, nominee, preferred, bandwidth, natType, flag) stores the local player's vote for a new host and
 // sends it to all members ("nominee"). The receivers (0x21A3E8) take over a nominee that is better than their own,
 // comparing preferred first, then natType (signed, lower wins), flag and bandwidth (signed, higher wins). The game always
 // starts with preferred 0 (0x2184F8) and nominates -1 if it rates the console as a bad host (0x2185B4). natType is 1
 // (open) to 3, or 0 without connection info (0x68FDA0). Traced statically, all names inferred.
 #define T5_Party_SendNomination 0x2164C8
+#define T5_Party_SendNomination_ZM 0x522C30 // receivers: 0x5249F0, same comparison
 // (session, localClientNum, memberIndex, memberAddress, text) sends a party message ("<party id><name> <args>") to one
 // member, memberAddress is its +0x74. findbest (0x218838) goes to every member with a status above 2 and an address type
-// other than 2 this way. Traced statically, all names inferred, MP-only.
+// other than 2 this way. Traced statically, all names inferred.
 #define T5_Party_SendMessage 0x1E13C8
+#define T5_Party_SendMessage_ZM 0x4F72C8
 // (party, name, localClientNum, netadr in 3 registers, msg) runs the handler of a migration message (findbest, nominee,
 // ...), name includes the party id. The last of the party tables (0x1EBF08), so it gets every name the other two don't
-// know, and returns 0 for one it doesn't know either. Traced statically, name inferred, MP-only.
+// know, and returns 0 for one it doesn't know either. Traced statically, name inferred.
 #define T5_Party_DispatchMigrationMessage 0x216368
+#define T5_Party_DispatchMigrationMessage_ZM 0x522AD0 // the last of three tables (0x4FDBF0)
 // (party, netadr in 3 registers) the index of the member with that address, negative if there is none. NetMsg_nominee
-// finds the sender with it (0x21A5C8). Traced statically, name inferred, MP-only.
+// finds the sender with it (0x21A5C8). Traced statically, name inferred.
 #define T5_Party_FindMemberByAddress 0x1EF198
+#define T5_Party_FindMemberByAddress_ZM 0x500098
 // (party) the member path into a migration: run when the host is unreachable (no message for party_clientTimeout, or the
 // connection to its game was lost). Only a LobbyParty in a public online game migrates, any other party ends. Kept as a
 // fallback trigger for Force Host Migration if a member-initiated findbest is ignored. Traced statically, name inferred, MP-only.
 #define T5_Party_HostUnreachable 0x1FA210
 #define T5_PartyMembersOffset 0x11B0 // 18 members of 0x220: +0x00 status byte (slot used if > 2), +0x18 name, +0x5C clan tag
+#define T5_PartyMembersOffset_ZM 0x1028 // 4 members of 0x108, the fields up to the prestige are where MP has them
 #define T5_PartyMemberSize 0x220
+#define T5_PartyMemberSize_ZM 0x108
 #define T5_PartyMemberXuidOffset 0x10 // uint64, read by 0x208D84 and looked up in the linked party with 0x1E68E0
 #define T5_PartyMaxMembers 18 // members of T5_PartyMemberSize at T5_PartyMembersOffset
+#define T5_PartyMaxMembers_ZM 4
 #define T5_PartyMemberNameOffset 0x18
 #define T5_PartyMemberNameSize 0x20 // next field at +0x38
 #define T5_PartyMemberClanOffset 0x5C // clan tag, read by the lobby list (0x222A90) and 0x21C130. T5_PartyMemberClanSize
@@ -395,19 +488,34 @@
 // Set from the party message "rank <rankId> <prestige> <codpoints>" (sent at 0x1FB768, handled at 0x2122F0)
 #define T5_PartyMemberRankOffset 0xC8 // int, rankId (level - 1)
 #define T5_PartyMemberPrestigeOffset 0xCC // int
+// byte, the member is ready. The host counts them against party_readyPercentRequired before the countdown (0x4F9B48 in
+// ZM) and sends them in partystate. A member's console sends its own state again every 200 ms while the host's differs
+// (0x50AFB4 in ZM). Traced statically.
+#define T5_PartyMemberReadyOffset 0xE0
+// (party, ready), body of the xpartyready command: sets the ready byte of all local members and sends it. Does nothing
+// if party_readyPercentRequired is 0. Uses va(). Traced statically, name inferred.
+#define T5_Party_SetLocalReady 0x1E9C10
+#define T5_Party_SetLocalReady_ZM 0x4FC8C8
+// (party, memberIndex), host only: marks the member as changed for everyone and sends partystate. Traced statically,
+// name inferred.
+#define T5_Party_SendMemberState 0x2069B8
+#define T5_Party_SendMemberState_ZM 0x5131C0
 // (party, ?, firstMember, targetMember, msg), writes the members from firstMember on into a partystate message until
 // it's full: name with MSG_WriteString, clan tag with MSG_WriteData. Only called by the host's partystate sender
 // (0x208DB0, "%ipartystate"), at 0x209404, 0x209538 and 0x2096FC.
 #define T5_Party_WriteMembers 0x204820
+#define T5_Party_WriteMembers_ZM 0x5128B8
 // SceNpId of each local user, indexed by controller. The userinfo sends it as "npid" (online id first). Whether changing it
 // while connected to a server breaks anything is untested on console.
 #define T5_LocalUserNpIds 0x2000934
+#define T5_LocalUserNpIds_ZM 0x1C33DB0
 #define T5_LocalUserNpIdSize 0x24
 // Sign-in info of each local user, indexed by controller: int state (0 signed out, 1 without PSN, 2 with PSN; checked at
 // 0x68F228 before a user joins a party), name at +0x4. The userinfo builder (0x3A73C0, via 0x68BF48) sends that name as
 // "name", the party copies it into the local member when it's added (0x207BD0). A guest gets the state and the name of
 // the first user that has a name and isn't a guest, cut to 13 characters, with "(<controller + 1>)" behind it (0x68D5E8).
 #define T5_LocalUsers 0x2000A10
+#define T5_LocalUsers_ZM 0x1C33E88 // same stride and name offset (static, unverified)
 #define T5_LocalUserSize 0x48
 #define T5_LocalUserNameOffset 0x4
 #define T5_LocalUserNameSize 0x24 // next field at +0x28
@@ -415,6 +523,7 @@
 // (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set. It runs for all four local clients before the
 // flag is cleared (0x3A44B8), so one flag covers every split screen player.
 #define T5_DvarModifiedFlags 0x18F019C
+#define T5_DvarModifiedFlags_ZM 0x13DF84C
 #define T5_PlaylistEntries 0x18950B8 // 64 entries of 0x98: +0x00 rule string
 // int, the playlist key "maxparty" (parser 0x445CD0): the largest party that may search for the playlist, read only
 // through 0x43F398 (debug string "GetPlaylistMaxPartySize() = %d"). Not the lobby's player limit.
@@ -445,6 +554,8 @@
 #define T5_Stats_Prestige 0x20946DD
 #define T5_Stats_Rank 0x20946E1 // little endian, rank id (level - 1), what the menus show
 #define T5_StatsSize 0x9968
+#define T5_StatsSize_ZM 0x400 // static, unverified
+#define T5_StatsDataOffset 0x28 // same in ZM
 // The DDL data starts at T5_Stats_Base + 0x28, the layout is in data/mp/stats_ddl.txt
 // in bo1-re. itemstats: 256 items of 671 bits from bit 4, the first 3 bits of an item
 // are isproversionunlocked (then new, purchased), bits packed from the lowest one.
@@ -501,11 +612,17 @@
 // Import stubs of the game's sys_net functions (data/mp/imports.csv in bo1-re), for the webMAN notification, so the
 // plugin doesn't import sys_net itself. Not called directly: notify_init resolves the functions from their import slots.
 #define T5_Net_socket 0x8C62B8
+#define T5_Net_socket_ZM 0x7DB1F8
 #define T5_Net_connect 0x8C6130
+#define T5_Net_connect_ZM 0x7DB070
 #define T5_Net_send 0x8C63D0
+#define T5_Net_send_ZM 0x7DB310
 #define T5_Net_recv 0x8C7D68
+#define T5_Net_recv_ZM 0x7DCC70
 #define T5_Net_setsockopt 0x8C6210
+#define T5_Net_setsockopt_ZM 0x7DB150
 #define T5_Net_socketclose 0x8C6168
+#define T5_Net_socketclose_ZM 0x7DB0A8
 
 // Friends As Party (MP only)
 // (localClientNum, clientNum), returns the client's byte in the party flag array at 0xD25EFC (localClientNum is not
@@ -563,24 +680,45 @@
 // bg_weaponDefs, WeaponVariantDef*[] by weapon index, BG_GetWeaponDef (0xC0A98) reads [i][2] (likely per bo1-re)
 #define T5_BgWeaponDefs 0xBD877C
 
-// Anti-Freeze (MP only)
+// Anti-Freeze. The addresses and facts in the comments are MP's; zombies has the same code and layouts where there is no
+// _ZM value (static, unverified).
 // (localClientNum, serverCommandNumber), tokenizes the reliable server command and returns 0 if CG_ServerCommand
 // (0x164BB8) shouldn't run it. Called by CG_ExecuteNewServerCommands (0x166DF0) for each new command.
 #define T5_CL_CGameNeedsServerCommand 0x1A6F00
+#define T5_CL_CGameNeedsServerCommand_ZM 0x4D6048
 #define T5_ClientConnection 0xD223C8 // pointer, + localClientNum * T5_ClientConnectionSize
+#define T5_ClientConnection_ZM 0x16F0EEC
 #define T5_ClientConnectionSize 0x35890
+#define T5_ClientConnectionSize_ZM 0x31608
 #define T5_ServerCommandSequenceOffset 0x4348 // int, last received reliable command
+#define T5_ServerCommandSequenceOffset_ZM 0x10140
 #define T5_LastExecutedServerCommandOffset 0x434C // int, set by CL_CGameNeedsServerCommand
+#define T5_LastExecutedServerCommandOffset_ZM 0x10144
 #define T5_ServerCommandsOffset 0x4350 // T5_MaxReliableCommands commands of T5_ServerCommandSize chars
+#define T5_ServerCommandsOffset_ZM 0x10148
 #define T5_MaxReliableCommands 128
 #define T5_ServerCommandSize 0x400
+#define T5_ServerCommandSize_ZM 0x200
 #define T5_MaxConfigstrings 0xAC2 // "d <index> <value>": CL_CGameNeedsServerCommand calls Com_Error above 0xAC1
+#define T5_MaxConfigstrings_ZM 0xC4D
+// ZM's CG_ServerCommand is 0x12AEB8. Its "d" is a list of "<hex index> <hex length> <text>". Long ones come in pieces ("x",
+// "y", "z"), so a server command there can't be shortened without breaking the lengths.
+#define T5_BigConfigstring 0xCF7FD0 // char[T5_BigConfigstringSize], where "x", "y" and "z" put a long "d" together
+#define T5_BigConfigstring_ZM 0x16EB148
+#define T5_BigConfigstringSize 0x4000
+// Limits of ZM server commands, from the code that handles them (static, unverified)
+#define T5_CgMaxClients_ZM 4 // "?"
+#define T5_MaxGentities_ZM 0x400 // "="
+#define T5_LeaderboardCount_ZM 33 // "7", ids at 0x8492E0
+#define T5_LeaderboardMaxValues_ZM 10 // "7", int array on the stack of 0x601630
+#define T5_DvarPtr_com_maxclients_ZM 0x1210B08 // "^"
 // (localClientNum?, msg_t* msg), OOB handler for "v" (0x1E1780), "vt" (0x1E04E8) and "relay", called by
 // CL_ConnectionlessPacket (0x1CC320) at 0x1CC3C0 with the packet tokenized in T5_CmdArgsSlot. "relay <n>" uses
 // strtol(argv1) unchecked as party member index (party + 0x1210 + n * 0x220, then 0x1E13C8 reads
 // 0x2023500 + 0x3C0 + n * 0x38), "v" and "vt" check theirs (<= 0x11). Returns 1 if handled. Name and first parameter
 // inferred.
 #define T5_CL_RelayPacket 0x1CB160
+#define T5_CL_RelayPacket_ZM 0x4E7540
 // (netchan_t* chan, msg_t* msg), Netchan_Process (name inferred from CoD4): the server (0x3EFA24) and the client
 // (0x1CD7B8) pass every sequenced packet through it, 0 drops the packet. It reads the sequence (4 bytes, the server's
 // netchan, sock 4, then a 2 byte qport), from byte 0: MSG_BeginReading runs first (0x3C7CB0 / 0x3C7D94, confirmed).
@@ -600,6 +738,7 @@
 // past cursize from splitData, until cursize + splitSize). The server's fragment buffer has 0x800 bytes, the client's
 // 0x10000. The server's netchan is at +0x10 of its client_t (0x3EFA18).
 #define T5_Netchan_Process 0x3C7C18
+#define T5_Netchan_Process_ZM 0x56FCA0
 #define T5_NetchanSockOffset 0x04
 #define T5_NetchanSockServer 4
 #define T5_NetchanSequenceMask 0x1FFFFFFF
@@ -609,6 +748,7 @@
 #define T5_NetchanFragmentMaskOffset 0xD0
 #define T5_NetchanMaxFragments 128
 #define T5_ClientNetchanOffset 0x10
+#define T5_ClientNetchanOffset_ZM 0x14
 #define T5_MsgDataOffset 0x08
 #define T5_MsgSplitDataOffset 0x0C
 #define T5_MsgMaxsizeOffset 0x10
@@ -617,47 +757,62 @@
 // *(int*)0xBD8778 + 1. BG_GetWeaponDef (0xC0A98) indexes 0xBD877C unchecked, also for the server commands "C" (0x165A4C)
 // and "a" (0x165C54, through 0x198330).
 #define T5_BG_GetNumWeapons 0xC0A68
+#define T5_BG_GetNumWeapons_ZM 0xA4938
 // uint16_t[T5_DynEntDrawTypes], dynamic entities per draw type (0x293AD8 reads it). These belong to the client lists;
 // two more counts, probably the server's, seem to follow (unverified, inferred from the gap to 0x1455C88). The server command
 // "j <id> <drawType> <6 floats>" (0x165C5C) indexes the lists at 0x1455C88 and 0x1455C98 with both numbers unchecked in
 // 0x28BCA8, the id as 16 bits, and writes to the entry. The floats (position, direction) reach the physics impulse in
 // 0x542988 unchecked. Names inferred from the code.
 #define T5_DynEntCounts 0x1455C7E
+#define T5_DynEntCounts_ZM 0x11ED8FE
 #define T5_DynEntDrawTypes 2
 // The client side tokenizer. CL_CGameNeedsServerCommand tokenizes with Cmd_TokenizeString, "d" ends it and tokenizes
 // again with Cmd_TokenizeStringWithLimit(text, 3). CG_ExecuteNewServerCommands ends it only when 1 was returned.
 #define T5_Cmd_TokenizeString 0x39B538
+#define T5_Cmd_TokenizeString_ZM 0x397418
 #define T5_Cmd_TokenizeStringWithLimit 0x39B828
+#define T5_Cmd_TokenizeStringWithLimit_ZM 0x397708
 #define T5_Cmd_EndTokenizedString 0x39A150
+#define T5_Cmd_EndTokenizedString_ZM 0x396F08
 // CmdArgs layout of both tokenizers (T5_CmdArgsSlot, T5_SvCmdArgs): +0x00 nesting, argc[nesting] at
 // T5_CmdArgsArgcOffset, argv[nesting] at T5_CmdArgsArgvOffset.
 #define T5_CmdArgsArgcOffset 0x84
 #define T5_CmdArgsArgvOffset 0xA4
 // (index), thread local values. T5_CmdArgsSlot is the client side CmdArgs.
 #define T5_Sys_GetValue 0x3D2C40
+#define T5_Sys_GetValue_ZM 0x3B2C30
 #define T5_CmdArgsSlot 4
 #define T5_game_strtol 0x44824 // the game's strtol, CG_ServerCommand and "d" read argv1 with (argv1, NULL, 10)
+#define T5_game_strtol_ZM 0x44850
 #define T5_game_atof 0x43D48 // the game's atof, CG_ServerCommand reads the floats of "j" with (argv, NULL, 0)
+#define T5_game_atof_ZM 0x43D74
 // Every 2D text draw (R_AddCmdDrawText and the *WithEffects variants) copies its text into the render command here.
 #define T5_AddBaseDrawTextCmd 0x7538E8
+#define T5_AddBaseDrawTextCmd_ZM 0x693BB8
 // (textPool, poolSize, firstChar, charCount, font, x, y, xScale, yScale, color, style), the other builder of the same
 // draw-text command (id 16): copies charCount bytes of a ring buffer from firstChar on. Only called by three wrappers
 // (0x753610, 0x753768, 0x753860) from the console's message windows. Name and prototype inferred from CoD4 and the
 // register use.
 #define T5_R_AddCmdDrawConsoleText 0x7533C0
+#define T5_R_AddCmdDrawConsoleText_ZM 0x693690
 // sv_cmd_args, the CmdArgs read by SV_Cmd_ArgvBuffer. SV_Cmd_Argc is inlined, there is no function to call.
 #define T5_SvCmdArgs 0x1461F74
+#define T5_SvCmdArgs_ZM 0x11F9FF4
 // (client_t* cl), copies name and clanAbbrev from the userinfo at T5_ClientUserinfoOffset into the client_t. Called on
 // connect and for each "userinfo" from the client.
 #define T5_SV_UserinfoChanged 0x3E49D0
+#define T5_SV_UserinfoChanged_ZM 0x4C03D8
 // (index, buffer, size), the only way the game (ClientUserinfoChanged 0x2C2AE8, ClientConnect 0x2C2FB8) reads userinfo.
 // 0x3E5EF8 calls ClientUserinfoChanged before SV_UserinfoChanged.
 #define T5_SV_GetUserinfo 0x3EAB20
+#define T5_SV_GetUserinfo_ZM 0x4C5060
 #define T5_ClientUserinfoOffset 0x720 // char[], userinfo string in client_t
 // client_t *, the client array (svs.clients, svs 0x1695280 + 0x1C) with stride T5_ClientSize. 0 while no server runs
 // (zeroed at 0x3EAA0C on shutdown), yet set for a non-host in a match too (seen on the console, where is unknown).
 #define T5_SvClients 0x169529C
+#define T5_SvClients_ZM 0x15F221C
 #define T5_ClientSize 0x651C8
+#define T5_ClientSize_ZM 0x3DDC0
 // (XZoneInfo* zones, count, sync), XZoneInfo = {name, allocFlags, freeFlags}. Every zone load and unload goes through it:
 // Cmd_loadzone_f (0x266018) via 0x265F60, and the level / UI code (e.g. 0x3A3298 frees with {NULL, 0, 0x40}). The
 // unload runs on the calling thread, before the load is handed off: a loop over the loaded zones calls the zone free
@@ -665,15 +820,20 @@
 // queued and the DB thread signaled (0x3D4410, 0x3D3FD8, 0x3D6388, no other caller). sync only selects the wait at
 // the end, the DB thread only loads. Names inferred from the code; quit exits the process.
 #define T5_DB_LoadXAssets 0x2615C0
+#define T5_DB_LoadXAssets_ZM 0x1B31B8
 // DB_FindXAssetHeader (0x2601A0, not called): a miss waits while a zone loads, then links a default entry under the
 // name (0x25E918), Com_Error once the entry pool is full. The anti-freeze reads the hash table itself instead.
 #define T5_XAssetHashTable 0xF3E97C // uint16_t[T5_XAssetHashTableSize] entry indices, 0 ends a chain
+#define T5_XAssetHashTable_ZM 0xCD737C
 #define T5_XAssetHashTableSize 30000
+#define T5_XAssetHashTableSize_ZM 25000
 // 16-byte entries: type, header, zoneIndex (u8), inuse (u8), nextHash (u16), nextOverride (u16). Layout from the
 // lookup code, field names inferred from the IW engine (unverified).
 #define T5_XAssetEntryPool 0xEC8C74
+#define T5_XAssetEntryPool_ZM 0xC74EF4
 #define T5_XAssetEntrySize 0x10
 #define T5_XAssetEntryPoolSize 30000 // entries, index 0 is never used (DB_LoadXAssets builds the free list from 1, 0x26183c)
+#define T5_XAssetEntryPoolSize_ZM 25000
 #define T5_XAssetEntryTypeOffset 0x0
 #define T5_XAssetEntryHeaderOffset 0x4
 #define T5_XAssetEntryNextHashOffset 0xA
@@ -685,27 +845,35 @@
 // Dvar_DisplayableValue inferred). Which dvar it was and how it got the pointer is unknown, a saved register pointed to
 // pool entry 1811 (bo1-re journal 67).
 #define T5_Dvar_ValueToString 0x4C45D0
+#define T5_Dvar_ValueToString_ZM 0x451D50
 // (dvar_t* dvar, DvarValue value, source), value by value in r4/r5, likely per bo1-re. Every setter ends here.
 // The first 4 instructions (cmpwi, mflr, stdu, std) are not PC-relative and no direct branch enters behind the first
 // one, so the CTR hook can replace them and its trampoline replay them. Five small setters (0x4C9278, 0x4C98C0,
 // 0x4C9950, 0x4CB6D0, 0x4CB760) reach it with a tail call: called from the module, directly, through a trampoline or at
 // the end of a chain of tail calls, they would break r2 (see docs/code-style.md). Traced in the disassembly from the
 // entry of every native and hooked function the module declares: none gets here that way, Dvar_SetInt and
-// Dvar_SetStringByName use bl. Check that before adding another native or hook.
+// Dvar_SetStringByName use bl. The same was traced for ZM. Check that before adding another native or hook.
 #define T5_Dvar_SetVariant 0x4C8570
+#define T5_Dvar_SetVariant_ZM 0x455FB8
 #define T5_DvarPtr_r_stereo3DOn 0x22A97F8 // bool dvar, the game's 3D option, archived; 0 until the renderer registered its dvars
+#define T5_DvarPtr_r_stereo3DOn_ZM 0x1CA2468
+#define T5_DvarPtr_sv_running_ZM 0x1210B64 // bool dvar, also set in the menus (map frontend); 0 until registered (0x39BED8)
 #define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
+#define T5_DvarPtr_r_stereo3DMode_ZM 0x1CA246C
 // int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
 // r_stereo3DMode was 1 then, else 0x260
 #define T5_RendererSceneHeight 0x22C7794
+#define T5_RendererSceneHeight_ZM 0x1CC0414
 #define T5_RendererSceneHeight2D 0x260
 #define T5_RendererSceneHeight3D 0x21C
 // int, connection state of local client 0 (the next one follows at + 0x1058): 7 from the server's connect response
 // (0x1CCB30) while the gamestate is parsed, 8 while loading (0x1CD8B4), 10 in game, lower without a server (names
 // inferred from usage)
 #define T5_ClientConnectionState 0xD1E264
+#define T5_ClientConnectionState_ZM 0x16F0988
 #define T5_ClientConnectionStateConnected 7
 #define T5_DvarPool 0x18F01B0 // s_dvarPool, dvar_s[T5_DvarPoolSize]
+#define T5_DvarPool_ZM 0x13DF860
 #define T5_DvarPoolSize 4096
 #define T5_DvarSize 0x70
 
@@ -724,6 +892,9 @@
 #define T5_ClientStateActive 5
 #define T5_ClientPingOffset 0x49CD0
 #define T5_ClientAddressTypeOffset 0x20
+#define T5_ClientAddressTypeOffset_ZM 0x24
+#define T5_NetAddressTypeLoopback_ZM 2 // the host's own client, clientkick (0x4BD848) refuses to kick it
+#define T5_ClientNameOffset_ZM 0x11378 // char[], the name banClient (0x4C2948) bans
 #define T5_NetAddressTypeIp 4
 // 0x9968 bytes, 32 full chunks of 0x4C6 and a partial 33rd. Same layout as T5_Stats_Base, no checksum over the data.
 #define T5_ClientStatsOffset 0x5A4F8
@@ -796,8 +967,8 @@
 #define T5_SL_TransferToCanonicalString 0x5A9178
 #define T5_SL_ConvertToString 0x5B6D10 // (sv, inst) -> string
 
-// Host performance (MP only)
-// Import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
+// Host performance
+// MP only: import stub of sceNpBasicGetFriendPresenceByNpId (data/mp/imports.csv in bo1-re). Blocking, and the friends menu
 // calls it per friend for every feeder query: count 0x674608, item 0x674278, item xuid 0x674050 (roles unverified),
 // lookup by xuid 0x673C28, and twice per comparison in the sort comparator 0x674848 (qsort 0x41970 from 0x673798).
 // Those only read the first 16 bytes of data (buffer offset 0x100); 0x684600 (friends news), 0x690D98 (game invite)
@@ -808,9 +979,11 @@
 // (0x1CEF40, 0x1D11A0) call it with msec 0. That it waits with SV_WaitServer for every due server tick (1000 / sv_fps) and
 // starts the next one on the server thread (wake at 0x3D53D0) is unverified, as are the names (bo1-re, guess).
 #define T5_SV_WakeServer 0x3F0708
+#define T5_SV_WakeServer_ZM 0x4CD220 // called by Com_Frame (0x39F3E0)
 // () waits until the server thread finished its frame. Also called before a server command runs on the main thread
 // (Cmd_ExecuteSingleCommand 0x39C258).
 #define T5_SV_WaitServer 0x3F0650
+#define T5_SV_WaitServer_ZM 0x4CC698
 // (localClientNum) -> the scoreboard entry of cg.clientNum (cg + clientNum * 0x5D0 + 0x5DB58, client info + 0x60), NULL
 // while that client info isn't valid. Its first int is the ping the scoreboard's ping graph draws (0x140234). Name and
 // layout inferred (bo1-re). The ping only updates while the scoreboard is open (stays 0 otherwise, seen on console).

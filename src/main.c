@@ -52,10 +52,7 @@ void launcher() {
 
     if (init_game() == 0) {
         printf(T5INFO "Silinium ready.");
-        // Notifications are MP only, the sys_net stubs have no ZM offsets.
-        if (isMultiplayer) {
-            notify_loaded();
-        }
+        notify_loaded();
     }
 
     sys_ppu_thread_exit(0);

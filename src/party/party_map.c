@@ -25,7 +25,6 @@ static int syncedRingIndex;
 void party_map_init() {
     t5nmi(Com_IsPublicOnlineGame);
     t5nmi(Playlist_SetRotationEntry);
-    t5nmi(Dvar_SetInt);
     t5nmi(Session_SetPlaylist);
     t5nmi(StringTable_Find);
     t5nmi(StringTable_Lookup);

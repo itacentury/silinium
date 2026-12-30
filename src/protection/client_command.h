@@ -6,7 +6,7 @@
  * @brief Owns the ClientCommand hook and runs the filters of the anti-freeze and the host
  *        menu.
  *
- * Both install it, so neither depends on the other's init. MP only.
+ * Both install it, so neither depends on the other's init.
  */
 
 #include <stdbool.h>

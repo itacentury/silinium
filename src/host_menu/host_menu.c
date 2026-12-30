@@ -30,7 +30,33 @@
 #include "tools/player_stats.h"
 #include "utils.h"
 
-bool host_menu_party_active(int party) { return *(int*)(party + T5_PartyActiveOffset); }
+/**
+ * Zombies and the campaign run their main menu as a level of its own, with a server:
+ * "frontend" or a menu_* map, the names the game itself treats as menu maps (0x39CB78).
+ */
+static bool on_menu_map() {
+    if (isMultiplayer) {
+        return false;
+    }
+    const char* map = Dvar_GetString("mapname");
+    return map && (strcmp(map, "frontend") == 0 || strncmp(map, "menu_", 5) == 0);
+}
+
+/** zombie_theater, zombie_cod5_*, zombietron (Dead Ops Arcade), ... */
+static bool on_zombies_map() {
+    const char* map = Dvar_GetString("mapname");
+    return map && strncmp(map, "zombie", 6) == 0;
+}
+
+bool host_menu_in_game() { return Dvar_GetBool("cl_ingame") && !on_menu_map(); }
+
+bool host_menu_server_running() { return Dvar_GetBool("sv_running") && !on_menu_map(); }
+
+bool host_menu_available() {
+    return isMultiplayer || !host_menu_in_game() || on_zombies_map();
+}
+
+bool host_menu_party_active(int party) { return *(int*)(party + t5o(PartyActiveOffset)); }
 
 static bool party_is_host(int party, int clientNum) {
     return host_menu_party_active(party) && PARTY_HOST_INDEX(party) == clientNum;
@@ -43,16 +69,16 @@ static bool party_is_host(int party, int clientNum) {
  */
 static bool is_host(int clientNum) {
     return CG_CLIENTINFO_BASE && CG_CLIENTNUM == clientNum &&
-           (party_is_host(T5_LobbyParty, clientNum) ||
-            party_is_host(T5_GameParty, clientNum));
+           (party_is_host(t5o(LobbyParty), clientNum) ||
+            party_is_host(t5o(GameParty), clientNum));
 }
 
 bool host_menu_party_is_local_host(int party) {
-    return host_menu_party_active(party) && *(int*)(party + T5_PartyIsHostOffset);
+    return host_menu_party_active(party) && *(int*)(party + t5o(PartyIsHostOffset));
 }
 
 int host_menu_max_clients() {
-    dvar_s* maxClients = Dvar_FindVar("sv_maxclients");
+    dvar_s* maxClients = Dvar_FindVar(isMultiplayer ? "sv_maxclients" : "com_maxclients");
     if (!maxClients) {
         return 0;
     }
@@ -64,20 +90,21 @@ int host_menu_max_clients() {
 }
 
 bool host_menu_lobby_parties_both_active() {
-    return host_menu_party_active(T5_LobbyParty) && host_menu_party_active(T5_GameParty);
+    return host_menu_party_active(t5o(LobbyParty)) &&
+           host_menu_party_active(t5o(GameParty));
 }
 
 int host_menu_lobby_view_party() {
-    bool lobby = host_menu_party_active(T5_LobbyParty);
-    bool game = host_menu_party_active(T5_GameParty);
+    bool lobby = host_menu_party_active(t5o(LobbyParty));
+    bool game = host_menu_party_active(t5o(GameParty));
     if (lobby && game) {
-        return hostMenu.lobbyShowGameParty ? T5_GameParty : T5_LobbyParty;
+        return hostMenu.lobbyShowGameParty ? t5o(GameParty) : t5o(LobbyParty);
     }
     if (lobby) {
-        return T5_LobbyParty;
+        return t5o(LobbyParty);
     }
     if (game) {
-        return T5_GameParty;
+        return t5o(GameParty);
     }
     return 0;
 }
@@ -88,7 +115,7 @@ int host_menu_lobby_party() {
 }
 
 void host_menu_send_private_party_state(int party) {
-    if (Dvar_GetBool("cl_ingame") || !Dvar_GetBool("xblive_privatematch")) {
+    if (host_menu_in_game() || !Dvar_GetBool("xblive_privatematch")) {
         return;
     }
     Party_UpdateState(party);
@@ -100,7 +127,7 @@ void host_menu_send_private_party_state(int party) {
  * public lobby keeps it, its own stock rules don't set it back.
  */
 static void send_lobby_party_state(int party) {
-    if (Dvar_GetBool("cl_ingame")) {
+    if (host_menu_in_game()) {
         return;
     }
     Party_UpdateState(party);
@@ -117,11 +144,11 @@ static bool party_can_show_player_count(int party) {
  * overwrite the lobby's count with the private party's.
  */
 static void refresh_lobby_player_count() {
-    if (party_can_show_player_count(T5_LobbyParty)) {
-        Party_UpdatePlayerCountStrings(T5_LobbyParty);
-    } else if (!host_menu_party_active(T5_LobbyParty) &&
-               party_can_show_player_count(T5_GameParty)) {
-        Party_UpdatePlayerCountStrings(T5_GameParty);
+    if (party_can_show_player_count(t5o(LobbyParty))) {
+        Party_UpdatePlayerCountStrings(t5o(LobbyParty));
+    } else if (!host_menu_party_active(t5o(LobbyParty)) &&
+               party_can_show_player_count(t5o(GameParty))) {
+        Party_UpdatePlayerCountStrings(t5o(GameParty));
     }
 }
 
@@ -147,7 +174,7 @@ static void refresh_lobby_player_count() {
  * thread-local slot (Sys_GetValue); on our own threads it faults on address 4.
  */
 static void apply_max_players(bool inGame) {
-    if (inGame && !Dvar_GetBool("sv_running")) {
+    if (inGame && !host_menu_server_running()) {
         return;
     }
     dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
@@ -167,11 +194,11 @@ static void apply_max_players(bool inGame) {
     }
     Dvar_SetInt(maxPlayers, hostMenu.maxPlayers);
     hostMenu.maxPlayersCapped = false;
-    if (host_menu_party_is_local_host(T5_LobbyParty)) {
-        send_lobby_party_state(T5_LobbyParty);
+    if (host_menu_party_is_local_host(t5o(LobbyParty))) {
+        send_lobby_party_state(t5o(LobbyParty));
     }
-    if (host_menu_party_is_local_host(T5_GameParty)) {
-        host_menu_send_private_party_state(T5_GameParty);
+    if (host_menu_party_is_local_host(t5o(GameParty))) {
+        host_menu_send_private_party_state(t5o(GameParty));
     }
     refresh_lobby_player_count();
 }
@@ -190,7 +217,7 @@ static PartyRemoval* party_removal(int party, int member) {
     if (member < 0 || member >= HOST_MENU_MAX_CLIENTS) {
         return 0;
     }
-    return &lastRemovals[party == T5_GameParty][member];
+    return &lastRemovals[party == t5o(GameParty)][member];
 }
 
 /**
@@ -275,7 +302,7 @@ static void unban_all() {
     memset(bannedNames, 0, sizeof(bannedNames));
     bannedNext = 0;
     banRestoreDisabled = false;
-    memset((void*)(T5_LobbyParty + T5_PartyBanListOffset), 0,
+    memset((void*)(t5o(LobbyParty) + t5o(PartyBanListOffset)), 0,
            HOST_MENU_MAX_BANS * T5_PartyBanEntrySize);
     printf(T5INFO "Unban All: cleared the ban list.");
 }
@@ -289,8 +316,8 @@ static void unban_all() {
  * catches it.
  */
 static void restore_bans() {
-    if (banRestoreDisabled || (!host_menu_party_is_local_host(T5_LobbyParty) &&
-                               !host_menu_party_is_local_host(T5_GameParty))) {
+    if (banRestoreDisabled || (!host_menu_party_is_local_host(t5o(LobbyParty)) &&
+                               !host_menu_party_is_local_host(t5o(GameParty)))) {
         return;
     }
     int freeEntries = free_ban_entries();
@@ -315,6 +342,11 @@ static void restore_bans() {
     if (restored > 0) {
         printf(T5INFO "Ban list was reset, restored %d host menu ban(s).", restored);
     }
+}
+
+/** That zombies has a text for bans isn't known. */
+static const char* ban_reason() {
+    return isMultiplayer ? "@EXE_PLAYERKICKED_BAN" : "@EXE_PLAYERKICKED";
 }
 
 /**
@@ -347,8 +379,7 @@ static void lobby_kick(int party, int member, const char* name, bool ban) {
         }
         remember_ban(memberName);
     }
-    remove_party_member(party, member,
-                        ban ? "@EXE_PLAYERKICKED_BAN" : "@EXE_PLAYERKICKED");
+    remove_party_member(party, member, ban ? ban_reason() : "@EXE_PLAYERKICKED");
 }
 
 /**
@@ -356,17 +387,17 @@ static void lobby_kick(int party, int member, const char* name, bool ban) {
  * banned player can rejoin it. Remove them again as soon as they show up.
  */
 static void enforce_game_party_bans() {
-    int party = T5_GameParty;
+    int party = t5o(GameParty);
     if (!host_menu_party_is_local_host(party)) {
         return;
     }
     int host = PARTY_HOST_INDEX(party);
-    for (int i = 0; i < HOST_MENU_MAX_CLIENTS; i++) {
+    for (int i = 0; i < HOST_MENU_CLIENTS; i++) {
         if (i == host || !PARTY_MEMBER_USED(party, i)) {
             continue;
         }
         if (Party_IsBanned(PARTY_MEMBER_NAME(party, i))) {
-            remove_party_member(party, i, "@EXE_PLAYERKICKED_BAN");
+            remove_party_member(party, i, ban_reason());
         }
     }
 }
@@ -418,13 +449,15 @@ void host_menu_game_message(const char* format, ...) {
  */
 static void show_game_messages() {
     static bool warned;
-    if (!hostSpawned) {
+    // Zombies has no spawn hook, there the first snapshot has to do.
+    bool visible = isMultiplayer ? hostSpawned : CG_CLIENTINFO_BASE && CG_SNAP;
+    if (!visible) {
         return;
     }
     for (uint32_t tail = gameMessageTail; tail != gameMessageHead; tail++) {
         __lwsync();
         if (Sys_IsMainThread()) {
-            CG_GameMessage(0, gameMessages[tail % GAME_MESSAGE_COUNT]);
+            CG_GameMessage(0, gameMessages[tail % GAME_MESSAGE_COUNT], 0);
         } else if (!warned) {
             warned = true;
             printf(T5WARNING
@@ -560,16 +593,21 @@ static void drop_keyboard_of_left_client() {
     cellAtomicCompareAndSwap32((uint32_t*)&keyboardState, state, KEYBOARD_IDLE);
 }
 
+void host_menu_keyboard_text(char* out, int size, const char16* text, int length,
+                             char replacement) {
+    int i;
+    for (i = 0; i < length && i < size - 1 && text[i]; i++) {
+        out[i] = text[i] > 0x7F ? replacement : (char)text[i];
+    }
+    out[i] = 0;
+}
+
 static void keyboard_input_callback(int localClientNum, const char16* text, int length) {
     if (keyboardState != KEYBOARD_OPEN) {
         return;
     }
 
-    int i;
-    for (i = 0; i < length && i < (int)sizeof(keyboardText) - 1 && text[i]; i++) {
-        keyboardText[i] = text[i] > 0x7F ? '?' : (char)text[i];
-    }
-    keyboardText[i] = 0;
+    host_menu_keyboard_text(keyboardText, sizeof(keyboardText), text, length, '?');
     __lwsync();
     keyboardState = KEYBOARD_ENTERED;
 }
@@ -697,52 +735,69 @@ static void apply_loaded_profile_names(const StatsFileProfile* profile) {
     GamerProfile_UpdateProfileFromDvars(controller, 1);
 }
 
-/** Set in split screen: SCR_DrawFullScreen_Hook has to draw the menu this frame. */
-static bool fullScreenDrawPending;
-
-void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
-    static bool unbanAllWarned;
-    static bool maxPlayersWarned;
-    static bool forceMigrationWarned;
-    Menu_PaintAll_Trampoline(localClientNum, uiContext);
-    if (!uiContext) {
+/**
+ * Also safe in a match: the game only touches the ban list from the main thread,
+ * banClient included, because server commands wait for the server frame (0x3F0650) and
+ * then run on the main thread at 0x39C258 (traced over direct calls only). Menu_PaintAll
+ * is expected to run there too (see show_game_messages), so the flag stays set until it
+ * does. The guard is only needed in a match: the lobby callers rely on the UI-thread
+ * rule.
+ */
+static void run_unban_all() {
+    static bool warned;
+    if (!hostMenu.unbanAllPending) {
         return;
     }
-    bool inGame = Dvar_GetBool("cl_ingame");
-
-    // Also safe in a match: the game only touches the ban list from the main thread,
-    // banClient included, because server commands wait for the server frame (0x3F0650)
-    // and then run on the main thread at 0x39C258 (traced over direct calls only).
-    // Menu_PaintAll is expected to run there too (see show_game_messages), so the flag
-    // stays set until it does. The guard is only needed in a match: the lobby callers
-    // below rely on the UI-thread rule. Before restore_bans, so nothing comes back in the
-    // same frame.
-    if (hostMenu.unbanAllPending) {
-        if (Sys_IsMainThread()) {
-            hostMenu.unbanAllPending = false;
-            unban_all();
-        } else if (!unbanAllWarned) {
-            unbanAllWarned = true;
-            printf(T5WARNING
-                   "Menu_PaintAll is not on the main thread, Unban All is waiting.");
-        }
+    if (Sys_IsMainThread()) {
+        hostMenu.unbanAllPending = false;
+        unban_all();
+    } else if (!warned) {
+        warned = true;
+        printf(T5WARNING
+               "Menu_PaintAll is not on the main thread, Unban All is waiting.");
     }
+}
 
-    // Party functions crash off the main thread, so start the migration here. Lobby
-    // only: the menu thread drops a press once the match runs.
-    if (!inGame && hostMenu.forceMigrationPending) {
-        if (Sys_IsMainThread()) {
-            hostMenu.forceMigrationPending = false;
-            keep_host_force_migration();
-        } else if (!forceMigrationWarned) {
-            forceMigrationWarned = true;
-            printf(T5WARNING
-                   "Menu_PaintAll is not on the main thread, Force Host Migration is "
-                   "waiting.");
-        }
+/**
+ * Party functions crash off the main thread, so start the migration here. Lobby only: the
+ * menu thread drops a press once the match runs.
+ */
+static void run_force_migration(bool inGame) {
+    static bool warned;
+    if (inGame || !hostMenu.forceMigrationPending) {
+        return;
     }
-    keep_host_update();
+    if (Sys_IsMainThread()) {
+        hostMenu.forceMigrationPending = false;
+        keep_host_force_migration();
+    } else if (!warned) {
+        warned = true;
+        printf(T5WARNING
+               "Menu_PaintAll is not on the main thread, Force Host Migration is "
+               "waiting.");
+    }
+}
 
+/**
+ * The stats buffer and dvars are written on the main thread, where the game's stats code
+ * runs, so it never sees half loaded stats. The menu thread only loads the file.
+ */
+static void apply_loaded_stats() {
+    if (!hostMenu.statsLoadPending) {
+        return;
+    }
+    __lwsync();
+    stats_file_apply_loaded();
+    hostMenu.prestige = *(uint8_t*)T5_Stats_Prestige;
+    if (hostMenu.loadedHasProfile) {
+        apply_loaded_profile_names(&hostMenu.loadedProfile);
+    }
+    // The file buffer is released only once it was read.
+    __lwsync();
+    hostMenu.statsLoadPending = false;
+}
+
+static void run_mp_frame(bool inGame) {
     // Messages left over from a match the host never spawned in name its players. Kept
     // while a server runs, so the ones queued during the host's loading screen survive.
     // The spawn flag is reset too, it would otherwise carry over until the next server
@@ -755,115 +810,295 @@ void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
     if (!Dvar_GetBool("sv_running")) {
         sniper_wallbang_reset();
     }
-
-    // The stats buffer and dvars are written on the main thread, where the game's stats
-    // code runs, so it never sees half loaded stats. The menu thread only loads the file.
-    if (hostMenu.statsLoadPending) {
-        __lwsync();
-        stats_file_apply_loaded();
-        hostMenu.prestige = *(uint8_t*)T5_Stats_Prestige;
-        if (hostMenu.loadedHasProfile) {
-            apply_loaded_profile_names(&hostMenu.loadedProfile);
-        }
-        // The file buffer is released only once it was read.
-        __lwsync();
-        hostMenu.statsLoadPending = false;
-    }
-
+    apply_loaded_stats();
     np_cache_update();
     killcam_playercard_update();
     party_map_update_wager_match(inGame);
     friend_party_refresh(inGame);
-    // Keyboards stay pending until the game's previous one is unloaded.
-    if (hostMenu.changeNamePending && game_keyboard_closed()) {
+}
+
+/** Keyboards stay pending until the previous one is unloaded. */
+static void run_change_name(bool inGame) {
+    if (!hostMenu.changeNamePending) {
+        return;
+    }
+    if (isMultiplayer && game_keyboard_closed()) {
         hostMenu.changeNamePending = false;
         open_name_keyboard(inGame);
+    } else if (!isMultiplayer && host_menu_ui_osk_idle()) {
+        hostMenu.changeNamePending = false;
+        host_menu_ui_open_name_keyboard();
     }
+}
+
+static void run_name_changes(bool inGame) {
+    run_change_name(inGame);
     if (hostMenu.resetNamePending) {
         hostMenu.resetNamePending = false;
         local_name_reset();
     }
-    // Also back in the lobby after a match that capped it: a private match may never run
-    // the playlist rules that hold the full value.
-    // Waits like Unban All if Menu_PaintAll ever runs off the main thread.
-    if (hostMenu.maxPlayersPending || (!inGame && hostMenu.maxPlayersCapped)) {
-        if (Sys_IsMainThread()) {
-            hostMenu.maxPlayersPending = false;
-            apply_max_players(inGame);
-        } else if (!maxPlayersWarned) {
-            maxPlayersWarned = true;
-            printf(T5WARNING
-                   "Menu_PaintAll is not on the main thread, Max Players is waiting.");
-        }
+}
+
+/** At most once per interval, so it never fights a game value every frame. */
+#define MAX_PLAYERS_REAPPLY_US (1000 * 1000)
+
+/**
+ * Zombies' lobby can set party_maxplayers again (no playlist rules hold the value there,
+ * see set_max_players). Only in a lobby we host: a member takes the host's value.
+ */
+static bool zm_max_players_reset(bool inGame) {
+    static system_time_t lastApply;
+    if (isMultiplayer || inGame || !hostMenu.maxPlayersSet) {
+        return false;
+    }
+    int party =
+        host_menu_party_active(t5o(LobbyParty)) ? t5o(LobbyParty) : t5o(GameParty);
+    dvar_s* maxPlayers = Dvar_FindVar("party_maxplayers");
+    if (!maxPlayers || maxPlayers->current.integer == hostMenu.maxPlayers ||
+        !host_menu_party_is_local_host(party)) {
+        return false;
+    }
+    system_time_t now = sys_time_get_system_time();
+    if (now - lastApply < MAX_PLAYERS_REAPPLY_US) {
+        return false;
+    }
+    lastApply = now;
+    return true;
+}
+
+/**
+ * Also back in the lobby after a match that capped it: a private match may never run the
+ * playlist rules that hold the full value.
+ * Waits like Unban All if Menu_PaintAll ever runs off the main thread.
+ */
+static void run_max_players(bool inGame) {
+    static bool warned;
+    if (!hostMenu.maxPlayersPending && (inGame || !hostMenu.maxPlayersCapped) &&
+        !zm_max_players_reset(inGame)) {
+        return;
+    }
+    if (Sys_IsMainThread()) {
+        hostMenu.maxPlayersPending = false;
+        apply_max_players(inGame);
+    } else if (!warned) {
+        warned = true;
+        printf(T5WARNING
+               "Menu_PaintAll is not on the main thread, Max Players is waiting.");
+    }
+}
+
+static void run_lobby_kick() {
+    int kick = hostMenu.lobbyKickMember;
+    if (kick == -1) {
+        return;
+    }
+    // Pairs with the one in queue_kick: party and name are read only after the member
+    // that marks them ready, and released only once they were read.
+    __lwsync();
+    lobby_kick(hostMenu.lobbyKickParty, kick & ~HOST_MENU_KICK_BAN,
+               hostMenu.lobbyKickName, kick & HOST_MENU_KICK_BAN);
+    __lwsync();
+    hostMenu.lobbyKickMember = -1;
+}
+
+static void run_map_selects(void* uiContext) {
+    if (hostMenu.selectMapPending) {
+        hostMenu.selectMapPending = false;
+        int openMenuCount = UI_OPEN_MENU_COUNT(uiContext);
+        Menus_OpenByName(0, uiContext, "select_map");
+        party_map_arm_sync(uiContext, openMenuCount);
+    }
+    if (hostMenu.selectGametypePending) {
+        hostMenu.selectGametypePending = false;
+        int openMenuCount = UI_OPEN_MENU_COUNT(uiContext);
+        party_map_extend_gametype_list();
+        Menus_OpenByName(0, uiContext, "select_game_mode");
+        party_map_arm_sync(uiContext, openMenuCount);
+    }
+    party_map_sync(uiContext);
+#ifdef SILINIUM_DEBUG
+    party_map_run_gametype_dump();
+#endif
+}
+
+/**
+ * The script loads run on the main thread too, so the reset can't land inside the mod
+ * resolution, and a host load sets sv_running before it compiles. Menu_PaintAll doesn't
+ * run during a map load either: the host menu, drawn from here without any condition,
+ * stays hidden from the end of the pregame timer until the map is loaded (seen on console
+ * as host; assumed the same for a client). Waits like Unban All if Menu_PaintAll ever
+ * runs off the main thread.
+ */
+static void run_mod_reload() {
+    if (hostMenu.modReloadPending && Sys_IsMainThread() && !host_menu_server_running()) {
+        hostMenu.modReloadPending = false;
+        hooks_reload_mod_path();
+    }
+}
+
+/**
+ * Sets every member that isn't ready to ready, also those who join later. Their consoles
+ * keep sending "not ready", which the patch of the option turns into ready.
+ */
+static void run_ready_all_players() {
+    int party = t5o(LobbyParty);
+    if (!hostMenu.readyAllPlayers || !host_menu_party_is_local_host(party) ||
+        !Sys_IsMainThread()) {
+        return;
+    }
+    // Without it the lobby has no ready check and Party_SetLocalReady does nothing.
+    dvar_s* required = Dvar_FindVar("party_readyPercentRequired");
+    if (!required || required->current.value <= 0.0f) {
+        return;
     }
 
-    // Lobby menus can only be opened from the UI thread, and party state is only changed
-    // from it.
-    if (!inGame) {
-        int kick = hostMenu.lobbyKickMember;
-        if (kick != -1) {
-            // Pairs with the one in queue_kick: party and name are read only after the
-            // member that marks them ready, and released only once they were read.
-            __lwsync();
-            lobby_kick(hostMenu.lobbyKickParty, kick & ~HOST_MENU_KICK_BAN,
-                       hostMenu.lobbyKickName, kick & HOST_MENU_KICK_BAN);
-            __lwsync();
-            hostMenu.lobbyKickMember = -1;
+    bool localNotReady = false;
+    for (int i = 0; i < t5o(PartyMaxMembers); i++) {
+        if (!PARTY_MEMBER_USED(party, i) || PARTY_MEMBER_READY(party, i)) {
+            continue;
         }
-        restore_bans();
-        enforce_game_party_bans();
-        if (hostMenu.selectMapPending) {
-            hostMenu.selectMapPending = false;
-            int openMenuCount = UI_OPEN_MENU_COUNT(uiContext);
-            Menus_OpenByName(0, uiContext, "select_map");
-            party_map_arm_sync(uiContext, openMenuCount);
+        if (PARTY_MEMBER_ADDRESS_TYPE(party, i) == PARTY_ADDRESS_TYPE_LOCAL) {
+            localNotReady = true;
+        } else {
+            PARTY_MEMBER_READY(party, i) = 1;
+            Party_SendMemberState(party, i);
         }
-        if (hostMenu.selectGametypePending) {
-            hostMenu.selectGametypePending = false;
-            int openMenuCount = UI_OPEN_MENU_COUNT(uiContext);
-            party_map_extend_gametype_list();
-            Menus_OpenByName(0, uiContext, "select_game_mode");
-            party_map_arm_sync(uiContext, openMenuCount);
-        }
-        party_map_sync(uiContext);
-#ifdef SILINIUM_DEBUG
-        party_map_run_gametype_dump();
-#endif
-        // The script loads run on the main thread too, so the reset can't land inside the
-        // mod resolution, and a host load sets sv_running before it compiles.
-        // Menu_PaintAll doesn't run during a map load either: the host menu, drawn from
-        // here without any condition, stays hidden from the end of the pregame timer
-        // until the map is loaded (seen on console as host; assumed the same for a
-        // client). Waits like Unban All if Menu_PaintAll ever runs off the main thread.
-        if (hostMenu.modReloadPending && Sys_IsMainThread() &&
-            !Dvar_GetBool("sv_running")) {
-            hostMenu.modReloadPending = false;
-            hooks_reload_mod_path();
-        }
-        if (hostMenu.saveStatsKeyboardPending && game_keyboard_closed()) {
-            hostMenu.saveStatsKeyboardPending = false;
-            host_menu_ui_open_stats_keyboard();
-        }
+    }
+    if (localNotReady) {
+        Party_SetLocalReady(party, true);
+    }
+}
+
+/**
+ * Lobby menus can only be opened from the UI thread, and party state is only changed from
+ * it.
+ */
+static void run_lobby_frame(void* uiContext) {
+    run_lobby_kick();
+    restore_bans();
+    enforce_game_party_bans();
+    if (isMultiplayer) {
+        run_map_selects(uiContext);
     } else {
+        run_ready_all_players();
+    }
+    run_mod_reload();
+    if (hostMenu.saveStatsKeyboardPending && game_keyboard_closed()) {
+        hostMenu.saveStatsKeyboardPending = false;
+        host_menu_ui_open_stats_keyboard();
+    }
+}
+
+static void run_queued_kick() {
+    int kick = hostMenu.kickClient;
+    if (kick == -1) {
+        return;
+    }
+    char buffer[32];
+    sprintf(buffer, (kick & HOST_MENU_KICK_BAN) ? "banClient %i\n" : "clientkick %i\n",
+            kick & ~HOST_MENU_KICK_BAN);
+    Cbuf_AddText(0, buffer);
+    hostMenu.kickClient = -1;
+}
+
+/**
+ * The scripts' own condition (level.onlineGame, level.systemLink) for returning to the
+ * lobby after GAME OVER. In any other game they restart the map.
+ */
+static bool zm_game_has_lobby() {
+    return Dvar_GetBool("onlinegame") || Dvar_GetBool("systemlink");
+}
+
+static bool zm_solo_game() {
+    return !isMultiplayer && host_menu_server_running() && !zm_game_has_lobby() &&
+           !Dvar_GetBool("splitscreen");
+}
+
+/**
+ * The same as End Game in the pause menu, which quits a solo zombies game with
+ * disconnect. -1 is the menu index the game sends for a menu that isn't a script menu.
+ */
+static void run_end_game() {
+    if (!hostMenu.endGamePending) {
+        return;
+    }
+    hostMenu.endGamePending = false;
+    if (zm_solo_game()) {
+        Cbuf_AddText(0, "disconnect\n");
+        return;
+    }
+    char buffer[64];
+    sprintf(buffer, "cmd mr %i -1 endround\n", *(int*)t5o(ClServerId));
+    Cbuf_AddText(0, buffer);
+}
+
+/** Restart Level of the pause menu, it only acts on the own server. */
+static void run_restart_game() {
+    if (!hostMenu.restartGamePending) {
+        return;
+    }
+    hostMenu.restartGamePending = false;
+    if (host_menu_server_running()) {
+        Cbuf_AddText(0, "fast_restart\n");
+    }
+}
+
+static void run_match_frame() {
+    if (isMultiplayer) {
         // The sync belongs to the lobby the menu was opened in.
         party_map_clear_sync();
-        // The same command as End Game in the pause menu. -1 is the menu index the game
-        // sends for a menu that isn't a script menu.
-        if (hostMenu.endGamePending) {
-            hostMenu.endGamePending = false;
-            char buffer[64];
-            sprintf(buffer, "cmd mr %i -1 endround\n", *(int*)T5_ClServerId);
-            Cbuf_AddText(0, buffer);
-        }
-        show_game_messages();
+    }
+    run_end_game();
+    run_restart_game();
+    show_game_messages();
+    if (isMultiplayer) {
         update_game_keyboard();
         release_closed_keyboard();
         open_requested_keyboard();
+    } else {
+        // MP runs it in the server frame (ClientEndFrame_Hook), which isn't located here.
+        run_queued_kick();
     }
-    party_map_keep_matchmaking_playlist(inGame);
+}
+
+/** Set in split screen: SCR_DrawFullScreen_Hook has to draw the menu this frame. */
+static bool fullScreenDrawPending;
+
+void Menu_PaintAll_Hook(int localClientNum, void* uiContext) {
+    Menu_PaintAll_Trampoline(localClientNum, uiContext);
+    if (!uiContext) {
+        return;
+    }
+
+    bool inGame = host_menu_in_game();
+    // Before restore_bans, so nothing comes back in the same frame.
+    run_unban_all();
+    run_force_migration(inGame);
+    keep_host_update();
+    if (isMultiplayer) {
+        run_mp_frame(inGame);
+    } else {
+        if (!host_menu_server_running()) {
+            gameMessageTail = gameMessageHead;
+        }
+        host_menu_ui_osk_update();
+    }
+    run_name_changes(inGame);
+    run_max_players(inGame);
+    if (inGame) {
+        run_match_frame();
+    } else {
+        run_lobby_frame(uiContext);
+    }
+    if (isMultiplayer) {
+        party_map_keep_matchmaking_playlist(inGame);
 #ifdef SILINIUM_DEBUG
-    host_menu_ui_draw_visuals(localClientNum);
+        host_menu_ui_draw_visuals(localClientNum);
 #endif
+    }
+    if (!host_menu_available()) {
+        return;
+    }
     // In split screen this runs once per player and draws only in that player's part of
     // the screen, which is too low for the panel.
     if (CL_GetLocalClientActiveCount() > 1) {
@@ -890,8 +1125,8 @@ void SCR_DrawFullScreen_Hook(int localClientNum, int view) {
 static unsigned int spawnedPlayerString;
 
 void host_menu_on_server_scripts_loaded() {
-    // Only resolved by host_menu_init, which doesn't run in ZM.
-    if (!SL_GetString) {
+    // SL_GetString is only resolved by host_menu_init.
+    if (!isMultiplayer || !SL_GetString) {
         return;
     }
     hostSpawned = false;
@@ -976,6 +1211,50 @@ void host_menu_report_client(int clientNum, const char* name, HostMenuReport rep
     host_menu_game_message("^1%s %s", name, reportText[report]);
 }
 
+/**
+ * Ends a zombies game like the death of the last player, on a notify on level (GAME OVER,
+ * then back to the lobby): "end_game", in Dead Ops Arcade "end_the_game" (names from the
+ * PC version's scripts). Like the game's own Scr_NotifyNum (0x5BD5E8) a notify
+ * without parameters passes a stack entry of the type VM_Notify stops at. Runs in
+ * ClientCommand, so on the thread the server's scripts run on.
+ */
+static void notify_end_game() {
+    unsigned int levelId = *(unsigned int*)T5_ScrLevelId_ZM;
+    if (!levelId) {
+        printf(T5WARNING "End Game: no level object.");
+        return;
+    }
+    const char* map = Dvar_GetString("mapname");
+    bool isDeadOps = map && strcmp(map, "zombietron") == 0;
+    const char* notify = isDeadOps ? "end_the_game" : "end_game";
+    struct {
+        int value;
+        int type;
+    } top = {0, T5_VarTypePrecodePos};
+    VM_Notify(SCRIPTINSTANCE_SERVER, levelId,
+              SL_GetString(notify, 1, SCRIPTINSTANCE_SERVER), &top);
+    printf(T5INFO "End Game: sent %s to level %u.", notify, levelId);
+}
+
+/**
+ * The scripts end the game on "endround" from any player, without GAME OVER. With a lobby
+ * the host's is replaced by notify_end_game. Without one (split screen) that would
+ * restart the map, so the scripts get it.
+ */
+static bool zm_menu_response_ok(int clientNum, const char* response) {
+    if (strcmp(response, "endround") != 0) {
+        return true;
+    }
+    if (!SV_CLIENT_LOOPBACK(clientNum)) {
+        return false;
+    }
+    if (!zm_game_has_lobby()) {
+        return true;
+    }
+    notify_end_game();
+    return false;
+}
+
 bool host_menu_client_command_ok(int clientNum, const char* cmd) {
     if (I_stricmp(cmd, "mr") != 0) {
         return true;
@@ -983,6 +1262,9 @@ bool host_menu_client_command_ok(int clientNum, const char* cmd) {
 
     char arg3[37] = {0};
     SV_Cmd_ArgvBuffer(3, arg3, sizeof(arg3));
+    if (!isMultiplayer) {
+        return zm_menu_response_ok(clientNum, arg3);
+    }
 
     if (strcmp(arg3, "endround") == 0 && !is_host(clientNum)) {
         host_menu_report_client(clientNum, NULL, HOST_MENU_REPORT_END_GAME);
@@ -996,18 +1278,10 @@ bool host_menu_client_command_ok(int clientNum, const char* cmd) {
  * stops a started forfeit.
  */
 void ClientEndFrame_Hook(void* ent, void* a2) {
-    char buffer[64];
-
-    int kick = hostMenu.kickClient;
-    if (kick != -1) {
-        sprintf(buffer,
-                (kick & HOST_MENU_KICK_BAN) ? "banClient %i\n" : "clientkick %i\n",
-                kick & ~HOST_MENU_KICK_BAN);
-        Cbuf_AddText(0, buffer);
-        hostMenu.kickClient = -1;
-    }
+    run_queued_kick();
     if (hostMenu.scorelimitPending) {
         hostMenu.scorelimitPending = false;
+        char buffer[64];
         sprintf(buffer, "set scr_tdm_scorelimit %i\n", host_menu_get_scorelimit());
         Cbuf_AddText(0, buffer);
     }
@@ -1029,7 +1303,7 @@ static void host_menu_thread(uint64_t arg) {
     for (;;) {
         host_menu_ui_handle_input();
 
-        bool inGame = Dvar_GetBool("cl_ingame");
+        bool inGame = host_menu_in_game();
 
         // Queued requests only belong to the match they were made in.
         if (!inGame) {
@@ -1037,6 +1311,7 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.scorelimitPending = false;
             hostMenu.antiGodClassCheckPending = false;
             hostMenu.endGamePending = false;
+            hostMenu.restartGamePending = false;
             keyboardState = KEYBOARD_IDLE;
         }
         // Lobby menus, kicks and host votes can't happen in game, so don't let them carry
@@ -1057,7 +1332,7 @@ static void host_menu_thread(uint64_t arg) {
 
         // The game resets the party dvars in the pregame lobby, keep them applied.
         if (hostMenu.forceHost && !inGame) {
-            host_menu_set_party_dvars(false, hostMenu.playersToStart, 1, 1, 9);
+            host_menu_apply_force_host_dvars();
         }
         // The game can set the DLC dvars again (lobby reload), keep them cleared while in
         // the lobby.
@@ -1069,52 +1344,56 @@ static void host_menu_thread(uint64_t arg) {
 }
 
 static void init_host_menu_offsets() {
-    t5nmi(Cbuf_AddText);
+    t5ni(Cbuf_AddText);
+    t5ni(CG_GameMessage);
+    t5ni(R_AddCmdDrawStretchPic);
+    t5ni(R_AddCmdDrawText);
+    t5ni(Dvar_GetBool);
+    t5ni(Dvar_GetString);
+    t5ni(Dvar_SetInt);
+    t5ni(Dvar_SetStringByName);
+    t5ni(R_TextHeight);
+    t5ni(R_TextWidth);
+    t5ni(SL_GetString);
+    t5ni(R_RegisterFont);
+    t5ni(Party_KickMember);
+    t5ni(Live_IsLocalXuid);
+    t5ni(Party_UpdateState);
+    t5ni(Party_UpdatePlayerCountStrings);
+    t5ni(Party_GetMemberCount);
+    t5ni(Party_SetLocalReady);
+    t5ni(Party_SendMemberState);
+    t5ni(Party_BanName);
+    t5ni(Party_IsBanned);
+    t5ni(Sys_IsMainThread);
+    t5ni(CL_GetLocalClientActiveCount);
+    if (!isMultiplayer) {
+        // Hooked in MP, only called in zombies.
+        t5ni(VM_Notify);
+    }
+}
+
+static void init_mp_host_menu_offsets() {
     t5nmi(Menus_OpenByName);
-    t5nmi(R_AddCmdDrawStretchPic);
-    t5nmi(R_AddCmdDrawText);
     t5nmi(UI_OpenKeyboard);
     t5nmi(UI_UpdateKeyboard);
-    t5nmi(Dvar_GetBool);
-    t5nmi(R_TextHeight);
-    t5nmi(R_TextWidth);
-    t5nmi(SL_GetString);
-    t5nmi(SL_ConvertToString);
-    t5nmi(R_RegisterFont);
-    t5nmi(Party_KickMember);
-    t5nmi(Live_IsLocalXuid);
-    t5nmi(Party_UpdateState);
-    t5nmi(Party_UpdatePlayerCountStrings);
-    t5nmi(Party_GetMemberCount);
-    t5nmi(Party_BanName);
-    t5nmi(Party_IsBanned);
     t5nmi(ClanTag_Format);
     t5nmi(RankIcon_Lookup);
-    t5nmi(Dvar_GetString);
-    t5nmi(Dvar_SetStringByName);
     t5nmi(CL_ControllerIndexFromClientNum);
     t5nmi(GamerProfile_UpdateDvarsFromProfile);
     t5nmi(GamerProfile_UpdateProfileFromDvars);
-    t5nmi(CG_GameMessage);
-    t5nmi(Sys_IsMainThread);
-    t5nmi(CL_GetLocalClientActiveCount);
+    t5nmi(SL_ConvertToString);
     t5nmi(Scr_Notify);
     t5nmi(FindEntityId);
 }
 
 static int init_host_menu_hooks() {
-    t5nmhi(PadGetData);
-    t5nmhi(VM_Notify);
-    t5nmhi(Menu_PaintAll);
-    t5nmhi(SCR_DrawFullScreen);
-    t5nmhi(ClientEndFrame);
-    t5nmhi(ClanName_Sanitize);
+    t5nhi(PadGetData);
+    t5nhi(Menu_PaintAll);
+    t5nhi(SCR_DrawFullScreen);
 
     int res;
     if ((res = cs_hook_install(PadGetData, CS_HOOK_TYPE_IMPORT)) < 0) {
-        return res;
-    }
-    if ((res = cs_hook_install(VM_Notify, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     if ((res = cs_hook_install(Menu_PaintAll, CS_HOOK_TYPE_CTR)) < 0) {
@@ -1123,7 +1402,16 @@ static int init_host_menu_hooks() {
     if ((res = cs_hook_install(SCR_DrawFullScreen, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-    if ((res = client_command_init()) < 0) {
+    return client_command_init();
+}
+
+static int init_mp_host_menu_hooks() {
+    t5nmhi(VM_Notify);
+    t5nmhi(ClientEndFrame);
+    t5nmhi(ClanName_Sanitize);
+
+    int res;
+    if ((res = cs_hook_install(VM_Notify, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
     if ((res = cs_hook_install(ClientEndFrame, CS_HOOK_TYPE_CTR)) < 0) {
@@ -1135,7 +1423,6 @@ static int init_host_menu_hooks() {
     if ((res = cs_hook_install(ClanName_Sanitize, CS_HOOK_TYPE_CTR)) < 0) {
         return res;
     }
-
     return 0;
 }
 
@@ -1179,26 +1466,10 @@ static bool ready;
 
 bool host_menu_ready() { return ready; }
 
-int host_menu_init() {
-    // The hooks read the menu state, so it has to be ready first.
+/** Optional MP features, the menu works without them. */
+static void init_mp_features() {
     int res;
-    if ((res = host_menu_ui_init()) != 0) {
-        return res;
-    }
-    init_host_menu_offsets();
-    party_map_init();
-    killcam_playercard_init();
-    unfilter_names();
-
-    if ((res = init_host_menu_hooks()) < 0) {
-        return res;
-    }
-    // Optional, the menu works without it.
-    if ((res = performance_init()) < 0) {
-        hostMenu.showPerformance = false;
-        printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
-    }
-    // Anti Godmode Classes and No Forfeit need it, the menu works without it.
+    // Anti Godmode Classes and No Forfeit need it.
     if ((res = script_fields_init()) < 0) {
         hostMenu.antiGodClasses = false;
         printf(T5ERROR
@@ -1206,32 +1477,57 @@ int host_menu_init() {
                "in the Chamber still ends without opponents.",
                res);
     } else if ((res = anti_god_class_init()) < 0) {
-        // Optional protection, the menu works without it.
         hostMenu.antiGodClasses = false;
         printf(T5ERROR "Anti Godmode Classes init failed (0x%08X), hid the option.", res);
     }
-    // Optional, the menu works without it.
     if ((res = last_kill_damage_init()) < 0) {
         hostMenu.lastKillDamage = false;
         printf(T5ERROR "One-Shot Sniper Last Kill init failed (0x%08X), hid the option.",
                res);
     }
-    // Optional, the menu works without it.
     if ((res = disable_bomb_init()) < 0) {
         printf(T5ERROR "Disable Bomb init failed (0x%08X), hid the option.", res);
     }
-    // Optional, the menu works without it.
     if ((res = no_forfeit_init()) < 0) {
         printf(
             T5ERROR
             "Hiding the forfeit countdown failed (0x%08X), forfeits are still stopped.",
             res);
     }
-    // Optional, the menu works without it.
     if ((res = sniper_wallbang_init()) < 0) {
         hostMenu.sniperWallbang = false;
         printf(T5ERROR "Snipers Wallbang Any Wall init failed (0x%08X), hid the option.",
                res);
+    }
+}
+
+int host_menu_init() {
+    // The hooks read the menu state, so it has to be ready first.
+    int res;
+    if ((res = host_menu_ui_init()) != 0) {
+        return res;
+    }
+    init_host_menu_offsets();
+    if (isMultiplayer) {
+        init_mp_host_menu_offsets();
+        party_map_init();
+        killcam_playercard_init();
+        unfilter_names();
+    }
+
+    if ((res = init_host_menu_hooks()) < 0) {
+        return res;
+    }
+    if (isMultiplayer && (res = init_mp_host_menu_hooks()) < 0) {
+        return res;
+    }
+    // Optional, the menu works without it.
+    if ((res = performance_init()) < 0) {
+        hostMenu.showPerformance = false;
+        printf(T5ERROR "Performance init failed (0x%08X), turned it off.", res);
+    }
+    if (isMultiplayer) {
+        init_mp_features();
     }
 
     sys_ppu_thread_t id;

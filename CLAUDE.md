@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Silinium is a PS3 module (PRX/SPRX) for Call of Duty: Black Ops 1 (game version 1.13), multiplayer and zombies. It is a fork of T5GSCLoader by iMCSx. It replaces game scripts (GSC/CSC) with files from `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`, patches the script checksums so modded hosts can play with others, removes the dvar protections, adds custom GSC functions and contains a host menu (MP only). Written in C99 against the PS3 SDK. There is no test suite; behavior can only be verified on a console. User-facing features and host menu options are documented in `FEATURES.md`; update it with every new or changed feature. The docs describe the commit they are in, without marking what is newer than the latest release: the release notes link to the `FEATURES.md` of their tag. A tag freezes the docs, so what they say about versions must be true on `main` and at a tag.
+Silinium is a PS3 module (PRX/SPRX) for Call of Duty: Black Ops 1 (game version 1.13), multiplayer and zombies. It is a fork of T5GSCLoader by iMCSx. It replaces game scripts (GSC/CSC) with files from `/dev_hdd0/tmp/Silinium/{mp,zm}/<mod>`, patches the script checksums so modded hosts can play with others, removes the dvar protections, adds custom GSC functions and contains a host menu (zombies has a part of its options). Written in C99 against the PS3 SDK. There is no test suite; behavior can only be verified on a console. User-facing features and host menu options are documented in `FEATURES.md`; update it with every new or changed feature. The docs describe the commit they are in, without marking what is newer than the latest release: the release notes link to the `FEATURES.md` of their tag. A tag freezes the docs, so what they say about versions must be true on `main` and at a tag.
 
 ## Code Style
 
@@ -39,6 +39,7 @@ All sources are in `src/`: the core (entry, hooks, offsets, helpers) in the root
 - Startup: the patched EBOOT starts the module right before the game's main. `start()` (`main.c`) runs `init_boot()` there, before any game code; a launcher thread waits for the eboot's modules, so import OPDs are resolved, and then runs `init_game()` (`t5.c`).
 - `hooks.c` has the script hooks (file replacement, checksums, custom GSC functions).
 - `host_menu/host_menu.c` holds the menu's logic and the hooks that also drive other features every frame (`Menu_PaintAll_Hook`, `ClientEndFrame_Hook`).
+- In zombies the host menu installs fewer hooks and builds other tabs (`init_zm_menu()`). The ZM main menu is a level of its own (`frontend`) with `cl_ingame` and `sv_running` set, so shared code uses `host_menu_in_game()` / `host_menu_server_running()` instead of the dvars. `host_menu_available()` keeps the menu out of the campaign, which shares the EBOOT.
 - The host menu UI is a unity build: `host_menu_ui.c` includes the other UI files and is the only one compiled (`build.py` skips a `.c` that another `.c` includes). A new UI file goes into that include list; what the files share in `host_menu_internal.h` is `static`.
 - `offsets.h` holds all game addresses and most of the reverse engineering notes.
 

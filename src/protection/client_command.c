@@ -28,7 +28,7 @@ int client_command_init() {
         return 0;
     }
 
-    t5nmhi(ClientCommand);
+    t5nhi(ClientCommand);
 
     int res;
     if ((res = cs_hook_install(ClientCommand, CS_HOOK_TYPE_CTR)) < 0) {

@@ -5,11 +5,12 @@
 #include <string.h>
 
 #include "host_menu/host_menu.h"
+#include "t5.h"
 
 #define LOCAL_USER_NAME(controller) \
     ((char*)(LOCAL_USER(controller) + T5_LocalUserNameOffset))
 #define LOCAL_USER_NP_ID(controller) \
-    ((char*)(T5_LocalUserNpIds + (controller) * T5_LocalUserNpIdSize))
+    ((char*)(t5o(LocalUserNpIds) + (controller) * T5_LocalUserNpIdSize))
 
 /** The first player's, empty while they have it. The guests' names derive from it. */
 static char originalName[T5_LocalUserNameSize];
@@ -33,7 +34,7 @@ static bool rename_local_party_member(int party, const char* oldName, const char
     if (!host_menu_party_is_local_host(party)) {
         return false;
     }
-    for (int i = 0; i < T5_PartyMaxMembers; i++) {
+    for (int i = 0; i < t5o(PartyMaxMembers); i++) {
         if (is_local_party_member(party, i, oldName, guest)) {
             snprintf(PARTY_MEMBER_NAME_BUFFER(party, i), T5_PartyMemberNameSize, "%s",
                      name);
@@ -58,13 +59,15 @@ static void set_local_user_name(int controller, const char* name, bool guest) {
  */
 static void update_host_name(const char* oldName, const char* name) {
     const char* hostName = Dvar_GetString("party_hostname");
-    if (hostName && (Dvar_GetBool("sv_running") || strcmp(hostName, oldName) == 0)) {
+    if (hostName && (host_menu_server_running() || strcmp(hostName, oldName) == 0)) {
         Dvar_SetStringByName("party_hostname", name);
     }
 }
 
 /** Guests get the name with the game's suffix, whether they joined before or after. */
 static void rename_local_users(const char* newName) {
+    int lobbyParty = t5o(LobbyParty);
+    int gameParty = t5o(GameParty);
     bool lobbyChanged = false;
     bool gameChanged = false;
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
@@ -76,7 +79,7 @@ static void rename_local_users(const char* newName) {
         snprintf(oldName, sizeof(oldName), "%s", LOCAL_USER_NAME(i));
         char name[T5_LocalUserNameSize];
         if (guest) {
-            // Like the game does when a guest signs in (0x68D5E8).
+            // Like the game does when a guest signs in (0x68D5E8, 0x605188 in ZM).
             snprintf(name, sizeof(name), "%.13s(%i)", newName, i + 1);
         } else {
             snprintf(name, sizeof(name), "%s", newName);
@@ -85,22 +88,22 @@ static void rename_local_users(const char* newName) {
         if (!guest) {
             update_host_name(oldName, name);
         }
-        lobbyChanged |= rename_local_party_member(T5_LobbyParty, oldName, name, guest);
-        gameChanged |= rename_local_party_member(T5_GameParty, oldName, name, guest);
+        lobbyChanged |= rename_local_party_member(lobbyParty, oldName, name, guest);
+        gameChanged |= rename_local_party_member(gameParty, oldName, name, guest);
     }
     if (lobbyChanged) {
-        host_menu_send_private_party_state(T5_LobbyParty);
+        host_menu_send_private_party_state(lobbyParty);
     }
     if (gameChanged) {
-        host_menu_send_private_party_state(T5_GameParty);
+        host_menu_send_private_party_state(gameParty);
     }
 
     // The userinfo takes the name from the sign-in info; the flag makes the clients send
     // it again, the server then updates the name for everyone. The |= is not atomic: it
     // is only safe because the keyboard callback and Menu_PaintAll presumably run on the
     // same thread as the client frame (0x1CDE70) and the clearing after it (unverified).
-    if (Dvar_GetBool("cl_ingame")) {
-        *(int*)T5_DvarModifiedFlags |= DVAR_USERINFO;
+    if (host_menu_in_game()) {
+        *(int*)t5o(DvarModifiedFlags) |= DVAR_USERINFO;
     }
 }
 
