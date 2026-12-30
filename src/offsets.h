@@ -992,8 +992,9 @@
 // Region lock removal, ZM only. The boot function 0x372E68 (called from main at 0x37A34C) looks up the title ID in the
 // table at 0xA36808 (stride 0x14), sets the protocol version to 0x440 and then to 0xC40 if the entry's flag (+0x10) is
 // set, which only BLES01033 has. Read by, among others, the session search (0x611DEC), the hosted session
-// (0x613328, 0x6135E4), NetMsg_joinParty (0x51F35C) and SV_DirectConnect (0x4C0CA4). MP doesn't read the flag. Name
-// inferred.
+// (0x613328, 0x6135E4), its refresh (0x603148, also called at the map start 0x4C7F38), NetMsg_joinParty (0x51F35C), the
+// client's connect string (0x4E3CD8) and SV_DirectConnect (0x4C0CA4), which all use the live value. MP doesn't read the
+// flag. Name inferred.
 #define T5_NetProtocol_ZM 0xA5BEC8
 #define T5_NetProtocol_GermanValue_ZM 0x37313C // li r8,0xC40
 // Second join check, ZM only: the version of the loaded playlist file, 0 until the parser sets it (0x3E5AB8). Its getter

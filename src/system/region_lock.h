@@ -28,8 +28,9 @@
 int region_lock_remove();
 /**
  * Switches to the protocol version of unpatched German consoles (locked) or to the one of
- * all others. ZM only, once the game's main has set the version. A hosted session keeps
- * the version it was created with (0x613328, 0x6135E4).
+ * all others. ZM only, once the game's main has set the version, and only without an
+ * active party: the join checks, the connect at the match start and the session refresh
+ * (0x603148) use the live value, so a switch in a lobby locks its players out.
  */
 void region_lock_set(bool locked);
 

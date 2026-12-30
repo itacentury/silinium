@@ -442,6 +442,11 @@ static bool sniper_wallbang_visible(const HostMenuOption* option, bool inGame) {
     return sniper_wallbang_available();
 }
 
+/** The game checks the live version in every lobby join and at the match start. */
+static bool german_region_lock_visible(const HostMenuOption* option, bool inGame) {
+    return !host_menu_lobby_view_party();
+}
+
 static bool precam_anims_visible(const HostMenuOption* option, bool inGame) {
     return precam_anims_available();
 }
@@ -756,9 +761,11 @@ static void init_zm_menu() {
     tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
     init_main_tab();
     init_tab(HOST_MENU_PATCHES, "PATCHES");
-    add_option(HOST_MENU_PATCHES, "German Region Lock", HOST_MENU_TYPE_BOOL,
-               &hostMenu.germanRegionLock, 0, 0, set_german_region_lock)
-        ->lobbyOnly = true;
+    HostMenuOption* regionLock =
+        add_option(HOST_MENU_PATCHES, "German Region Lock", HOST_MENU_TYPE_BOOL,
+                   &hostMenu.germanRegionLock, 0, 0, set_german_region_lock);
+    regionLock->lobbyOnly = true;
+    regionLock->visible = german_region_lock_visible;
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_name_options();
     init_settings_tab();

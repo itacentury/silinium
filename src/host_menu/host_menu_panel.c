@@ -171,7 +171,7 @@ static void draw_footer(float left, float width, float footerTop, const char* co
 /** `\x05` is L1, `\x06` is R1. */
 #define TAB_HINT "\x05\x06 Tab"
 #define EXIT_HINT "\x02 Exit  " TAB_HINT
-/** The footer's controls on every tab but PLAYERS. */
+/** The footer's controls on every tab with options but PLAYERS. */
 #define TAB_CONTROLS "\x14\x15\x16\x17 Scroll/Rotate  \x01 Select  " EXIT_HINT
 
 /** The footer's controls for menu m. */
@@ -182,7 +182,8 @@ static void build_controls(int m, bool inGame, bool notHost, bool viewOnly, char
         return;
     }
     if (m != HOST_MENU_PLAYERS) {
-        snprintf(out, size, "%s", TAB_CONTROLS);
+        snprintf(out, size, "%s",
+                 visible_option_count(m, inGame) ? TAB_CONTROLS : EXIT_HINT);
         return;
     }
     if (notHost) {
