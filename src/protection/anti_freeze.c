@@ -39,7 +39,8 @@
  *   ways end in Dvar_SetVariant, which refuses a mode that doesn't fit the layout. The
  *   source argument is 0 for the game's menus and for most of a host's ways, it can't
  *   tell them apart. The game's own option, r_stereo3DOn, restarts the game when it
- *   changes (inferred from the code), so it is refused while connected to a server.
+ *   changes (inferred from the code), so it is refused while connected to a server, in
+ *   zombies only to someone else's.
  * - Text icons: "^", 0x01 or 0x02, width, height and a 4 byte Material pointer. The game
  *   builds them itself with a pointer of its own memory, the renderer (0x798490) uses the
  *   pointer as is. Sent from another console (chat, player name), the bytes after
@@ -1488,6 +1489,10 @@ const char* Dvar_ValueToString_Hook(const dvar_s* dvar, uint64_t value0,
  * and the layout still follows the mode. Both directions are refused: the game's code
  * only registers and reads the mode, it never sets it, not for split screen either.
  * Whether a menu or config sets it by name is unverified.
+ *
+ * The zombies menus are a level with a local server, where the client presumably counts
+ * as connected too (not measured), so there the option is only refused without a server
+ * of its own.
  */
 static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
     if (dvar == *(dvar_s**)t5o(DvarPtr_r_stereo3DMode)) {
@@ -1498,6 +1503,14 @@ static bool af_3d_change_blocked(const dvar_s* dvar, uint64_t value0) {
                 (height == T5_RendererSceneHeight3D && mode != 1));
     }
     if (dvar == *(dvar_s**)t5o(DvarPtr_r_stereo3DOn)) {
+        // Read through its pointer: Dvar_GetBool waits for the dvar lock, which a caller
+        // of Dvar_SetVariant may hold.
+        if (!isMultiplayer) {
+            const dvar_s* svRunning = *(dvar_s**)T5_DvarPtr_sv_running_ZM;
+            if (svRunning && svRunning->current.enabled) {
+                return false;
+            }
+        }
         bool on = (value0 >> 56) != 0;  // value.enabled, the first byte
         return on != dvar->current.enabled && *(const int*)t5o(ClientConnectionState) >=
                                                   T5_ClientConnectionStateConnected;

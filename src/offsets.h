@@ -857,6 +857,7 @@
 #define T5_Dvar_SetVariant_ZM 0x455FB8
 #define T5_DvarPtr_r_stereo3DOn 0x22A97F8 // bool dvar, the game's 3D option, archived; 0 until the renderer registered its dvars
 #define T5_DvarPtr_r_stereo3DOn_ZM 0x1CA2468
+#define T5_DvarPtr_sv_running_ZM 0x1210B64 // bool dvar, also set in the menus (map frontend); 0 until registered (0x39BED8)
 #define T5_DvarPtr_r_stereo3DMode 0x22A97FC // int dvar, 0..1, 0 until the renderer registered its dvars
 #define T5_DvarPtr_r_stereo3DMode_ZM 0x1CA246C
 // int, height of the renderer's scene (name inferred), only written when the renderer starts (0x739274): 0x21C if
