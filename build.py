@@ -101,6 +101,7 @@ SIZE_OPTIMIZED = {
     "protection/client_command.c",
     "scrfct.c",
     "script_fields.c",
+    "system/region_lock.c",
     "system/video_record.c",
     "system/voice_chat.c",
     "t5.c",

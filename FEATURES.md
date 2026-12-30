@@ -8,6 +8,7 @@ Everything Silinium does, by area. Installing and writing a mod are described in
 - [Mod loader](#mod-loader)
 - [No voice chat](#no-voice-chat)
 - [No video recording module](#no-video-recording-module)
+- [German region lock](#german-region-lock)
 - [GSC functions](#gsc-functions)
 - [Host menu](#host-menu)
 - [Host menu in zombies](#host-menu-in-zombies)
@@ -35,6 +36,15 @@ Multiplayer only, always on.
 
 - The game no longer loads its video recording library at boot (the `recordvid` console command), which takes as much memory as the voice library. Recording does not seem to be reachable in the game anyway.
 - Like the voice library, only takes effect if Silinium loads before the game loads it; otherwise the log says that video recording stays loaded.
+
+## German region lock
+Zombies only.
+
+- The game gives the German version (BLES01033) its own protocol version in zombies, so it only finds other German consoles. In multiplayer the versions are not separated.
+- **German Region Lock** in the PATCHES tab of the [host menu](#host-menu-in-zombies) switches this lock. After every start it is as in the game without Silinium: on in the German version, off in all others. The setting is not saved.
+- Turn it off in the German version to find, join and host games with all other versions, which don't need Silinium for that. Confirmed on a console: other versions can join the German version and play with it. While it is off, you no longer find German consoles that have the lock on, which includes all without Silinium.
+- Turn it on in another version to play with those German consoles; you then no longer find anyone else.
+- The option is only shown in the main menu, not in a lobby or a match: the game checks the version again when players join and when the match starts, so switching in an open lobby would lock its players out.
 
 ## GSC functions
 Functions the scripts of a mod can call. How to add your own is described by iMCSx in [Calling C functions](docs/script-loading.md#calling-c-functions).
@@ -129,11 +139,12 @@ Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is contr
 | MAIN | Max Players | Goes from 1 to 4. Sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. |
 | MAIN | Restart Game | Zombies only, in game and only shown to the host. Restarts the map from round 1 at once, without asking, with the same command as Restart Level in the pause menu. The game itself only offers that in solo and local split screen games; in online, private and system link matches it is untested. |
 | MAIN | End Game | As the host of an online, private or system link match, ends it for everyone with the normal GAME OVER screen. A solo game quits straight to the main menu like Quit in the pause menu, and a local split screen game ends after a few seconds, both without GAME OVER. As a client it should end the match on a host without Silinium, a host with Silinium blocks it. Except for the GAME OVER screen, this was read from the PC version's scripts and not tried on a console. |
+| PATCHES | German Region Lock | Zombies only, and only shown in the main menu, not in a lobby or a match. On after every start in the German version, off in all others. Turn it off in the German version to play with all other versions, see [German region lock](#german-region-lock). The multiplayer patches are not available. |
 | ACCOUNT | Change Name, Reset Name | Change Name opens the console's own on-screen keyboard. If it can't be opened, the menu says so and the name stays. |
 | SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
 | PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. |
 
-Select Map, Select Gametype and the PATCHES tab are not available in zombies.
+Select Map and Select Gametype are not available in zombies.
 
 ## Always on in multiplayer
 When you host with Silinium, only you can end the game with `mr … endround`: the command is dropped for other clients and you see "<name> tried to end the game" in the kill feed.

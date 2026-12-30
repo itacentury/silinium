@@ -210,15 +210,21 @@ static int list_first_row(int m, int cursorRow, int count) {
  * Rows reaching below bottom (scrolling or a resizing panel) are clipped there and fade
  * out before it. The row content is moved sideways by shift, the selection bar is not, so
  * it never leaves the list. fades (0 for none) fades rows in as they come into view.
+ * Only PATCHES in zombies can have all options hidden, in a lobby or match; a line then
+ * says where they are.
  */
 static void draw_options(int m, bool inGame, float left, float width, float shift,
                          float top, float scroll, float barRow, float bottom,
                          RowFade* fades) {
-    float bandBottom = clip_reveal_bottom(bottom + 0.5f);
-    if (visible_option_count(m, inGame)) {
-        draw_shader(left, top + (barRow - scroll) * ROW_HEIGHT, width, ROW_HEIGHT,
-                    selection, whiteMaterial);
+    if (!visible_option_count(m, inGame)) {
+        draw_text("Only in the main menu", left + shift + PANEL_PADDING,
+                  text_baseline(top, ROW_HEIGHT, ROW_SCALE), ROW_SCALE, white);
+        row_fades_hide_from(fades, 0);
+        return;
     }
+    float bandBottom = clip_reveal_bottom(bottom + 0.5f);
+    draw_shader(left, top + (barRow - scroll) * ROW_HEIGHT, width, ROW_HEIGHT, selection,
+                whiteMaterial);
     left += shift;
     float right = left + width - PANEL_PADDING;
     int row = 0;

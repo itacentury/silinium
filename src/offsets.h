@@ -989,6 +989,14 @@
 // layout inferred (bo1-re). The ping only updates while the scoreboard is open (stays 0 otherwise, seen on console).
 #define T5_CG_GetLocalClientScore 0x13D1D8
 #define T5_ScorePingOffset 0x0
+// German region lock, ZM only. The boot function 0x372E68 (called from main at 0x37A34C) looks up the title ID in the
+// table at 0xA36808 (stride 0x14), sets the protocol version to 0x440 and then to 0xC40 (0x37313C) if the entry's flag
+// (+0x10) is set, which only BLES01033 has. Read by, among others, the session search (0x611DEC), the hosted session
+// (0x613328, 0x6135E4), its refresh (0x603148, also called at the map start 0x4C7F38), NetMsg_joinParty (0x51F35C), the
+// client's connect string (0x4E3CD8) and SV_DirectConnect (0x4C0CA4), which all use the live value. MP doesn't read the
+// flag. Name inferred. The playlist version (0x139148C, name inferred) is a second join check, but doesn't keep the
+// German version apart from the others (confirmed online on a console).
+#define T5_NetProtocol_ZM 0xA5BEC8
 // Voice chat and video recording removal. Call chains, the other flag writers, why recording looks unreachable and
 // the measured module memory: bo1-re docs/re-journal.md, "Voice chat and runtime module loads" (51-54).
 // Byte, voice off while set (no mic read, incoming voice dropped). The removal keeps it at 1: the mic read would

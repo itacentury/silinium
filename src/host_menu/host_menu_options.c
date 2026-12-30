@@ -22,6 +22,7 @@
 #include "party/local_name.h"
 #include "party/party_map.h"
 #include "protection/anti_god_class.h"
+#include "system/region_lock.h"
 #include "t5.h"
 #include "tools/player_stats.h"
 #include "utils.h"
@@ -35,8 +36,8 @@ static const HostMenuId mpTabs[TAB_MAX] = {HOST_MENU_MAIN,    HOST_MENU_PATCHES,
                                            HOST_MENU_DEBUG,
 #endif
                                            HOST_MENU_PLAYERS};
-static const HostMenuId zmTabs[] = {HOST_MENU_MAIN, HOST_MENU_ACCOUNT, HOST_MENU_SETTINGS,
-                                    HOST_MENU_PLAYERS};
+static const HostMenuId zmTabs[] = {HOST_MENU_MAIN, HOST_MENU_PATCHES, HOST_MENU_ACCOUNT,
+                                    HOST_MENU_SETTINGS, HOST_MENU_PLAYERS};
 /**
  * The tabs of the running mode in the order of the tab bar, menus without a parent. Set
  * by host_menu_ui_init.
@@ -277,6 +278,8 @@ static void set_max_players() {
     }
 }
 
+static void set_german_region_lock() { region_lock_set(hostMenu.germanRegionLock); }
+
 static void depatch_bounces() {
     static const InstructionPatch patches[] = {
         {T5_Bounce_Patch1, 0x41820084, PPC_NOP},
@@ -437,6 +440,11 @@ static bool disable_bomb_visible(const HostMenuOption* option, bool inGame) {
 
 static bool sniper_wallbang_visible(const HostMenuOption* option, bool inGame) {
     return sniper_wallbang_available();
+}
+
+/** The game checks the live version in every lobby join and at the match start. */
+static bool german_region_lock_visible(const HostMenuOption* option, bool inGame) {
+    return !host_menu_lobby_view_party();
 }
 
 static bool precam_anims_visible(const HostMenuOption* option, bool inGame) {
@@ -752,6 +760,12 @@ static void init_zm_menu() {
     tabs = zmTabs;
     tabCount = sizeof(zmTabs) / sizeof(*zmTabs);
     init_main_tab();
+    init_tab(HOST_MENU_PATCHES, "PATCHES");
+    HostMenuOption* regionLock =
+        add_option(HOST_MENU_PATCHES, "German Region Lock", HOST_MENU_TYPE_BOOL,
+                   &hostMenu.germanRegionLock, 0, 0, set_german_region_lock);
+    regionLock->lobbyOnly = true;
+    regionLock->visible = german_region_lock_visible;
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_name_options();
     init_settings_tab();

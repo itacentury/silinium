@@ -394,6 +394,13 @@ int init_game() {
         return -3;
     }
 
+    // 0x440, or 0xC40 in the German version (region_lock.h). The launcher only waits for
+    // the modules; that the game's main has set it by now is unverified. 0xFFFFFFFF, its
+    // initial value, means this ran too early.
+    if (!isMultiplayer) {
+        printf(T5INFO "Protocol version 0x%X.", *(volatile int*)T5_NetProtocol_ZM);
+    }
+
     // The loader keeps running if any of these fail.
     init_shared_offsets();
     notify_init();
