@@ -33,5 +33,8 @@ int region_lock_remove();
  * (0x603148) use the live value, so a switch in a lobby locks its players out.
  */
 void region_lock_set(bool locked);
+/** The game uses the German version now, also when the boot patch was skipped. ZM only.
+ */
+bool region_lock_active();
 
 #endif /* REGION_LOCK_H */

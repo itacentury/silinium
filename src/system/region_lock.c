@@ -23,6 +23,11 @@ int region_lock_remove() {
 }
 
 void region_lock_set(bool locked) {
-    *(volatile int*)T5_NetProtocol_ZM =
-        locked ? PROTOCOL_VERSION_GERMAN : PROTOCOL_VERSION;
+    int version = locked ? PROTOCOL_VERSION_GERMAN : PROTOCOL_VERSION;
+    *(volatile int*)T5_NetProtocol_ZM = version;
+    printf(T5INFO "Protocol version set to 0x%X.", version);
+}
+
+bool region_lock_active() {
+    return *(volatile int*)T5_NetProtocol_ZM == PROTOCOL_VERSION_GERMAN;
 }

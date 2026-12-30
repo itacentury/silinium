@@ -13,6 +13,7 @@
 #include <sys/timer.h>
 
 #include "host_menu_internal.h"
+#include "system/region_lock.h"
 
 /** host_menu_in_game on the previous input poll while the menu was open. */
 static bool wasInGame;
@@ -243,6 +244,10 @@ void host_menu_ui_handle_input() {
             // Back on the tab that was open last.
             hostMenu.current = tabs[tab_index(hostMenu.current)];
             cellAtomicStore32(&hostMenu.buttonTaps, 0);
+            if (!isMultiplayer) {
+                // Still on if the boot patch was skipped on a German console.
+                hostMenu.germanRegionLock = region_lock_active();
+            }
             hostMenu.open = true;
             waitRelease = true;
             wasInGame = host_menu_in_game();
