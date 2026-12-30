@@ -59,7 +59,7 @@ static void set_local_user_name(int controller, const char* name, bool guest) {
  */
 static void update_host_name(const char* oldName, const char* name) {
     const char* hostName = Dvar_GetString("party_hostname");
-    if (hostName && (Dvar_GetBool("sv_running") || strcmp(hostName, oldName) == 0)) {
+    if (hostName && (host_menu_server_running() || strcmp(hostName, oldName) == 0)) {
         Dvar_SetStringByName("party_hostname", name);
     }
 }
