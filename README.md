@@ -1,6 +1,6 @@
 # Silinium
 
-Silinium by Century is a PS3 module for Call of Duty: Black Ops 1 (multiplayer and zombies). It loads custom game scripts, lets modded hosts play with others by patching the script checksums, and adds a host menu and, in multiplayer, protections.
+Silinium by Century is a PS3 module for Call of Duty: Black Ops 1 (multiplayer and zombies). It loads custom game scripts, lets modded hosts play with others by patching the script checksums, and adds a host menu and protections (zombies has a part of them).
 
 It is a fork of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader) by iMCSx.
 
@@ -15,7 +15,7 @@ It is a fork of [T5GSCLoader](https://github.com/iMCSx/T5GSCLoader) by iMCSx.
 * [GSC functions](FEATURES.md#gsc-functions): `setmemory` and `callkeyboard` for the scripts of a mod.
 * [Host menu](FEATURES.md#host-menu): host options, patches, account tools and player management (MP; ZM with [fewer options](FEATURES.md#host-menu-in-zombies)).
 * [Always on in multiplayer](FEATURES.md#always-on-in-multiplayer): host protections, the wager HUD fix (`xblive_wagermatch`), no restrictions on class names and the clan tag, variable zoom, no forfeit when all opponents leave, your own playercard in the killcam and friends menu fix.
-* [Anti-Freeze](FEATURES.md#anti-freeze): blocks the "Freeze PS3" options of RTM tools.
+* [Anti-Freeze](FEATURES.md#anti-freeze): blocks the "Freeze PS3" options of RTM tools (MP and ZM).
 
 All features and options are described in [FEATURES.md](FEATURES.md).
 
