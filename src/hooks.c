@@ -110,33 +110,6 @@ char* Scr_LoadRawFile_FastFile_Hook(scriptInstance_t inst, const char* filename,
                                                archive);
 }
 
-#ifdef SILINIUM_DEBUG
-/**
- * Logs the two values that can still keep game versions (such as the German one) apart:
- * the playlist version, compared when joining a lobby, and the compiled server checksum
- * next to the one of the table, compared while the map loads. The checksums only say
- * something about the game version without a mod, and campaign maps have no table entry.
- */
-static void log_zombies_join_checks(const scrChecksum_t* checksum) {
-    // Logged per map load: at boot no playlist file is loaded yet.
-    printf(T5INFO "Playlist version %d.", *(volatile int*)T5_PlaylistVersion_ZM);
-
-    dvar_s* mapname = Dvar_FindVar("mapname");
-    if (!mapname) {
-        return;
-    }
-    const ChecksumEntry* entry = checksum_lookup(false, mapname->current.string, "zom");
-    if (!entry) {
-        return;
-    }
-    // A non-host compiles the stock scripts even with a mod.
-    bool modded = *modPath && is_server_running();
-    printf(T5INFO "Checksum of '%s'%s: 0x%08X / 0x%08X / 0x%08X, table 0x%08X / 0x%08X.",
-           mapname->current.string, modded ? " (mod active)" : "", checksum->checksum,
-           checksum->programLen, checksum->substract, entry->checksum, entry->programLen);
-}
-#endif
-
 void Scr_GetChecksum_Hook(scrChecksum_t* checksum, scriptInstance_t inst) {
     // Fill all three values from the real compile first; they stay as is when nothing is
     // patched.
@@ -145,11 +118,6 @@ void Scr_GetChecksum_Hook(scrChecksum_t* checksum, scriptInstance_t inst) {
     // Runs once per load right after the compile, before the VM sends any notify.
     if (inst == SCRIPTINSTANCE_SERVER) {
         host_menu_on_server_scripts_loaded();
-#ifdef SILINIUM_DEBUG
-        if (!isMultiplayer) {
-            log_zombies_join_checks(checksum);
-        }
-#endif
     }
 
     // modPath keeps the last resolved mod until the next load re-resolves it, so every

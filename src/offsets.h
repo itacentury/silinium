@@ -994,13 +994,9 @@
 // (+0x10) is set, which only BLES01033 has. Read by, among others, the session search (0x611DEC), the hosted session
 // (0x613328, 0x6135E4), its refresh (0x603148, also called at the map start 0x4C7F38), NetMsg_joinParty (0x51F35C), the
 // client's connect string (0x4E3CD8) and SV_DirectConnect (0x4C0CA4), which all use the live value. MP doesn't read the
-// flag. Name inferred.
+// flag. Name inferred. The playlist version (0x139148C, name inferred) is a second join check, but doesn't keep the
+// German version apart from the others (confirmed online on a console).
 #define T5_NetProtocol_ZM 0xA5BEC8
-// Second join check, ZM only: the version of the loaded playlist file, 0 until the parser sets it (0x3E5AB8). Its getter
-// 0x3DF7B8 is called by, among others, the session search (0x611DF8), the hosted session (0x6135F0) and NetMsg_joinParty
-// (0x51F55C, 0x51FAE8), which rejects a mismatch with playlistIsOld or playlistIsNew. Whether the German file has another
-// version is unverified. Name inferred.
-#define T5_PlaylistVersion_ZM 0x139148C
 // Voice chat and video recording removal. Call chains, the other flag writers, why recording looks unreachable and
 // the measured module memory: bo1-re docs/re-journal.md, "Voice chat and runtime module loads" (51-54).
 // Byte, voice off while set (no mic read, incoming voice dropped). The removal keeps it at 1: the mic read would

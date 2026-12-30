@@ -124,7 +124,7 @@ typedef struct HostMenu {
 
     bool forceHost;
     bool readyAllPlayers;  ///< keep all members of the hosted lobby ready (zombies)
-    /** play zombies with unpatched German consoles instead of all others */
+    /** the German version's protocol version is used: only finds consoles with it too */
     bool germanRegionLock;
     bool depatchBounces;
     bool uavShowsGhost;  ///< enemies with Ghost on the own minimap during a UAV
