@@ -365,6 +365,11 @@ static void select_gametype() {
     hostMenu.selectGametypePending = true;
 }
 
+static void restart_game() {
+    close_menu();
+    hostMenu.restartGamePending = true;
+}
+
 static void end_game() {
     close_menu();
     hostMenu.endGamePending = true;
@@ -416,6 +421,10 @@ static bool anti_god_classes_visible(const HostMenuOption* option, bool inGame) 
 
 static bool force_migration_visible(const HostMenuOption* option, bool inGame) {
     return keep_host_available();
+}
+
+static bool restart_game_visible(const HostMenuOption* option, bool inGame) {
+    return host_menu_server_running();
 }
 
 static bool last_kill_damage_visible(const HostMenuOption* option, bool inGame) {
@@ -542,6 +551,13 @@ static void init_tab(HostMenuId m, const char* label) {
     hostMenu.parent[m] = -1;
 }
 
+static void add_restart_game_option() {
+    HostMenuOption* option = add_option(HOST_MENU_MAIN, "Restart Game",
+                                        HOST_MENU_TYPE_ACTION, 0, 0, 0, restart_game);
+    option->inGameOnly = true;
+    option->visible = restart_game_visible;
+}
+
 static void add_force_migration_option() {
     HostMenuOption* option = add_option(HOST_MENU_MAIN, "Force Host Migration",
                                         HOST_MENU_TYPE_ACTION, 0, 0, 0, force_migration);
@@ -576,6 +592,9 @@ static void init_main_tab() {
         ->applyOnChange = true;
     if (isMultiplayer) {
         add_map_options();
+    }
+    if (!isMultiplayer) {
+        add_restart_game_option();
     }
     add_option(HOST_MENU_MAIN, "End Game", HOST_MENU_TYPE_ACTION, 0, 0, 0, end_game)
         ->inGameOnly = true;

@@ -113,6 +113,7 @@ typedef struct HostMenu {
     bool modReloadPending;  ///< set by Change Mod, run by Menu_PaintAll between loads
     bool selectGametypePending;
     bool endGamePending;
+    bool restartGamePending;
     bool forceMigrationPending;  ///< set by Force Host Migration, starts the migration in
                                  ///< Menu_PaintAll
     bool scorelimitPending;

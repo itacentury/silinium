@@ -1032,12 +1032,25 @@ static void run_end_game() {
     Cbuf_AddText(0, buffer);
 }
 
+/** The same command as Restart Level in the pause menu, it only acts on the own server.
+ */
+static void run_restart_game() {
+    if (!hostMenu.restartGamePending) {
+        return;
+    }
+    hostMenu.restartGamePending = false;
+    if (host_menu_server_running()) {
+        Cbuf_AddText(0, "fast_restart\n");
+    }
+}
+
 static void run_match_frame() {
     if (isMultiplayer) {
         // The sync belongs to the lobby the menu was opened in.
         party_map_clear_sync();
     }
     run_end_game();
+    run_restart_game();
     show_game_messages();
     if (isMultiplayer) {
         update_game_keyboard();
@@ -1299,6 +1312,7 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.scorelimitPending = false;
             hostMenu.antiGodClassCheckPending = false;
             hostMenu.endGamePending = false;
+            hostMenu.restartGamePending = false;
             keyboardState = KEYBOARD_IDLE;
         }
         // Lobby menus, kicks and host votes can't happen in game, so don't let them carry
