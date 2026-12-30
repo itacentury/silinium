@@ -245,7 +245,7 @@ void host_menu_ui_handle_input() {
             hostMenu.current = tabs[tab_index(hostMenu.current)];
             cellAtomicStore32(&hostMenu.buttonTaps, 0);
             if (!isMultiplayer) {
-                // Still on if the boot patch was skipped on a German console.
+                // The game itself turns it on at boot in the German version.
                 hostMenu.germanRegionLock = region_lock_active();
             }
             hostMenu.open = true;
