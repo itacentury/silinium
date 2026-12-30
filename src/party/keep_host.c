@@ -290,12 +290,16 @@ void keep_host_force_migration() {
     // Runs before the update of the frame, an expired vote must not block a new one.
     expire_force_migration();
     if (!installed || !host_menu_party_active(t5o(LobbyParty)) ||
-        !PARTY_RUNNING(t5o(LobbyParty)) ||
-        host_menu_party_is_local_host(t5o(LobbyParty)) || !Com_IsPublicOnlineGame()) {
+        !PARTY_RUNNING(t5o(LobbyParty)) || !Com_IsPublicOnlineGame()) {
         printf(
             T5WARNING
             "Force Host Migration: only as a member of a public online lobby, skipped.");
         host_menu_ui_show_status("Only as a member of a public lobby");
+        return;
+    }
+    if (host_menu_party_is_local_host(t5o(LobbyParty))) {
+        printf(T5WARNING "Force Host Migration: already the host, skipped.");
+        host_menu_ui_show_status("You are already the host");
         return;
     }
     // Another start clears all nominations and restarts the game's migration timer. The
