@@ -1001,19 +1001,43 @@ static void run_queued_kick() {
     hostMenu.kickClient = -1;
 }
 
+/**
+ * The scripts' own condition (level.onlineGame, level.systemLink) for returning to the
+ * lobby after GAME OVER. In any other game they restart the map.
+ */
+static bool zm_game_has_lobby() {
+    return Dvar_GetBool("onlinegame") || Dvar_GetBool("systemlink");
+}
+
+static bool zm_solo_game() {
+    return !isMultiplayer && host_menu_server_running() && !zm_game_has_lobby() &&
+           !Dvar_GetBool("splitscreen");
+}
+
+/**
+ * The same as End Game in the pause menu, which quits a solo zombies game with
+ * disconnect. -1 is the menu index the game sends for a menu that isn't a script menu.
+ */
+static void run_end_game() {
+    if (!hostMenu.endGamePending) {
+        return;
+    }
+    hostMenu.endGamePending = false;
+    if (zm_solo_game()) {
+        Cbuf_AddText(0, "disconnect\n");
+        return;
+    }
+    char buffer[64];
+    sprintf(buffer, "cmd mr %i -1 endround\n", *(int*)t5o(ClServerId));
+    Cbuf_AddText(0, buffer);
+}
+
 static void run_match_frame() {
     if (isMultiplayer) {
         // The sync belongs to the lobby the menu was opened in.
         party_map_clear_sync();
     }
-    // The same command as End Game in the pause menu. -1 is the menu index the game sends
-    // for a menu that isn't a script menu.
-    if (hostMenu.endGamePending) {
-        hostMenu.endGamePending = false;
-        char buffer[64];
-        sprintf(buffer, "cmd mr %i -1 endround\n", *(int*)t5o(ClServerId));
-        Cbuf_AddText(0, buffer);
-    }
+    run_end_game();
     show_game_messages();
     if (isMultiplayer) {
         update_game_keyboard();
@@ -1176,9 +1200,9 @@ void host_menu_report_client(int clientNum, const char* name, HostMenuReport rep
 }
 
 /**
- * Zombies' scripts don't know "endround", they end a game on a notify on level (GAME
- * OVER, then back to the lobby): "end_game", in Dead Ops Arcade "end_the_game" (names
- * from the PC version's scripts). Like the game's own Scr_NotifyNum (0x5BD5E8) a notify
+ * Ends a zombies game like the death of the last player, on a notify on level (GAME OVER,
+ * then back to the lobby): "end_game", in Dead Ops Arcade "end_the_game" (names from the
+ * PC version's scripts). Like the game's own Scr_NotifyNum (0x5BD5E8) a notify
  * without parameters passes a stack entry of the type VM_Notify stops at. Runs in
  * ClientCommand, so on the thread the server's scripts run on.
  */
@@ -1200,14 +1224,22 @@ static void notify_end_game() {
     printf(T5INFO "End Game: sent %s to level %u.", notify, levelId);
 }
 
-/** End Game sends the same command as in MP, the stock scripts never see it. */
+/**
+ * The scripts end the game on "endround" from any player, without GAME OVER. With a lobby
+ * the host's is replaced by notify_end_game. Without one (split screen) that would
+ * restart the map, so the scripts get it.
+ */
 static bool zm_menu_response_ok(int clientNum, const char* response) {
     if (strcmp(response, "endround") != 0) {
         return true;
     }
-    if (SV_CLIENT_LOOPBACK(clientNum)) {
-        notify_end_game();
+    if (!SV_CLIENT_LOOPBACK(clientNum)) {
+        return false;
     }
+    if (!zm_game_has_lobby()) {
+        return true;
+    }
+    notify_end_game();
     return false;
 }
 

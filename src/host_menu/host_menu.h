@@ -218,7 +218,8 @@ int host_menu_ban_count();
  * Blocks "mr <n> <menu> endround" from everyone except the host. The command name is
  * matched with the game's I_stricmp like ClientCommand does, so "MR" can't slip past. The
  * response is compared case-sensitively by the script, so other casings of "endround" are
- * harmless. In zombies the host's "endround" ends the game and no other one gets through.
+ * harmless. In zombies with a lobby the host's is blocked as well and ends the game with
+ * GAME OVER instead.
  */
 bool host_menu_client_command_ok(int clientNum, const char* cmd);
 /** Called once per server script load, after the scripts are compiled. */

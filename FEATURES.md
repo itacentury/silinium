@@ -127,7 +127,7 @@ Needs the [zombies EBOOT](README.md#install). The menu opens, looks and is contr
 | MAIN | Players to Start | Goes from 1 to 4. It is only the minimum number of players: a public lobby also waits until enough of them are ready. |
 | MAIN | Ready All Players | Zombies only. Sets everyone in a lobby you host to ready and keeps them ready while it is on, also players who join later and without Force Host; the other players see it too. After turning it off, the other players' own state counts again, you stay ready. |
 | MAIN | Max Players | Goes from 1 to 4. Sets `party_maxplayers` directly instead of changing the playlist rules, and sets it again if your lobby changes it. |
-| MAIN | End Game | Ends the match for everyone with the normal GAME OVER screen and only works for the host. |
+| MAIN | End Game | As the host of an online, private or system link match, ends it for everyone with the normal GAME OVER screen. A solo game quits straight to the main menu like Quit in the pause menu, and a local split screen game ends after a few seconds, both without GAME OVER. As a client it should end the match on a host without Silinium, a host with Silinium blocks it. Except for the GAME OVER screen, this was read from the PC version's scripts and not tried on a console. |
 | ACCOUNT | Change Name, Reset Name | Change Name opens the console's own on-screen keyboard. If it can't be opened, the menu says so and the name stays. |
 | SETTINGS | Show Controls, Show Performance, Change Mod | Change Mod lists and switches the mods in `/dev_hdd0/tmp/Silinium/zm`. |
 | PLAYERS | Kick, Ban | The rows only show names, without level and clan tag. |
