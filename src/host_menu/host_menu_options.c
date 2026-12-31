@@ -723,7 +723,8 @@ static void init_debug_tab() {
     add_option(HOST_MENU_DEBUG, "Dump Gametypes", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                dump_gametypes);
     add_option(HOST_MENU_DEBUG, "Dump Contracts", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               dump_contracts);
+               dump_contracts)
+        ->lobbyOnly = true;
 
     hostMenu.title[HOST_MENU_VISUALS] = "VISUALS";
     hostMenu.parent[HOST_MENU_VISUALS] = HOST_MENU_DEBUG;

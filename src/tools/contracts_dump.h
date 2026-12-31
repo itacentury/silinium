@@ -16,7 +16,7 @@
 void contracts_dump_init();
 /** Any thread, contracts_dump_run does the work. */
 void contracts_dump_start();
-/** Runs a started dump. Every frame, on the main thread like the game's own inflate. */
+/** Runs a started dump. Every frame in the lobby, on the main thread. */
 void contracts_dump_run();
 
 #endif
