@@ -161,8 +161,6 @@ The killcam shows you your own playercard when you are the killer, for example i
 
 The friends menu asks PSN for the presence of every friend in every frame, which stalled the server of a host who had the menu open. Silinium caches each friend's answer for one second (up to 100 friends).
 
-In multiplayer, Silinium also writes the contract definitions the game downloads with its online data to `/dev_hdd0/tmp/Silinium/contracts.info` (the stats only store contract indices; the names come from this file).
-
 ## Anti-Freeze
 In multiplayer and zombies the loader blocks what the "Freeze PS3" options of RTM tools send to other consoles ([src/protection/anti_freeze.c](src/protection/anti_freeze.c)). It is always on. The zombies version has the same gaps and gets the same protection; it was only traced statically and not tried on a console.
 

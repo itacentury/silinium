@@ -1,25 +1,114 @@
 #include "contracts_dump.h"
 
+#ifdef SILINIUM_DEBUG
+
 #include <cell/cell_fs.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
-#include "cshook.h"
+#include "defines.h"
+#include "host_menu/host_menu_ui.h"
+#include "offsets.h"
+#include "t5.h"
 
-#define CONTRACTS_DUMP_PATH SCRIPTS_PATH "/contracts.info"
+#define CONTRACTS_NAME "contracts.info"
+#define CONTRACTS_DUMP_PATH SCRIPTS_PATH "/" CONTRACTS_NAME
 
-/**
- * The buffer is zeroed before the inflate, but bound the scan in case the file fills it.
- */
-static uint64_t text_length(const char* text) {
-    uint64_t length = 0;
-    while (length < T5_ContractsFileMax && text[length]) {
-        length++;
-    }
-    return length;
+#define ZLIB_VERSION "1.2.3"
+#define ZLIB_WINDOW_BITS 15
+#define Z_OK 0
+#define Z_STREAM_END 1
+
+/** The game's z_stream: 32-bit pointers, and without adler and reserved at the end. */
+typedef struct ZStream {
+    const uint8_t* nextIn;
+    uint32_t availIn;
+    uint32_t totalIn;
+    uint8_t* nextOut;
+    uint32_t availOut;
+    uint32_t totalOut;
+    const char* msg;
+    void* state;
+    void* zalloc;  ///< NULL: the game's default
+    void* zfree;
+    void* opaque;
+    int dataType;
+} ZStream;
+
+/** inflateInit2_ only accepts this size: a wrong layout must not compile. */
+typedef char ZStreamSizeCheck[sizeof(ZStream) == 0x30 ? 1 : -1];
+
+t5nd(int, inflateInit2_,
+     (ZStream * stream, int windowBits, const char* version, int streamSize));
+t5nd(int, inflate, (ZStream * stream, int flush));
+t5nd(int, inflateEnd, (ZStream * stream));
+
+static volatile bool dumpPending;
+
+void contracts_dump_init() {
+    t5nmi(inflateInit2_);
+    t5nmi(inflate);
+    t5nmi(inflateEnd);
 }
 
-static void dump_contracts(const char* text) {
-    uint64_t size = text_length(text);
+void contracts_dump_start() { dumpPending = true; }
+
+static bool wad_loaded() {
+    return *(volatile uint8_t*)T5_OnlineWadDone &&
+           *(const uint32_t*)T5_OnlineWad == T5_OnlineWadMagic;
+}
+
+/** Points the stream's input at the compressed file. False if the WAD doesn't have it. */
+static bool find_contracts(ZStream* stream) {
+    uint32_t count = *(const uint32_t*)(T5_OnlineWad + T5_OnlineWadCountOffset);
+    uint32_t countMax =
+        (T5_OnlineWadSize - T5_OnlineWadEntriesOffset) / T5_OnlineWadEntrySize;
+    for (uint32_t i = 0; i < count && i < countMax; i++) {
+        uint32_t entry =
+            T5_OnlineWad + T5_OnlineWadEntriesOffset + i * T5_OnlineWadEntrySize;
+        if (memcmp((const char*)entry, CONTRACTS_NAME, sizeof(CONTRACTS_NAME)) != 0) {
+            continue;
+        }
+        uint32_t size = *(const uint32_t*)(entry + T5_OnlineWadEntryDataSizeOffset);
+        uint32_t offset = *(const uint32_t*)(entry + T5_OnlineWadEntryDataOffset);
+        if (offset > T5_OnlineWadSize || size > T5_OnlineWadSize - offset) {
+            return false;
+        }
+        stream->nextIn = (const uint8_t*)(T5_OnlineWad + offset);
+        stream->availIn = size;
+        return true;
+    }
+    return false;
+}
+
+/** In small steps to the file, the inflated text doesn't need a buffer of its own. */
+static bool inflate_to_file(ZStream* stream, int fd) {
+    uint8_t chunk[1024];
+    int result = Z_OK;
+    while (result == Z_OK && stream->totalOut < T5_OnlineWadEntryInflatedMax) {
+        stream->nextOut = chunk;
+        stream->availOut = sizeof(chunk);
+        result = inflate(stream, 0);
+        if (result != Z_OK && result != Z_STREAM_END) {
+            printf(T5WARNING "Contracts: inflate failed (%i).", result);
+            return false;
+        }
+        uint64_t size = sizeof(chunk) - stream->availOut;
+        uint64_t written = 0;
+        CellFsErrno err = cellFsWrite(fd, chunk, size, &written);
+        if (err != CELL_FS_SUCCEEDED || written != size) {
+            printf(T5WARNING "Contracts: writing '%s' failed (0x%08X).",
+                   CONTRACTS_DUMP_PATH, err);
+            return false;
+        }
+    }
+    return result == Z_STREAM_END;
+}
+
+static bool write_dump(ZStream* stream) {
     int fd;
     CellFsErrno err =
         cellFsOpen(CONTRACTS_DUMP_PATH,
@@ -27,29 +116,48 @@ static void dump_contracts(const char* text) {
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5WARNING "Contracts: cannot open '%s' (0x%08X).", CONTRACTS_DUMP_PATH,
                err);
-        return;
+        return false;
     }
-
-    uint64_t written = 0;
-    err = cellFsWrite(fd, text, size, &written);
+    bool complete = inflate_to_file(stream, fd);
     cellFsClose(fd);
-    if (err != CELL_FS_SUCCEEDED || written != size) {
-        printf(T5WARNING "Contracts: writing '%s' failed (0x%08X).", CONTRACTS_DUMP_PATH,
-               err);
+    if (!complete) {
+        cellFsUnlink(CONTRACTS_DUMP_PATH);
+    }
+    return complete;
+}
+
+static bool dump_contracts() {
+    ZStream stream;
+    memset(&stream, 0, sizeof(stream));
+    if (!find_contracts(&stream)) {
+        printf(T5WARNING "Contracts: no valid '%s' in the online WAD.", CONTRACTS_NAME);
+        return false;
+    }
+    int result = inflateInit2_(&stream, ZLIB_WINDOW_BITS, ZLIB_VERSION, sizeof(stream));
+    if (result != Z_OK) {
+        printf(T5WARNING "Contracts: inflateInit2 failed (%i).", result);
+        return false;
+    }
+    bool complete = write_dump(&stream);
+    inflateEnd(&stream);
+    if (complete) {
+        printf(T5INFO "Contracts: wrote %u bytes to '%s'.", stream.totalOut,
+               CONTRACTS_DUMP_PATH);
+    }
+    return complete;
+}
+
+void contracts_dump_run() {
+    if (!dumpPending) {
         return;
     }
-    printf(T5INFO "Contracts: wrote %u bytes to '%s'.", (unsigned int)size,
-           CONTRACTS_DUMP_PATH);
-}
-
-void Contracts_ParseFile_Hook(const char* text) {
-    if (text) {
-        dump_contracts(text);
+    dumpPending = false;
+    if (!wad_loaded()) {
+        host_menu_ui_show_status("Contracts are not downloaded yet");
+        return;
     }
-    Contracts_ParseFile_Trampoline(text);
+    host_menu_ui_show_status(dump_contracts() ? "Contracts dumped"
+                                              : "Contracts could not be dumped");
 }
 
-int contracts_dump_init() {
-    t5nmhi(Contracts_ParseFile);
-    return cs_hook_install(Contracts_ParseFile, CS_HOOK_TYPE_CTR);
-}
+#endif

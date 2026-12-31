@@ -381,9 +381,9 @@ static void init_mp_features() {
                err);
     }
 
-    if ((err = contracts_dump_init()) < 0) {
-        printf(T5ERROR "Contracts dump init failed (0x%08X).", err);
-    }
+#ifdef SILINIUM_DEBUG
+    contracts_dump_init();
+#endif
 }
 
 int init_game() {

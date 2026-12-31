@@ -1269,11 +1269,23 @@
 #define T5_PsWeapAnimOffset 0x558 // int, 0x400 flips with every start, so the same animation can start again
 #define T5_PsWeapAnimLeftOffset 0x55C // int, the left hand of dual wield weapons
 
-// Contracts (MP only). The online WAD fetch (0x6BCCF0) inflates each entry into a zeroed 0x40000-byte buffer and passes
-// the contracts.info text to this parser (call at 0x6BCFE4). It runs Com_BeginParseSession("contracts") and reads the
-// contract keys (name, desc, cost, stat, ...) and contract_strings. Name inferred, unverified.
-#define T5_Contracts_ParseFile 0x657480
-#define T5_ContractsFileMax 0x40000
+// Online WAD (MP only), the game's downloaded data. 0x6BCCF0 inflates each entry into a 0x40000-byte buffer and passes it
+// to a parser by its name (contracts.info, playlists_mp.info, motd-mp.txt, ...), once per start. Traced statically: that
+// the compressed data stays in its static buffer afterwards is unverified. Names inferred.
+#define T5_OnlineWad 0x2141908
+#define T5_OnlineWadSize 0x10000 // the done flag follows
+#define T5_OnlineWadDone 0x2151908 // bool, also set if the magic is wrong
+#define T5_OnlineWadMagic 0x543377AB
+#define T5_OnlineWadCountOffset 0x8
+#define T5_OnlineWadEntriesOffset 0x10
+#define T5_OnlineWadEntrySize 0x2C
+#define T5_OnlineWadEntryDataSizeOffset 0x20 // compressed, the name is at 0x0
+#define T5_OnlineWadEntryDataOffset 0x28 // from the start of the WAD
+#define T5_OnlineWadEntryInflatedMax 0x40000
+// The game's zlib 1.2.3, names inferred from the calls in 0x6BCCF0
+#define T5_inflateInit2_ 0x50B630
+#define T5_inflate 0x508D30
+#define T5_inflateEnd 0x508A20
 
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020

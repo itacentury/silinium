@@ -24,6 +24,7 @@
 #include "protection/anti_god_class.h"
 #include "system/region_lock.h"
 #include "t5.h"
+#include "tools/contracts_dump.h"
 #include "utils.h"
 
 HostMenu hostMenu;
@@ -477,6 +478,8 @@ static void test_status() {
 
 static void dump_gametypes() { party_map_start_gametype_dump(); }
 
+static void dump_contracts() { contracts_dump_start(); }
+
 static void open_visuals_menu() { hostMenu.current = HOST_MENU_VISUALS; }
 #endif
 
@@ -719,6 +722,8 @@ static void init_debug_tab() {
                test_status);
     add_option(HOST_MENU_DEBUG, "Dump Gametypes", HOST_MENU_TYPE_ACTION, 0, 0, 0,
                dump_gametypes);
+    add_option(HOST_MENU_DEBUG, "Dump Contracts", HOST_MENU_TYPE_ACTION, 0, 0, 0,
+               dump_contracts);
 
     hostMenu.title[HOST_MENU_VISUALS] = "VISUALS";
     hostMenu.parent[HOST_MENU_VISUALS] = HOST_MENU_DEBUG;
