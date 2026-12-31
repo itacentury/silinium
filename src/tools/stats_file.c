@@ -283,22 +283,17 @@ static int write_stats_file(int fd) {
 }
 
 /**
- * Whether a save without Combat Training stats may replace the file of this name.
+ * Whether a save without Combat Training stats may replace the file of this name. An
+ * interrupted save must be recovered first, it is not looked at here.
  *
  * @return 0, STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING if the file has such stats, otherwise
  *         the file system error
  */
 static int check_replaceable(const char* name) {
-    // The only copy of an interrupted save can be its temporary file, which this save
-    // would overwrite.
-    int err = recover_temp_file(name);
-    if (err) {
-        return err;
-    }
     char path[CELL_FS_MAX_FS_PATH_LENGTH];
     file_path(name, path);
     int fd;
-    err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
+    int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
     if (err == CELL_FS_ENOENT) {
         return 0;
     }
@@ -327,6 +322,16 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
     int err;
     if ((err = make_dir(SCRIPTS_PATH)) || (err = make_dir(STATS_DIR))) {
         printf(T5ERROR "Save Stats: cannot create '%s' (0x%08X).", STATS_DIR, err);
+        return err;
+    }
+    // The only copy of an interrupted save can be its temporary file, which this save
+    // overwrites, and removes if it fails.
+    err = recover_temp_file(name);
+    if (err) {
+        printf(T5ERROR
+               "Save Stats: '%s' not saved, an interrupted save can't be recovered "
+               "(0x%08X).",
+               name, err);
         return err;
     }
     *combatTraining = !player_stats_read_error(STATS_KIND_COMBAT_TRAINING);
