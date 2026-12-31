@@ -18,17 +18,27 @@
 
 #include "defines.h"
 
+// Kinds of LiveStats_GetStatsBuffer
+#define STATS_KIND_ACTIVE 0  ///< Combat Training's in its lobbies, else the normal ones
+
 t5nd(uint8_t*, LiveStats_GetStatsBuffer, (int controller, int kind, int check));
 t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 
 /**
+ * Why the stats of the local players can't be changed now: the game would drop a change
+ * made before the download or without a PSN sign-in.
+ *
+ * @return a text for the menu, NULL if they can be changed
+ */
+const char* player_stats_change_error(int kind);
+/**
  * Writes level 50, COD points and pro perks into the stats of every local player.
  *
- * @return false if a player was skipped because their stats are not downloaded yet
+ * @return like player_stats_change_error, nothing was written then
  */
-bool player_stats_write_recovery();
+const char* player_stats_write_recovery();
 /** @return like player_stats_write_recovery */
-bool player_stats_write_prestige(int prestige);
+const char* player_stats_write_prestige(int prestige);
 /** The first player's prestige in the stats that player_stats_write_prestige changes. */
 int player_stats_prestige();
 /**

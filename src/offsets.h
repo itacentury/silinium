@@ -517,6 +517,7 @@
 #define T5_LocalUsers 0x2000A10
 #define T5_LocalUsers_ZM 0x1C33E88 // same stride and name offset (static, unverified)
 #define T5_LocalUserSize 0x48
+#define T5_LocalUserStatePsn 2
 #define T5_LocalUserNameOffset 0x4
 #define T5_LocalUserNameSize 0x24 // next field at +0x28
 #define T5_LocalUserGuestOffset 0x41 // byte, set for a split screen guest (0x68D5E8), cleared by a PSN sign-in (0x693E08)

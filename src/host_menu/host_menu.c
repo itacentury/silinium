@@ -787,19 +787,19 @@ static void run_stats_changes(bool inGame) {
     if (inGame) {
         return;
     }
-    bool allLoaded = true;
+    const char* error = NULL;
     if (hostMenu.recoveryPending) {
         hostMenu.recoveryPending = false;
-        allLoaded = player_stats_write_recovery();
+        error = player_stats_write_recovery();
     }
     if (hostMenu.prestigePending) {
         hostMenu.prestigePending = false;
         // The value is read after the flag is cleared, so a change meanwhile isn't lost.
         __lwsync();
-        allLoaded &= player_stats_write_prestige(hostMenu.prestige);
+        error = player_stats_write_prestige(hostMenu.prestige);
     }
-    if (!allLoaded) {
-        host_menu_ui_show_status("Stats are not loaded yet");
+    if (error) {
+        host_menu_ui_show_status(error);
     }
 }
 
