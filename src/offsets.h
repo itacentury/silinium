@@ -549,6 +549,11 @@
 // A guest gets a copy of the first user's stats when they sign in (0x6ABCC0).
 #define T5_LocalStatsSize 0x26694
 #define T5_Stats_Base 0x208B600 // start of the live stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
+// (controller, kind, check) -> stats buffer. Kind 0 is the live buffer, or the Combat Training one (+0x1CC47, same size
+// and DDL) while xblive_basictraining is set; the menus and statWriteDDL use it. With check 0 it only reads that dvar and
+// calls nothing, so it is safe on the module's threads; check 1 runs mismatch checks that log errors. The game uploads
+// the Combat Training stats (0x6B9990) only if they are marked dirty. Static analysis only.
+#define T5_LiveStats_GetStatsBuffer 0x6B1E98
 // Fields as offsets from the start of a stats buffer
 #define T5_Stats_CodPointsOffset 0x8CD1 // little endian
 #define T5_Stats_RankXpOffset 0x90E5 // little endian, the rank follows from it

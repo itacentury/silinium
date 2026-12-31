@@ -10,8 +10,9 @@
 #include "host_menu/host_menu_ui.h"
 #include "utils.h"
 
-static uint8_t* stats_buffer(int controller) {
-    return (uint8_t*)(T5_Stats_Base + controller * T5_LocalStatsSize);
+/** The Combat Training stats in its lobbies, else the normal ones. */
+static uint8_t* active_stats_buffer(int controller) {
+    return LiveStats_GetStatsBuffer(controller, 0, 0);
 }
 
 /** The game only uploads a buffer that is marked as changed. */
@@ -24,7 +25,7 @@ void player_stats_write_recovery() {
         if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
-        uint8_t* stats = stats_buffer(i);
+        uint8_t* stats = active_stats_buffer(i);
         *(uint32_t*)(stats + T5_Stats_CodPointsOffset) = 0x00E1F505;  // 100000000
         *(uint32_t*)(stats + T5_Stats_RankXpOffset) = 0x7F969800;     // 9999999, level 50
         // 49, the menus show the level from it
@@ -45,15 +46,15 @@ void player_stats_write_prestige(int prestige) {
         if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
-        uint8_t* stats = stats_buffer(i);
+        uint8_t* stats = active_stats_buffer(i);
         stats[T5_Stats_PrestigeOffset] = prestige;
         mark_changed(stats);
     }
 }
 
-static bool is_local_stats_buffer(const void* buffer) {
+static bool is_active_stats_buffer(const void* buffer) {
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
-        if (buffer == stats_buffer(i)) {
+        if (buffer == active_stats_buffer(i)) {
             return true;
         }
     }
@@ -93,7 +94,7 @@ static int prestige_unlock_field(int bit) {
 
 int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
     static int logged;  // fields already logged, one bit each
-    if (hostMenu.prestigeUnlocks && is_local_stats_buffer(buffer) && value &&
+    if (hostMenu.prestigeUnlocks && is_active_stats_buffer(buffer) && value &&
         strcmp(value, "0") == 0) {
         int field = prestige_unlock_field(*(int*)state);
         if (field >= 0) {
@@ -109,6 +110,7 @@ int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
 }
 
 int player_stats_init() {
+    t5nmi(LiveStats_GetStatsBuffer);
     t5nmhi(DDL_SetFromString);
     return cs_hook_install(DDL_SetFromString, CS_HOOK_TYPE_CTR);
 }
