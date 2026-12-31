@@ -35,20 +35,26 @@ void player_stats_mark_changed(int controller, uint8_t* stats) {
     stats[T5_StatsDirtyOffset] |= T5_StatsDirtyFlag;
 }
 
+/** Waiting doesn't help without a sign-in, so it gets a text of its own. */
+static const char* not_loaded_text(int controller) {
+    return LOCAL_USER_PSN(controller) ? "Stats are not loaded yet"
+                                      : "Sign in to PSN first";
+}
+
 const char* player_stats_change_error(int kind) {
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
-        // Waiting doesn't help without a sign-in, so it gets a text of its own.
-        if (!LOCAL_USER_PSN(i)) {
-            return "Sign in to PSN first";
-        }
-        if (!stats_loaded(i, kind)) {
-            return "Stats are not loaded yet";
+        if (!LOCAL_USER_PSN(i) || !stats_loaded(i, kind)) {
+            return not_loaded_text(i);
         }
     }
     return NULL;
+}
+
+const char* player_stats_read_error(int kind) {
+    return stats_loaded(0, kind) ? NULL : not_loaded_text(0);
 }
 
 const char* player_stats_write_recovery() {

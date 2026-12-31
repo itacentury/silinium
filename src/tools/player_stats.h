@@ -20,6 +20,7 @@
 
 // Kinds of LiveStats_GetStatsBuffer
 #define STATS_KIND_ACTIVE 0  ///< Combat Training's in its lobbies, else the normal ones
+#define STATS_KIND_NORMAL 1  ///< the normal ones, also in a Combat Training lobby
 
 t5nd(uint8_t*, LiveStats_GetStatsBuffer, (int controller, int kind, int check));
 t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
@@ -31,6 +32,13 @@ t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
  * @return a text for the menu, NULL if they can be changed
  */
 const char* player_stats_change_error(int kind);
+/**
+ * Why the first player's stats can't be read now. Unlike for a change, stats that were
+ * downloaded before a sign-out are fine.
+ *
+ * @return a text for the menu, NULL if they can be read
+ */
+const char* player_stats_read_error(int kind);
 /**
  * Writes level 50, COD points and pro perks into the stats of every local player.
  *
