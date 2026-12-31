@@ -18,9 +18,11 @@
 
 #include "defines.h"
 
-// Kinds of LiveStats_GetStatsBuffer
+// Kinds of LiveStats_GetStatsBuffer. From static analysis: reading and writing the Combat
+// Training stats through kind 5 is unverified on a console.
 #define STATS_KIND_ACTIVE 0  ///< Combat Training's in its lobbies, else the normal ones
 #define STATS_KIND_NORMAL 1  ///< the normal ones, also in a Combat Training lobby
+#define STATS_KIND_COMBAT_TRAINING 5  ///< Combat Training's, also in other lobbies
 
 t5nd(uint8_t*, LiveStats_GetStatsBuffer, (int controller, int kind, int check));
 t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));

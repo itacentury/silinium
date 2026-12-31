@@ -814,8 +814,8 @@ static void apply_loaded_stats() {
     }
     __lwsync();
     stats_file_apply_loaded();
-    // Not the loaded one in a Combat Training lobby, where the option changes other
-    // stats.
+    // Of the stats the option changes. In a Combat Training lobby that is the loaded
+    // value once the file's Combat Training stats are applied, in a second call.
     hostMenu.prestige = player_stats_prestige();
     if (hostMenu.loadedHasProfile) {
         apply_loaded_profile_names(&hostMenu.loadedProfile);
