@@ -13,6 +13,7 @@
  * local player.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "defines.h"
@@ -20,9 +21,14 @@
 t5nd(uint8_t*, LiveStats_GetStatsBuffer, (int controller, int kind, int check));
 t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 
-/** Writes level 50, COD points and pro perks into the stats of every local player. */
-void player_stats_write_recovery();
-void player_stats_write_prestige(int prestige);
+/**
+ * Writes level 50, COD points and pro perks into the stats of every local player.
+ *
+ * @return false if a player was skipped because their stats are not downloaded yet
+ */
+bool player_stats_write_recovery();
+/** @return like player_stats_write_recovery */
+bool player_stats_write_prestige(int prestige);
 /**
  * The game only uploads a buffer that is marked as changed. A guest's is never marked: it
  * is an older copy of the first player's stats and must not replace them.

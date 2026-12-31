@@ -15,6 +15,15 @@ static uint8_t* active_stats_buffer(int controller) {
     return LiveStats_GetStatsBuffer(controller, 0, 0);
 }
 
+/**
+ * Before the download the buffer is empty, and the download would overwrite a change. A
+ * guest never downloads any, so the first player's count for them, like in the game.
+ */
+static bool stats_loaded(int controller) {
+    int owner = LOCAL_USER_GUEST(controller) ? 0 : controller;
+    return active_stats_buffer(owner)[T5_StatsPresentOffset] != 0;
+}
+
 void player_stats_mark_changed(int controller, uint8_t* stats) {
     if (LOCAL_USER_GUEST(controller)) {
         return;
@@ -22,9 +31,14 @@ void player_stats_mark_changed(int controller, uint8_t* stats) {
     stats[T5_StatsDirtyOffset] |= T5_StatsDirtyFlag;
 }
 
-void player_stats_write_recovery() {
+bool player_stats_write_recovery() {
+    bool allLoaded = true;
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (!LOCAL_USER_ACTIVE(i)) {
+            continue;
+        }
+        if (!stats_loaded(i)) {
+            allLoaded = false;
             continue;
         }
         uint8_t* stats = active_stats_buffer(i);
@@ -41,17 +55,24 @@ void player_stats_write_recovery() {
         }
         player_stats_mark_changed(i, stats);
     }
+    return allLoaded;
 }
 
-void player_stats_write_prestige(int prestige) {
+bool player_stats_write_prestige(int prestige) {
+    bool allLoaded = true;
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (!LOCAL_USER_ACTIVE(i)) {
+            continue;
+        }
+        if (!stats_loaded(i)) {
+            allLoaded = false;
             continue;
         }
         uint8_t* stats = active_stats_buffer(i);
         stats[T5_Stats_PrestigeOffset] = prestige;
         player_stats_mark_changed(i, stats);
     }
+    return allLoaded;
 }
 
 static bool is_active_stats_buffer(const void* buffer) {

@@ -588,6 +588,11 @@
 #define T5_Stats_DdlBit (T5_StatsHeaderSize * 8) // bit offset of the DDL data in the stats buffer
 #define T5_StatsDirtyOffset 0x8
 #define T5_StatsDirtyFlag 0x1
+// Byte behind each stats buffer (normal and Combat Training), read by 0x6B2278: 1 once their download ended (0x6B2810,
+// also set by the second callback 0x6B2428, probably for a failed one), cleared by a PSN sign-in (0x6B2780), so it stays
+// 0 without one. The copy for a guest (0x6ABCC0) leaves it out, the game checks the first user's for them (0x69F128).
+// Static analysis only.
+#define T5_StatsPresentOffset 0x996B
 // Fields of the account, the console and the game's moderation, kept when stats are loaded (DDL bits from
 // data/mp/stats_ddl.txt in bo1-re)
 #define T5_Stats_ConnectionIdBit 0x3B1C // connectionid (0x763 bit 4), 64 bits
