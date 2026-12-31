@@ -583,16 +583,22 @@
 // checked on fetched buffers, so the stale one Load Stats leaves in the live header is harmless. +4 is the DDL version
 // that DDL_ValidateBuffer checks, the same for every 1.13 buffer. +8 bit 0 is the dirty flag: DDL_SetInt sets it, the
 // upload clears it. 0x6BC150 uploads the stats of a controller that is signed in to PSN, once both of its buffers are
-// there (T5_StatsPresentOffset): the normal ones (0x6B9B70) and the Combat Training ones (0x6B9990), each only if dirty.
-// That the game saves a buffer marked like this is unverified on the console. The other header bytes are unknown.
+// there (T5_StatsPresentOffset): the normal ones (0x6B9B70) and the Combat Training ones (0x6B9990), each only if dirty
+// and with a valid CRC and DDL version (the two bytes below). That the game saves a buffer marked like this is unverified
+// on the console. The other header bytes are unknown.
 #define T5_StatsHeaderSize 0x28 // the DDL data follows
 #define T5_Stats_DdlBit (T5_StatsHeaderSize * 8) // bit offset of the DDL data in the stats buffer
 #define T5_StatsDirtyOffset 0x8
 #define T5_StatsDirtyFlag 0x1
-// Byte behind each stats buffer (normal and Combat Training), read by 0x6B2278: 1 once their download ended (0x6B2810,
-// also set by the second callback 0x6B2428, probably for a failed one), cleared by a PSN sign-in (0x6B2780), so it stays
-// 0 without one. The copy for a guest (0x6ABCC0) leaves it out, the game checks the first user's for them (0x69F128).
-// Static analysis only.
+// Bytes behind each stats buffer (normal and Combat Training), the game only uploads a buffer with all of them set. The
+// copy for a guest (0x6ABCC0) leaves them out, the game checks the first user's for them (0x69F128). Static analysis only.
+// - CRC valid: result of the CRC check after the download (0x69F900), also set by a stats reset (0x6B2390).
+// - DDL valid: set by 0x6B2640 once DDL_ValidateBuffer accepted the buffer, cleared when a download ended.
+// - Present: set when a download ended (0x6B2810, 0x6BA498) or the server has no stats yet (0x6B2428, 0x6B2530, only
+//   called for error 1000), where the game creates new ones. No other error was found to set it. A PSN sign-in clears
+//   it (0x6B2780), so it stays 0 without one.
+#define T5_StatsCrcValidOffset 0x9968
+#define T5_StatsDdlValidOffset 0x996A
 #define T5_StatsPresentOffset 0x996B
 // Fields of the account, the console and the game's moderation, kept when stats are loaded (DDL bits from
 // data/mp/stats_ddl.txt in bo1-re)

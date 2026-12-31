@@ -16,12 +16,16 @@ static uint8_t* active_stats_buffer(int controller) {
 }
 
 /**
- * Before the download the buffer is empty, and the download would overwrite a change. A
- * guest never downloads any, so the first player's count for them, like in the game.
+ * Before the download the buffer is empty, and the download would overwrite a change.
+ * Checks what the game does before an upload, which also rules out stats it couldn't
+ * create or validate. A guest never downloads any, so the first player's count for them,
+ * like in the game.
  */
 static bool stats_loaded(int controller) {
     int owner = LOCAL_USER_GUEST(controller) ? 0 : controller;
-    return active_stats_buffer(owner)[T5_StatsPresentOffset] != 0;
+    const uint8_t* stats = active_stats_buffer(owner);
+    return stats[T5_StatsPresentOffset] && stats[T5_StatsCrcValidOffset] &&
+           stats[T5_StatsDdlValidOffset];
 }
 
 void player_stats_mark_changed(int controller, uint8_t* stats) {
