@@ -119,7 +119,10 @@
  */
 #define LOCAL_USER_ACTIVE(controller) \
     ((controller) == 0 || *(int*)LOCAL_USER(controller) > 0)
-/** Signed in to PSN. A guest has the state of the first user. */
+/**
+ * Signed in to PSN. A guest only has a copy of the first user's state from when they
+ * joined (0x68D5E8), so check the first user for them.
+ */
 #define LOCAL_USER_PSN(controller) (*(int*)LOCAL_USER(controller) == T5_LocalUserStatePsn)
 /** A split screen guest, who plays with a copy of the first user's stats. */
 #define LOCAL_USER_GUEST(controller) \

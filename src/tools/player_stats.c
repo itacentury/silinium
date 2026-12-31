@@ -16,13 +16,20 @@ static uint8_t* active_stats_buffer(int controller) {
 }
 
 /**
+ * The controller whose sign-in and download count for this one. A guest never downloads
+ * stats and only keeps the sign-in state from when they joined, so it is the first
+ * player's for them.
+ */
+static int stats_owner(int controller) {
+    return LOCAL_USER_GUEST(controller) ? 0 : controller;
+}
+
+/**
  * Before the download the buffer is empty, and the download would overwrite a change.
  * Checks what the game does before an upload, which also rules out stats it couldn't
- * create or validate. A guest never downloads any, so the first player's count for them,
- * like in the game.
+ * create or validate.
  */
-static bool stats_loaded(int controller, int kind) {
-    int owner = LOCAL_USER_GUEST(controller) ? 0 : controller;
+static bool stats_loaded(int owner, int kind) {
     const uint8_t* stats = LiveStats_GetStatsBuffer(owner, kind, 0);
     return stats[T5_StatsPresentOffset] && stats[T5_StatsCrcValidOffset] &&
            stats[T5_StatsDdlValidOffset];
@@ -36,9 +43,8 @@ void player_stats_mark_changed(int controller, uint8_t* stats) {
 }
 
 /** Waiting doesn't help without a sign-in, so it gets a text of its own. */
-static const char* not_loaded_text(int controller) {
-    return LOCAL_USER_PSN(controller) ? "Stats are not loaded yet"
-                                      : "Sign in to PSN first";
+static const char* not_loaded_text(int owner) {
+    return LOCAL_USER_PSN(owner) ? "Stats are not loaded yet" : "Sign in to PSN first";
 }
 
 const char* player_stats_change_error(int kind) {
@@ -46,8 +52,9 @@ const char* player_stats_change_error(int kind) {
         if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
-        if (!LOCAL_USER_PSN(i) || !stats_loaded(i, kind)) {
-            return not_loaded_text(i);
+        int owner = stats_owner(i);
+        if (!LOCAL_USER_PSN(owner) || !stats_loaded(owner, kind)) {
+            return not_loaded_text(owner);
         }
     }
     return NULL;
