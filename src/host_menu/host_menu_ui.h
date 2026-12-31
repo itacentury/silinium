@@ -116,6 +116,8 @@ typedef struct HostMenu {
     bool restartGamePending;
     bool forceMigrationPending;  ///< set by Force Host Migration, starts the migration in
                                  ///< Menu_PaintAll
+    bool recoveryPending;  ///< set by Quick Recovery, run by Menu_PaintAll in the lobby
+    bool prestigePending;  ///< set by Prestige, run by Menu_PaintAll in the lobby
     bool scorelimitPending;
     /** set by the Anti Godmode Classes toggle, run by ClientEndFrame */
     bool antiGodClassCheckPending;
