@@ -1273,6 +1273,8 @@
 // to a parser by its name (contracts.info, playlists_mp.info, motd-mp.txt, ...), once per download. Traced statically: the
 // only writer found is the download itself (target set at 0x6BC8F8), and refetchWAD (0x6BC2C0) clears the done flag before
 // a new one. That the compressed data really stays in the buffer until then is unverified. Names inferred.
+// A WAD in the other byte order (magic 0xAB773354) is accepted too: 0x6BCEF4 swaps the header (0x10 bytes, not the
+// entries) in the buffer before the done flag is set, so an intact WAD always has T5_OnlineWadMagic once it is set.
 #define T5_OnlineWad 0x2141908
 #define T5_OnlineWadSize 0x10000 // the done flag follows
 #define T5_OnlineWadDone 0x2151908 // bool, also set if the magic is wrong
