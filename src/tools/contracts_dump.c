@@ -57,8 +57,7 @@ typedef struct ZStream {
     int dataType;
 } ZStream;
 
-/** inflateInit2_ only accepts this size. It says nothing about the order of the fields.
- */
+/** inflateInit2_ only accepts this size; it doesn't prove the field order. */
 typedef char ZStreamSizeCheck[sizeof(ZStream) == 0x30 ? 1 : -1];
 
 t5nd(int, inflateInit2_,
@@ -123,7 +122,11 @@ static bool inflate_to_file(ZStream* stream, int fd) {
     return true;
 }
 
-/** Goes to a temporary file first, so a failed dump leaves an earlier one intact. */
+/**
+ * Goes to a temporary file first, so a failed dump leaves an earlier contracts.info
+ * intact. Not a temporary file that a failed replace_file left behind: the next dump
+ * overwrites it.
+ */
 static bool write_dump(ZStream* stream) {
     int fd;
     CellFsErrno err =
