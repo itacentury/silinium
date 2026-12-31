@@ -216,6 +216,19 @@ static void clear_bits(uint8_t* buffer, int bit, int count) {
     }
 }
 
+/**
+ * Copies live stats into file.stats, so the file holds one state even if the game writes
+ * them meanwhile. Files get shared and load restores the protected fields from the live
+ * stats anyway, so the saver's XUID, console info and tokens never end up in a file.
+ */
+static void snapshot_stats(const uint8_t* stats) {
+    memcpy(file.stats, stats, sizeof(file.stats));
+    for (int i = 0; i < sizeof(protectedFields) / sizeof(*protectedFields); i++) {
+        clear_bits(file.stats, T5_Stats_DdlBit + protectedFields[i].bit,
+                   protectedFields[i].bits);
+    }
+}
+
 /** Moves a complete temporary file to the save's path, replacing an existing save. */
 static CellFsErrno replace_file(const char* tempPath, const char* path) {
     CellFsErrno err = cellFsRename(tempPath, path);
@@ -249,8 +262,6 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
         return err;
     }
 
-    // A snapshot first, so the file holds one state even if the game writes the stats
-    // meanwhile.
     memset(&file.header, 0, sizeof(file.header));
     memcpy(file.header.magic, statsFileMagic, sizeof(file.header.magic));
     file.header.version = STATS_FILE_VERSION;
@@ -258,13 +269,7 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
     file.header.flags = flags;
     file.header.profile = *profile;
     terminate_profile(&file.header.profile);
-    memcpy(file.stats, stats_buffer(0), sizeof(file.stats));
-    // Files get shared and load restores these fields from the live stats anyway, so the
-    // saver's XUID, console info and tokens never end up in a file.
-    for (int i = 0; i < sizeof(protectedFields) / sizeof(*protectedFields); i++) {
-        clear_bits(file.stats, T5_Stats_DdlBit + protectedFields[i].bit,
-                   protectedFields[i].bits);
-    }
+    snapshot_stats(stats_buffer(0));
     file.header.crc =
         crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats));
 
@@ -305,6 +310,28 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
 static bool valid_header(const StatsFileHeader* header) {
     return memcmp(header->magic, statsFileMagic, sizeof(header->magic)) == 0 &&
            header->version == STATS_FILE_VERSION && header->statsSize == T5_StatsSize;
+}
+
+/**
+ * Streams stats through a stack buffer instead of the shared file buffer, which may still
+ * be in use.
+ *
+ * @param crc CRC-32 of the data before the stats that expectedCrc covers, 0 if none
+ * @return 0 if they are intact, STATS_FILE_ERROR_FORMAT if not, otherwise the file system
+ *         error
+ */
+static int check_stats(int fd, uint32_t crc, uint32_t expectedCrc) {
+    uint8_t chunk[1024];
+    for (size_t left = sizeof(file.stats); left > 0;) {
+        size_t size = left < sizeof(chunk) ? left : sizeof(chunk);
+        int err = read_all(fd, chunk, size);
+        if (err) {
+            return err;
+        }
+        crc = crc32_update(crc, chunk, size);
+        left -= size;
+    }
+    return crc == expectedCrc ? 0 : STATS_FILE_ERROR_FORMAT;
 }
 
 static int read_silinium_file(int fd) {
@@ -455,8 +482,8 @@ static bool strip_extension(CellFsDirent* entry, const char* extension) {
 }
 
 /**
- * Streams the stats through a stack buffer instead of the shared file buffer, which may
- * still hold a load waiting for stats_file_apply_loaded.
+ * Doesn't touch the shared file buffer, which may still hold a load waiting for
+ * stats_file_apply_loaded.
  *
  * @return 0 if the file is intact, STATS_FILE_ERROR_FORMAT if it is not a complete stats
  *         file, otherwise the file system error
@@ -472,18 +499,10 @@ static int check_file(const char* path) {
     if (!err && !valid_header(&header)) {
         err = STATS_FILE_ERROR_FORMAT;
     }
-    uint32_t crc = err ? 0 : header_crc(&header);
-    uint8_t chunk[1024];
-    for (size_t left = sizeof(file.stats); !err && left > 0;) {
-        size_t size = left < sizeof(chunk) ? left : sizeof(chunk);
-        err = read_all(fd, chunk, size);
-        crc = crc32_update(crc, chunk, size);
-        left -= size;
+    if (!err) {
+        err = check_stats(fd, header_crc(&header), header.crc);
     }
     cellFsClose(fd);
-    if (!err && crc != header.crc) {
-        err = STATS_FILE_ERROR_FORMAT;
-    }
     return err;
 }
 
