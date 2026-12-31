@@ -332,7 +332,7 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
                "Save Stats: '%s' not saved, an interrupted save can't be recovered "
                "(0x%08X).",
                name, err);
-        return err;
+        return STATS_FILE_ERROR_NOT_RECOVERED;
     }
     *combatTraining = !player_stats_read_error(STATS_KIND_COMBAT_TRAINING);
     if (!*combatTraining && (err = check_replaceable(name))) {
@@ -780,6 +780,8 @@ const char* stats_file_error_text(int error) {
             return "stats were reset meanwhile";
         case STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING:
             return "would drop the file's Combat Training stats";
+        case STATS_FILE_ERROR_NOT_RECOVERED:
+            return "can't recover old save, use another name";
         case CELL_FS_ENOENT:
             return "file not found";
         case CELL_FS_ENOSPC:

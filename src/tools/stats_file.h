@@ -48,6 +48,8 @@ typedef struct StatsFileProfile {
 #define STATS_FILE_ERROR_NOT_LOADED -4  ///< the game reset the stats during the save
 /** The file has Combat Training stats, which a save without them would drop. */
 #define STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING -5
+/** An interrupted save with this name can't be recovered, a save would overwrite it. */
+#define STATS_FILE_ERROR_NOT_RECOVERED -6
 
 /**
  * Turns text into a file name: lowercase, anything but a-z 0-9 _ - becomes _, at most
