@@ -230,6 +230,8 @@ static int snapshot_stats(int kind) {
     // copy would get a valid CRC.
     __lwsync();
     if (player_stats_read_error(kind)) {
+        printf(T5ERROR "Save Stats: the %s stats were reset meanwhile.",
+               kind == STATS_KIND_COMBAT_TRAINING ? "Combat Training" : "normal");
         return STATS_FILE_ERROR_NOT_LOADED;
     }
     for (int i = 0; i < sizeof(protectedFields) / sizeof(*protectedFields); i++) {
@@ -344,7 +346,6 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
     terminate_profile(&file.header.profile);
     err = snapshot_stats(STATS_KIND_NORMAL);
     if (err) {
-        printf(T5ERROR "Save Stats: the stats were reset meanwhile.");
         return err;
     }
     file.header.crc =
@@ -368,7 +369,9 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
     }
     cellFsClose(fd);
     if (err) {
-        printf(T5ERROR "Save Stats: cannot write '%s' (0x%08X).", tempPath, err);
+        if (err != STATS_FILE_ERROR_NOT_LOADED) {  // logged by snapshot_stats
+            printf(T5ERROR "Save Stats: cannot write '%s' (0x%08X).", tempPath, err);
+        }
         cellFsUnlink(tempPath);
         return err;
     }
