@@ -46,6 +46,8 @@ typedef struct StatsFileProfile {
 #define STATS_FILE_ERROR_FORMAT -2
 #define STATS_FILE_ERROR_FOREIGN -3     ///< Inphect's own file, which is not deleted
 #define STATS_FILE_ERROR_NOT_LOADED -4  ///< the game reset the stats during the save
+/** The file has Combat Training stats, which a save without them would drop. */
+#define STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING -5
 
 /**
  * Turns text into a file name: lowercase, anything but a-z 0-9 _ - becomes _, at most
@@ -54,9 +56,13 @@ typedef struct StatsFileProfile {
 void stats_file_sanitize_name(const char* text, char* out);
 /**
  * Writes the normal and, if the game has them, the Combat Training stats with the profile
- * names and flags. 0 or an error.
+ * names and flags. Without them it doesn't replace a file that has them.
+ *
+ * @param combatTraining set on success: whether the Combat Training stats were saved
+ * @return 0 or an error
  */
-int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t flags);
+int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t flags,
+                    bool* combatTraining);
 /**
  * Reads and checks a file without touching the stats buffer yet. The profile names are
  * only returned. Also reads the raw dumps of the Inphect Package (STATS_FILE_NO_PROFILE).

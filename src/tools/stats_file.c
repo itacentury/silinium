@@ -262,6 +262,9 @@ static void terminate_profile(StatsFileProfile* profile) {
     }
 }
 
+static bool valid_header(const StatsFileHeader* header);
+static void recover_temp_file(const char* name);
+
 /** Reuses file.stats for the Combat Training stats, once the normal ones are written. */
 static int write_stats_file(int fd) {
     int err = write_all(fd, &file, sizeof(file));
@@ -277,7 +280,42 @@ static int write_stats_file(int fd) {
     return err ? err : write_all(fd, file.stats, sizeof(file.stats));
 }
 
-int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t flags) {
+/**
+ * Whether a save without Combat Training stats may replace the file of this name.
+ *
+ * @return 0, STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING if the file has such stats, otherwise
+ *         the file system error
+ */
+static int check_replaceable(const char* name) {
+    // The only copy of an interrupted save can be its temporary file, which this save
+    // would overwrite.
+    recover_temp_file(name);
+    char path[CELL_FS_MAX_FS_PATH_LENGTH];
+    file_path(name, path);
+    int fd;
+    int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
+    if (err == CELL_FS_ENOENT) {
+        return 0;
+    }
+    if (err != CELL_FS_SUCCEEDED) {
+        return err;
+    }
+    StatsFileHeader header;
+    err = read_all(fd, &header, sizeof(header));
+    cellFsClose(fd);
+    if (err == STATS_FILE_ERROR_FORMAT) {
+        return 0;
+    }
+    if (err) {
+        return err;
+    }
+    return valid_header(&header) && header.version == STATS_FILE_VERSION_COMBAT_TRAINING
+               ? STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING
+               : 0;
+}
+
+int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t flags,
+                    bool* combatTraining) {
     if (!valid_name(name)) {
         return STATS_FILE_ERROR_INVALID_NAME;
     }
@@ -286,12 +324,17 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
         printf(T5ERROR "Save Stats: cannot create '%s' (0x%08X).", STATS_DIR, err);
         return err;
     }
+    *combatTraining = !player_stats_read_error(STATS_KIND_COMBAT_TRAINING);
+    if (!*combatTraining && (err = check_replaceable(name))) {
+        printf(T5ERROR "Save Stats: '%s' not replaced without Combat Training (0x%08X).",
+               name, err);
+        return err;
+    }
 
     memset(&file.header, 0, sizeof(file.header));
     memcpy(file.header.magic, statsFileMagic, sizeof(file.header.magic));
-    file.header.version = player_stats_read_error(STATS_KIND_COMBAT_TRAINING)
-                              ? STATS_FILE_VERSION_NORMAL
-                              : STATS_FILE_VERSION_COMBAT_TRAINING;
+    file.header.version =
+        *combatTraining ? STATS_FILE_VERSION_COMBAT_TRAINING : STATS_FILE_VERSION_NORMAL;
     file.header.statsSize = T5_StatsSize;
     file.header.flags = flags;
     file.header.profile = *profile;
@@ -334,7 +377,8 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
         printf(T5ERROR "Save Stats: cannot replace '%s' (0x%08X).", path, err);
         return err;
     }
-    printf(T5INFO "Save Stats: saved '%s'.", path);
+    printf(T5INFO "Save Stats: saved '%s'%s.", path,
+           *combatTraining ? "" : " without Combat Training");
     return 0;
 }
 
@@ -718,6 +762,8 @@ const char* stats_file_error_text(int error) {
             return "Inphect's file, not deleted";
         case STATS_FILE_ERROR_NOT_LOADED:
             return "stats were reset meanwhile";
+        case STATS_FILE_ERROR_KEEPS_COMBAT_TRAINING:
+            return "would drop the file's Combat Training stats";
         case CELL_FS_ENOENT:
             return "file not found";
         case CELL_FS_ENOSPC:

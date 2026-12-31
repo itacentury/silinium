@@ -135,13 +135,16 @@ static void run_save_stats() {
     }
     char text[64];
     uint32_t flags = hostMenu.prestigeUnlocks ? STATS_FILE_PRESTIGE_UNLOCKS : 0;
-    int err = stats_file_save(hostMenu.saveStatsName, &hostMenu.saveStatsProfile, flags);
+    bool combatTraining = false;
+    int err = stats_file_save(hostMenu.saveStatsName, &hostMenu.saveStatsProfile, flags,
+                              &combatTraining);
     if (err) {
         snprintf(text, sizeof(text), "Save failed: %s", stats_file_error_text(err));
     } else {
-        snprintf(text, sizeof(text), "Stats '%s' saved", hostMenu.saveStatsName);
+        snprintf(text, sizeof(text), "Stats '%s' saved%s", hostMenu.saveStatsName,
+                 combatTraining ? "" : " without Combat Training");
     }
-    report_result(text, !err);
+    report_result(text, !err && combatTraining);
 }
 
 /**
