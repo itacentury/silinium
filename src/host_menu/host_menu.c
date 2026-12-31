@@ -813,7 +813,9 @@ static void apply_loaded_stats() {
     }
     __lwsync();
     stats_file_apply_loaded();
-    hostMenu.prestige = *(uint8_t*)(T5_Stats_Base + T5_Stats_PrestigeOffset);
+    // Not the loaded one in a Combat Training lobby, where the option changes other
+    // stats.
+    hostMenu.prestige = player_stats_prestige();
     if (hostMenu.loadedHasProfile) {
         apply_loaded_profile_names(&hostMenu.loadedProfile);
     }

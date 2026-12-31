@@ -75,6 +75,8 @@ bool player_stats_write_prestige(int prestige) {
     return allLoaded;
 }
 
+int player_stats_prestige() { return active_stats_buffer(0)[T5_Stats_PrestigeOffset]; }
+
 static bool is_active_stats_buffer(const void* buffer) {
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (buffer == active_stats_buffer(i)) {

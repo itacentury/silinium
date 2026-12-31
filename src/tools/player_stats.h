@@ -29,6 +29,8 @@ t5nhd(int, DDL_SetFromString, (void* state, const char* value, void* buffer));
 bool player_stats_write_recovery();
 /** @return like player_stats_write_recovery */
 bool player_stats_write_prestige(int prestige);
+/** The first player's prestige in the stats that player_stats_write_prestige changes. */
+int player_stats_prestige();
 /**
  * The game only uploads a buffer that is marked as changed (static analysis only,
  * unverified). A guest's is never marked: it is an older copy of the first player's stats
