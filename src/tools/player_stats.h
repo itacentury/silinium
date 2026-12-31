@@ -30,8 +30,9 @@ bool player_stats_write_recovery();
 /** @return like player_stats_write_recovery */
 bool player_stats_write_prestige(int prestige);
 /**
- * The game only uploads a buffer that is marked as changed. A guest's is never marked: it
- * is an older copy of the first player's stats and must not replace them.
+ * The game only uploads a buffer that is marked as changed (static analysis only,
+ * unverified). A guest's is never marked: it is an older copy of the first player's stats
+ * and must not replace them.
  */
 void player_stats_mark_changed(int controller, uint8_t* stats);
 /** @return the negative hook error, else 0 */

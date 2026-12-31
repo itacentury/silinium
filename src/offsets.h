@@ -552,8 +552,7 @@
 #define T5_Stats_Base 0x208B600 // start of the live stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
 // (controller, kind, check) -> stats buffer. Kind 0 is the live buffer, or the Combat Training one (+0x1CC47, same size
 // and DDL) while xblive_basictraining is set; the menus and statWriteDDL use it. With check 0 it only reads that dvar and
-// calls nothing, so it is safe on the module's threads; check 1 runs mismatch checks that log errors. The game uploads
-// the Combat Training stats (0x6B9990) only if they are marked dirty. Static analysis only.
+// calls nothing, so it is safe on the module's threads; check 1 runs mismatch checks that log errors. Static analysis only.
 #define T5_LiveStats_GetStatsBuffer 0x6B1E98
 // Fields as offsets from the start of a stats buffer
 #define T5_Stats_CodPointsOffset 0x8CD1 // little endian
@@ -583,7 +582,9 @@
 // +0 is a CRC-32 of the rest of the buffer, recalculated by the upload function 0x6B97D8 before every save and only
 // checked on fetched buffers, so the stale one Load Stats leaves in the live header is harmless. +4 is the DDL version
 // that DDL_ValidateBuffer checks, the same for every 1.13 buffer. +8 bit 0 is the dirty flag: DDL_SetInt sets it, the
-// upload clears it; that the game saves a buffer marked like this is unverified. The other header bytes are unknown.
+// upload clears it. 0x6BC150 uploads the stats of a controller that is signed in to PSN, once both of its buffers are
+// there (T5_StatsPresentOffset): the normal ones (0x6B9B70) and the Combat Training ones (0x6B9990), each only if dirty.
+// That the game saves a buffer marked like this is unverified on the console. The other header bytes are unknown.
 #define T5_StatsHeaderSize 0x28 // the DDL data follows
 #define T5_Stats_DdlBit (T5_StatsHeaderSize * 8) // bit offset of the DDL data in the stats buffer
 #define T5_StatsDirtyOffset 0x8
