@@ -13,9 +13,11 @@
 #include "host_menu/host_menu_ui.h"
 #include "offsets.h"
 #include "t5.h"
+#include "utils.h"
 
 #define CONTRACTS_NAME "contracts.info"
 #define CONTRACTS_DUMP_PATH SCRIPTS_PATH "/" CONTRACTS_NAME
+#define CONTRACTS_TEMP_PATH CONTRACTS_DUMP_PATH ".tmp"
 
 #define ZLIB_VERSION "1.2.3"
 #define ZLIB_WINDOW_BITS 15
@@ -96,34 +98,55 @@ static bool inflate_to_file(ZStream* stream, int fd) {
             printf(T5WARNING "Contracts: inflate failed (%i).", result);
             return false;
         }
-        uint64_t size = sizeof(chunk) - stream->availOut;
-        uint64_t written = 0;
-        CellFsErrno err = cellFsWrite(fd, chunk, size, &written);
-        if (err != CELL_FS_SUCCEEDED || written != size) {
+        int err = write_all(fd, chunk, sizeof(chunk) - stream->availOut);
+        if (err) {
             printf(T5WARNING "Contracts: writing '%s' failed (0x%08X).",
-                   CONTRACTS_DUMP_PATH, err);
+                   CONTRACTS_TEMP_PATH, err);
             return false;
         }
     }
-    return result == Z_STREAM_END;
+    if (result != Z_STREAM_END) {
+        printf(T5WARNING "Contracts: the file is larger than the game's limit (0x%X).",
+               T5_OnlineWadEntryInflatedMax);
+        return false;
+    }
+    return true;
 }
 
+/** Goes to a temporary file first, so a failed dump leaves an earlier one intact. */
 static bool write_dump(ZStream* stream) {
     int fd;
     CellFsErrno err =
-        cellFsOpen(CONTRACTS_DUMP_PATH,
+        cellFsOpen(CONTRACTS_TEMP_PATH,
                    CELL_FS_O_WRONLY | CELL_FS_O_CREAT | CELL_FS_O_TRUNC, &fd, NULL, 0);
     if (err != CELL_FS_SUCCEEDED) {
-        printf(T5WARNING "Contracts: cannot open '%s' (0x%08X).", CONTRACTS_DUMP_PATH,
+        printf(T5WARNING "Contracts: cannot open '%s' (0x%08X).", CONTRACTS_TEMP_PATH,
                err);
         return false;
     }
     bool complete = inflate_to_file(stream, fd);
+    if (complete) {
+        // On disk before the rename, so the renamed file is never a partial one.
+        err = cellFsFsync(fd);
+        if (err != CELL_FS_SUCCEEDED) {
+            printf(T5WARNING "Contracts: syncing '%s' failed (0x%08X).",
+                   CONTRACTS_TEMP_PATH, err);
+            complete = false;
+        }
+    }
     cellFsClose(fd);
     if (!complete) {
-        cellFsUnlink(CONTRACTS_DUMP_PATH);
+        cellFsUnlink(CONTRACTS_TEMP_PATH);
+        return false;
     }
-    return complete;
+    err = replace_file(CONTRACTS_TEMP_PATH, CONTRACTS_DUMP_PATH);
+    if (err != CELL_FS_SUCCEEDED) {
+        // Kept: the earlier dump may be unlinked already.
+        printf(T5WARNING "Contracts: cannot replace '%s' (0x%08X), the dump is in '%s'.",
+               CONTRACTS_DUMP_PATH, err, CONTRACTS_TEMP_PATH);
+        return false;
+    }
+    return true;
 }
 
 static bool dump_contracts() {
