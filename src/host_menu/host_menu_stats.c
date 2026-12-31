@@ -79,6 +79,11 @@ static void build_stats_list() {
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void save_stats() {
+    const char* error = player_stats_read_error(STATS_KIND_NORMAL);
+    if (error) {
+        report_result(error, false);
+        return;
+    }
     close_menu();
     hostMenu.saveStatsKeyboardPending = true;
 }
@@ -121,7 +126,8 @@ static void delete_selected_stats() {
 }
 
 static void run_save_stats() {
-    // An empty buffer would replace a good file of the same name.
+    // Checked again because the state can change while the name is typed. An empty buffer
+    // would replace a good file of the same name.
     const char* error = player_stats_read_error(STATS_KIND_NORMAL);
     if (error) {
         report_result(error, false);
