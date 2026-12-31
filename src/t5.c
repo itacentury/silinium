@@ -19,6 +19,7 @@
 #include "string.h"
 #include "system/video_record.h"
 #include "system/voice_chat.h"
+#include "tools/contracts_dump.h"
 #include "utils.h"
 
 bool isMultiplayer;
@@ -379,6 +380,10 @@ static void init_mp_features() {
         printf(T5ERROR "Variable Zoom init failed (0x%08X), it may be partially active.",
                err);
     }
+
+#ifdef SILINIUM_DEBUG
+    contracts_dump_init();
+#endif
 }
 
 int init_game() {

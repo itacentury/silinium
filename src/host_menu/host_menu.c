@@ -25,6 +25,7 @@
 #include "protection/client_command.h"
 #include "script_fields.h"
 #include "t5.h"
+#include "tools/contracts_dump.h"
 #include "tools/killstreaks.h"
 #include "tools/performance.h"
 #include "tools/player_stats.h"
@@ -947,6 +948,7 @@ static void run_map_selects(void* uiContext) {
     party_map_sync(uiContext);
 #ifdef SILINIUM_DEBUG
     party_map_run_gametype_dump();
+    contracts_dump_run();
 #endif
 }
 

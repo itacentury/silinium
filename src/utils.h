@@ -1,6 +1,7 @@
 #ifndef UTILS_H
 #define UTILS_H
 
+#include <cell/cell_fs.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/prx.h>
@@ -77,5 +78,13 @@ void userinfo_name(const char* info, char* out, size_t size);
  */
 int ddl_read_bits(const uint8_t* buffer, int bit, int count);
 void ddl_write_bits(uint8_t* buffer, int bit, int count, int value);
+/**
+ * Writes everything, also if cellFsWrite only takes a part.
+ *
+ * @return 0 or the file system error, CELL_FS_EIO if nothing more could be written
+ */
+int write_all(int fd, const void* data, uint64_t size);
+/** Moves a complete temporary file to path, replacing an existing file. */
+CellFsErrno replace_file(const char* tempPath, const char* path);
 
 #endif /* UTILS_H */

@@ -1,6 +1,6 @@
 #include "utils.h"
 
-#include <cell/fs/cell_fs_file_api.h>
+#include <cell/cell_fs.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/process.h>
@@ -221,4 +221,35 @@ void ddl_write_bits(uint8_t* buffer, int bit, int count, int value) {
             buffer[bit >> 3] &= ~mask;
         }
     }
+}
+
+int write_all(int fd, const void* data, uint64_t size) {
+    const uint8_t* bytes = data;
+    while (size > 0) {
+        uint64_t written;
+        CellFsErrno err = cellFsWrite(fd, bytes, size, &written);
+        if (err != CELL_FS_SUCCEEDED) {
+            return err;
+        }
+        if (!written) {
+            return CELL_FS_EIO;
+        }
+        bytes += written;
+        size -= written;
+    }
+    return 0;
+}
+
+CellFsErrno replace_file(const char* tempPath, const char* path) {
+    CellFsErrno err = cellFsRename(tempPath, path);
+    if (err != CELL_FS_EEXIST) {
+        return err;
+    }
+    // cellFsRename doesn't replace an existing file. Between unlink and rename only the
+    // complete temporary file exists.
+    err = cellFsUnlink(path);
+    if (err != CELL_FS_SUCCEEDED) {
+        return err;
+    }
+    return cellFsRename(tempPath, path);
 }

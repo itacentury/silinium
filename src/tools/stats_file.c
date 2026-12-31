@@ -142,23 +142,6 @@ static int make_dir(const char* path) {
     return err == CELL_FS_SUCCEEDED || err == CELL_FS_EEXIST ? 0 : err;
 }
 
-static int write_all(int fd, const void* data, uint64_t size) {
-    const uint8_t* bytes = data;
-    while (size > 0) {
-        uint64_t written;
-        CellFsErrno err = cellFsWrite(fd, bytes, size, &written);
-        if (err != CELL_FS_SUCCEEDED) {
-            return err;
-        }
-        if (!written) {
-            return CELL_FS_EIO;
-        }
-        bytes += written;
-        size -= written;
-    }
-    return 0;
-}
-
 static int read_all(int fd, void* data, uint64_t size) {
     uint8_t* bytes = data;
     while (size > 0) {
@@ -239,21 +222,6 @@ static int snapshot_stats(int kind) {
                    protectedFields[i].bits);
     }
     return 0;
-}
-
-/** Moves a complete temporary file to the save's path, replacing an existing save. */
-static CellFsErrno replace_file(const char* tempPath, const char* path) {
-    CellFsErrno err = cellFsRename(tempPath, path);
-    if (err != CELL_FS_EEXIST) {
-        return err;
-    }
-    // cellFsRename doesn't replace an existing file. Between unlink and rename only the
-    // complete temporary file exists.
-    err = cellFsUnlink(path);
-    if (err != CELL_FS_SUCCEEDED) {
-        return err;
-    }
-    return cellFsRename(tempPath, path);
 }
 
 /** Strings from another console's file can be unterminated. */

@@ -1269,6 +1269,27 @@
 #define T5_PsWeapAnimOffset 0x558 // int, 0x400 flips with every start, so the same animation can start again
 #define T5_PsWeapAnimLeftOffset 0x55C // int, the left hand of dual wield weapons
 
+// Online WAD (MP only), the game's downloaded data. 0x6BCCF0 inflates each entry into a 0x40000-byte buffer and passes it
+// to a parser by its name (contracts.info, playlists_mp.info, motd-mp.txt, ...), once per download. Traced statically: the
+// only writer found is the download itself (target set at 0x6BC8F8), and refetchWAD (0x6BC2C0) clears the done flag before
+// a new one. That the compressed data really stays in the buffer until then is unverified. Names inferred.
+// A WAD in the other byte order (magic 0xAB773354) is accepted too: 0x6BCEF4 swaps the header (0x10 bytes, not the
+// entries) in the buffer before the done flag is set, so an intact WAD always has T5_OnlineWadMagic once it is set.
+#define T5_OnlineWad 0x2141908
+#define T5_OnlineWadSize 0x10000 // the done flag follows
+#define T5_OnlineWadDone 0x2151908 // bool, also set if the magic is wrong
+#define T5_OnlineWadMagic 0x543377AB
+#define T5_OnlineWadCountOffset 0x8
+#define T5_OnlineWadEntriesOffset 0x10
+#define T5_OnlineWadEntrySize 0x2C
+#define T5_OnlineWadEntryDataSizeOffset 0x20 // compressed, the name is at 0x0
+#define T5_OnlineWadEntryDataOffset 0x28 // from the start of the WAD
+#define T5_OnlineWadEntryInflatedMax 0x40000
+// The game's zlib 1.2.3, names inferred from the calls in 0x6BCCF0
+#define T5_inflateInit2_ 0x50B630
+#define T5_inflate 0x508D30
+#define T5_inflateEnd 0x508A20
+
 #define PPC_NOP 0x60000000
 #define PPC_BLR 0x4E800020
 #define PPC_LI_R3_0 0x38600000

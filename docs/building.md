@@ -17,7 +17,7 @@ uv run build.py release hen   # also sign Silinium_hen.sprx for PS3HEN
 
 - `SCE_PS3_ROOT` must point to the SDK.
 - Outputs are `bin/<config>/Silinium.prx` and `.sprx`.
-- Debug builds define `SILINIUM_DEBUG`; test options in the host menu's DEBUG tab only exist there. They build with `-O1 -g`: with `-O0` the module took all the pages `build.py` allows. What the Visuals submenu there draws is described [below](#visuals).
+- Debug builds define `SILINIUM_DEBUG`; test options in the host menu's DEBUG tab only exist there. They build with `-O1 -g`: with `-O0` the module took all the pages `build.py` allows. What the Visuals submenu there draws is described [below](#visuals). Dump Contracts writes the contract definitions the game downloaded with its online data to `/dev_hdd0/tmp/Silinium/contracts.info` (multiplayer only, the option only appears in the lobby; not confirmed on a console yet).
 - On Linux the SDK needs a `host-linux` toolchain, or run the Windows tools through Wine: `PS3_HOST_DIR=$SCE_PS3_ROOT/host-win32 PS3_TOOL_WRAPPER=wine uv run build.py release`.
 
 ## HEN
