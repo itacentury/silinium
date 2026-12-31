@@ -19,6 +19,19 @@
 #define CONTRACTS_DUMP_PATH SCRIPTS_PATH "/" CONTRACTS_NAME
 #define CONTRACTS_TEMP_PATH CONTRACTS_DUMP_PATH ".tmp"
 
+#define ONLINE_WAD_DONE (*(volatile uint8_t*)T5_OnlineWadDone)
+#define ONLINE_WAD_MAGIC (*(const uint32_t*)T5_OnlineWad)
+#define ONLINE_WAD_COUNT (*(const uint32_t*)(T5_OnlineWad + T5_OnlineWadCountOffset))
+#define ONLINE_WAD_COUNT_MAX \
+    ((T5_OnlineWadSize - T5_OnlineWadEntriesOffset) / T5_OnlineWadEntrySize)
+#define ONLINE_WAD_ENTRY(i) \
+    (T5_OnlineWad + T5_OnlineWadEntriesOffset + (i) * T5_OnlineWadEntrySize)
+#define ONLINE_WAD_ENTRY_NAME(entry) ((const char*)(entry))
+#define ONLINE_WAD_ENTRY_SIZE(entry) \
+    (*(const uint32_t*)((entry) + T5_OnlineWadEntryDataSizeOffset))
+#define ONLINE_WAD_ENTRY_OFFSET(entry) \
+    (*(const uint32_t*)((entry) + T5_OnlineWadEntryDataOffset))
+
 #define ZLIB_VERSION "1.2.3"
 #define ZLIB_WINDOW_BITS 15
 #define Z_OK 0
@@ -58,24 +71,16 @@ void contracts_dump_init() {
 
 void contracts_dump_start() { dumpPending = true; }
 
-static bool wad_loaded() {
-    return *(volatile uint8_t*)T5_OnlineWadDone &&
-           *(const uint32_t*)T5_OnlineWad == T5_OnlineWadMagic;
-}
-
 /** Points the stream's input at the compressed file. False if the WAD doesn't have it. */
 static bool find_contracts(ZStream* stream) {
-    uint32_t count = *(const uint32_t*)(T5_OnlineWad + T5_OnlineWadCountOffset);
-    uint32_t countMax =
-        (T5_OnlineWadSize - T5_OnlineWadEntriesOffset) / T5_OnlineWadEntrySize;
-    for (uint32_t i = 0; i < count && i < countMax; i++) {
-        uint32_t entry =
-            T5_OnlineWad + T5_OnlineWadEntriesOffset + i * T5_OnlineWadEntrySize;
-        if (memcmp((const char*)entry, CONTRACTS_NAME, sizeof(CONTRACTS_NAME)) != 0) {
+    for (uint32_t i = 0; i < ONLINE_WAD_COUNT && i < ONLINE_WAD_COUNT_MAX; i++) {
+        uint32_t entry = ONLINE_WAD_ENTRY(i);
+        if (memcmp(ONLINE_WAD_ENTRY_NAME(entry), CONTRACTS_NAME,
+                   sizeof(CONTRACTS_NAME)) != 0) {
             continue;
         }
-        uint32_t size = *(const uint32_t*)(entry + T5_OnlineWadEntryDataSizeOffset);
-        uint32_t offset = *(const uint32_t*)(entry + T5_OnlineWadEntryDataOffset);
+        uint32_t size = ONLINE_WAD_ENTRY_SIZE(entry);
+        uint32_t offset = ONLINE_WAD_ENTRY_OFFSET(entry);
         if (offset > T5_OnlineWadSize || size > T5_OnlineWadSize - offset) {
             return false;
         }
@@ -175,8 +180,16 @@ void contracts_dump_run() {
         return;
     }
     dumpPending = false;
-    if (!wad_loaded()) {
+    if (!ONLINE_WAD_DONE) {
         host_menu_ui_show_status("Contracts are not downloaded yet");
+        return;
+    }
+    // The done flag is also set after a bad download, and nothing proves that the game
+    // leaves the buffer alone afterwards.
+    uint32_t magic = ONLINE_WAD_MAGIC;
+    if (magic != T5_OnlineWadMagic) {
+        printf(T5WARNING "Contracts: the online WAD's magic is 0x%08X.", magic);
+        host_menu_ui_show_status("Online WAD is invalid or overwritten");
         return;
     }
     host_menu_ui_show_status(dump_contracts() ? "Contracts dumped"
