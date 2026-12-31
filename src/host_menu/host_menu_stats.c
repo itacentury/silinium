@@ -13,6 +13,7 @@
 
 #include "host_menu_internal.h"
 #include "notify.h"
+#include "tools/player_stats.h"
 
 /**
  * As a PS3 notification, or in the menu if webMAN didn't take it. Blocks while webMAN is
@@ -78,6 +79,11 @@ static void build_stats_list() {
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void save_stats() {
+    const char* error = player_stats_read_error(STATS_KIND_NORMAL);
+    if (error) {
+        report_result(error, false);
+        return;
+    }
     close_menu();
     hostMenu.saveStatsKeyboardPending = true;
 }
@@ -120,6 +126,13 @@ static void delete_selected_stats() {
 }
 
 static void run_save_stats() {
+    // Checked again because the state can change while the name is typed. An empty buffer
+    // would replace a good file of the same name.
+    const char* error = player_stats_read_error(STATS_KIND_NORMAL);
+    if (error) {
+        report_result(error, false);
+        return;
+    }
     char text[64];
     uint32_t flags = hostMenu.prestigeUnlocks ? STATS_FILE_PRESTIGE_UNLOCKS : 0;
     int err = stats_file_save(hostMenu.saveStatsName, &hostMenu.saveStatsProfile, flags);
@@ -137,6 +150,11 @@ static void run_save_stats() {
  * file doesn't hold it, so it stays as it is.
  */
 static void run_load_stats() {
+    const char* error = player_stats_change_error(STATS_KIND_NORMAL);
+    if (error) {
+        report_result(error, false);
+        return;
+    }
     char text[64];
     uint32_t flags;
     int err = stats_file_load(hostMenu.statsActionName, &hostMenu.loadedProfile, &flags);

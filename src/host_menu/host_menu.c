@@ -779,6 +779,32 @@ static void run_force_migration(bool inGame) {
 }
 
 /**
+ * On the main thread like apply_loaded_stats, so the stats don't change between the CRC
+ * and the copy of an upload. Lobby only: the menu thread drops a press once the match
+ * runs.
+ */
+static void run_stats_changes(bool inGame) {
+    if (inGame) {
+        return;
+    }
+    const char* error = NULL;
+    if (hostMenu.recoveryPending) {
+        hostMenu.recoveryPending = false;
+        error = player_stats_write_recovery();
+    }
+    if (hostMenu.prestigePending) {
+        hostMenu.prestigePending = false;
+        // The value is read after the flag is cleared, so a change meanwhile isn't lost.
+        // lwsync doesn't order a load after an earlier store.
+        __sync();
+        error = player_stats_write_prestige(hostMenu.prestige);
+    }
+    if (error) {
+        host_menu_ui_show_status(error);
+    }
+}
+
+/**
  * The stats buffer and dvars are written on the main thread, where the game's stats code
  * runs, so it never sees half loaded stats. The menu thread only loads the file.
  */
@@ -788,7 +814,9 @@ static void apply_loaded_stats() {
     }
     __lwsync();
     stats_file_apply_loaded();
-    hostMenu.prestige = *(uint8_t*)T5_Stats_Prestige;
+    // Not the loaded one in a Combat Training lobby, where the option changes other
+    // stats.
+    hostMenu.prestige = player_stats_prestige();
     if (hostMenu.loadedHasProfile) {
         apply_loaded_profile_names(&hostMenu.loadedProfile);
     }
@@ -810,6 +838,7 @@ static void run_mp_frame(bool inGame) {
     if (!Dvar_GetBool("sv_running")) {
         sniper_wallbang_reset();
     }
+    run_stats_changes(inGame);
     apply_loaded_stats();
     np_cache_update();
     killcam_playercard_update();
@@ -1314,10 +1343,12 @@ static void host_menu_thread(uint64_t arg) {
             hostMenu.restartGamePending = false;
             keyboardState = KEYBOARD_IDLE;
         }
-        // Lobby menus, kicks and host votes can't happen in game, so don't let them carry
-        // over to the next lobby.
+        // Lobby menus, kicks, host votes and stats changes can't happen in game, so don't
+        // let them carry over to the next lobby.
         else {
             hostMenu.forceMigrationPending = false;
+            hostMenu.recoveryPending = false;
+            hostMenu.prestigePending = false;
             hostMenu.selectMapPending = false;
             hostMenu.selectGametypePending = false;
             hostMenu.saveStatsKeyboardPending = false;

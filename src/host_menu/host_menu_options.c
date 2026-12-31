@@ -24,7 +24,6 @@
 #include "protection/anti_god_class.h"
 #include "system/region_lock.h"
 #include "t5.h"
-#include "tools/player_stats.h"
 #include "utils.h"
 
 HostMenu hostMenu;
@@ -451,7 +450,13 @@ static bool precam_anims_visible(const HostMenuOption* option, bool inGame) {
     return precam_anims_available();
 }
 
-static void set_prestige() { player_stats_write_prestige(hostMenu.prestige); }
+static void quick_recovery() { hostMenu.recoveryPending = true; }
+
+static void set_prestige() {
+    // The new value has to be visible before the flag.
+    __lwsync();
+    hostMenu.prestigePending = true;
+}
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
@@ -645,7 +650,7 @@ static void add_name_options() {
 static void init_account_tab() {
     init_tab(HOST_MENU_ACCOUNT, "ACCOUNT");
     add_option(HOST_MENU_ACCOUNT, "Quick Recovery", HOST_MENU_TYPE_ACTION, 0, 0, 0,
-               player_stats_write_recovery)
+               quick_recovery)
         ->lobbyOnly = true;
     add_option(HOST_MENU_ACCOUNT, "Prestige Unlocks", HOST_MENU_TYPE_BOOL,
                &hostMenu.prestigeUnlocks, 0, 0, prestige_unlocks);

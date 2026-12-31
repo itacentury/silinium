@@ -8,6 +8,7 @@
 #include "defines.h"
 #include "host_menu/host_menu.h"
 #include "offsets.h"
+#include "player_stats.h"
 #include "utils.h"
 
 #define STATS_DIR SCRIPTS_PATH "/stats"
@@ -389,7 +390,7 @@ static void apply_loaded(int controller) {
                   protectedFields[i].bits);
     }
     memcpy(stats + loadedStart, file.stats + loadedStart, loadedEnd - loadedStart);
-    stats[T5_StatsDirtyOffset] |= T5_StatsDirtyFlag;
+    player_stats_mark_changed(controller, stats);
 }
 
 void stats_file_apply_loaded() {

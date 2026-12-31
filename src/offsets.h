@@ -517,8 +517,10 @@
 #define T5_LocalUsers 0x2000A10
 #define T5_LocalUsers_ZM 0x1C33E88 // same stride and name offset (static, unverified)
 #define T5_LocalUserSize 0x48
+#define T5_LocalUserStatePsn 2
 #define T5_LocalUserNameOffset 0x4
 #define T5_LocalUserNameSize 0x24 // next field at +0x28
+#define T5_LocalUserGuestOffset 0x41 // byte, set for a split screen guest (0x68D5E8), cleared by a PSN sign-in (0x693E08)
 // dvar_modifiedFlags: Dvar_SetVariant ORs the flags of a changed dvar in (0x4C8788). While connected the client frame
 // (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set. It runs for all four local clients before the
 // flag is cleared (0x3A44B8), so one flag covers every split screen player.
@@ -549,17 +551,22 @@
 // A guest gets a copy of the first user's stats when they sign in (0x6ABCC0).
 #define T5_LocalStatsSize 0x26694
 #define T5_Stats_Base 0x208B600 // start of the live stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
-#define T5_Stats_CodPoints 0x20942D1 // little endian
-#define T5_Stats_RankXp 0x20946E5 // little endian, the rank follows from it
-#define T5_Stats_Prestige 0x20946DD
-#define T5_Stats_Rank 0x20946E1 // little endian, rank id (level - 1), what the menus show
+// (controller, kind, check) -> stats buffer. Kind 0 is the live buffer, or the Combat Training one (+0x1CC47, same size
+// and DDL) while xblive_basictraining is set; the menus and statWriteDDL use it. With check 0 it only reads that dvar and
+// calls nothing, so it is safe on the module's threads; check 1 runs mismatch checks that log errors. Static analysis only.
+#define T5_LiveStats_GetStatsBuffer 0x6B1E98
+// Fields as offsets from the start of a stats buffer
+#define T5_Stats_CodPointsOffset 0x8CD1 // little endian
+#define T5_Stats_RankXpOffset 0x90E5 // little endian, the rank follows from it
+#define T5_Stats_PrestigeOffset 0x90DD
+#define T5_Stats_RankOffset 0x90E1 // little endian, rank id (level - 1), what the menus show
 #define T5_StatsSize 0x9968
 #define T5_StatsSize_ZM 0x400 // static, unverified
 #define T5_StatsDataOffset 0x28 // same in ZM
 // The DDL data starts at T5_Stats_Base + 0x28, the layout is in data/mp/stats_ddl.txt
 // in bo1-re. itemstats: 256 items of 671 bits from bit 4, the first 3 bits of an item
 // are isproversionunlocked (then new, purchased), bits packed from the lowest one.
-#define T5_Stats_ItemStats 0x208D898
+#define T5_Stats_ItemStatsOffset 0x2298
 #define T5_Stats_ItemStatsBit 4
 #define T5_Stats_ItemStatsCount 256
 #define T5_Stats_ItemStatsBits 671
@@ -576,11 +583,24 @@
 // +0 is a CRC-32 of the rest of the buffer, recalculated by the upload function 0x6B97D8 before every save and only
 // checked on fetched buffers, so the stale one Load Stats leaves in the live header is harmless. +4 is the DDL version
 // that DDL_ValidateBuffer checks, the same for every 1.13 buffer. +8 bit 0 is the dirty flag: DDL_SetInt sets it, the
-// upload clears it; that the game saves a buffer marked like this is unverified. The other header bytes are unknown.
+// upload clears it. 0x6BC150 uploads the stats of a controller that is signed in to PSN, once both of its buffers are
+// there (T5_StatsPresentOffset): the normal ones (0x6B9B70) and the Combat Training ones (0x6B9990), each only if dirty
+// and with a valid CRC and DDL version (the two bytes below). That the game saves a buffer marked like this is unverified
+// on the console. The other header bytes are unknown.
 #define T5_StatsHeaderSize 0x28 // the DDL data follows
 #define T5_Stats_DdlBit (T5_StatsHeaderSize * 8) // bit offset of the DDL data in the stats buffer
 #define T5_StatsDirtyOffset 0x8
 #define T5_StatsDirtyFlag 0x1
+// Bytes behind each stats buffer (normal and Combat Training), the game only uploads a buffer with all of them set. The
+// copy for a guest (0x6ABCC0) leaves them out, the game checks the first user's for them (0x69F128). Static analysis only.
+// - CRC valid: result of the CRC check after the download (0x69F900), also set by a stats reset (0x6B2390).
+// - DDL valid: set by 0x6B2640 once DDL_ValidateBuffer accepted the buffer, cleared when a download ended.
+// - Present: set when a download ended (0x6B2810, 0x6BA498) or the server has no stats yet (0x6B2428, 0x6B2530, only
+//   called for error 1000), where the game creates new ones. No other error was found to set it. A PSN sign-in clears
+//   it (0x6B2780), so it stays 0 without one.
+#define T5_StatsCrcValidOffset 0x9968
+#define T5_StatsDdlValidOffset 0x996A
+#define T5_StatsPresentOffset 0x996B
 // Fields of the account, the console and the game's moderation, kept when stats are loaded (DDL bits from
 // data/mp/stats_ddl.txt in bo1-re)
 #define T5_Stats_ConnectionIdBit 0x3B1C // connectionid (0x763 bit 4), 64 bits
