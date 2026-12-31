@@ -228,6 +228,8 @@ void host_menu_ui_run_stats_actions(bool inGame) {
     // Before a pending save, so that never saves a half loaded state.
     if (hostMenu.statsAction == HOST_MENU_STATS_LOAD_COMBAT_TRAINING) {
         run_load_combat_training(inGame);
+        // Like below, the file access takes a moment here too.
+        drop_cross_press();
         hostMenu.statsAction = HOST_MENU_STATS_NONE;
         return;
     }
