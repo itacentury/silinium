@@ -795,7 +795,8 @@ static void run_stats_changes(bool inGame) {
     if (hostMenu.prestigePending) {
         hostMenu.prestigePending = false;
         // The value is read after the flag is cleared, so a change meanwhile isn't lost.
-        __lwsync();
+        // lwsync doesn't order a load after an earlier store.
+        __sync();
         error = player_stats_write_prestige(hostMenu.prestige);
     }
     if (error) {

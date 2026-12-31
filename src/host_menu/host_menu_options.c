@@ -452,7 +452,11 @@ static bool precam_anims_visible(const HostMenuOption* option, bool inGame) {
 
 static void quick_recovery() { hostMenu.recoveryPending = true; }
 
-static void set_prestige() { hostMenu.prestigePending = true; }
+static void set_prestige() {
+    // The new value has to be visible before the flag.
+    __lwsync();
+    hostMenu.prestigePending = true;
+}
 
 /** The keyboard only works while the menu is closed, so it is opened by Menu_PaintAll. */
 static void change_name() {
