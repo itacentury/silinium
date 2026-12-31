@@ -1,6 +1,7 @@
 #include "stats_file.h"
 
 #include <cell/cell_fs.h>
+#include <ppu_intrinsics.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/fs_external.h>
@@ -220,13 +221,22 @@ static void clear_bits(uint8_t* buffer, int bit, int count) {
  * Copies live stats into file.stats, so the file holds one state even if the game writes
  * them meanwhile. Files get shared and load restores the protected fields from the live
  * stats anyway, so the saver's XUID, console info and tokens never end up in a file.
+ *
+ * @return 0, or STATS_FILE_ERROR_NOT_LOADED if the copy can't be used
  */
-static void snapshot_stats(const uint8_t* stats) {
-    memcpy(file.stats, stats, sizeof(file.stats));
+static int snapshot_stats(int kind) {
+    memcpy(file.stats, LiveStats_GetStatsBuffer(0, kind, 0), sizeof(file.stats));
+    // Checked after the copy: a PSN sign-in resets the buffer at any time, and an empty
+    // copy would get a valid CRC.
+    __lwsync();
+    if (player_stats_read_error(kind)) {
+        return STATS_FILE_ERROR_NOT_LOADED;
+    }
     for (int i = 0; i < sizeof(protectedFields) / sizeof(*protectedFields); i++) {
         clear_bits(file.stats, T5_Stats_DdlBit + protectedFields[i].bit,
                    protectedFields[i].bits);
     }
+    return 0;
 }
 
 /** Moves a complete temporary file to the save's path, replacing an existing save. */
@@ -258,7 +268,10 @@ static int write_stats_file(int fd) {
     if (err || file.header.version != STATS_FILE_VERSION_COMBAT_TRAINING) {
         return err;
     }
-    snapshot_stats(LiveStats_GetStatsBuffer(0, STATS_KIND_COMBAT_TRAINING, 0));
+    err = snapshot_stats(STATS_KIND_COMBAT_TRAINING);
+    if (err) {
+        return err;
+    }
     uint32_t crc = crc32_update(0, file.stats, sizeof(file.stats));
     err = write_all(fd, &crc, sizeof(crc));
     return err ? err : write_all(fd, file.stats, sizeof(file.stats));
@@ -283,7 +296,11 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
     file.header.flags = flags;
     file.header.profile = *profile;
     terminate_profile(&file.header.profile);
-    snapshot_stats(LiveStats_GetStatsBuffer(0, STATS_KIND_NORMAL, 0));
+    err = snapshot_stats(STATS_KIND_NORMAL);
+    if (err) {
+        printf(T5ERROR "Save Stats: the stats were reset meanwhile.");
+        return err;
+    }
     file.header.crc =
         crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats));
 
@@ -699,6 +716,8 @@ const char* stats_file_error_text(int error) {
             return "not a stats file";
         case STATS_FILE_ERROR_FOREIGN:
             return "Inphect's file, not deleted";
+        case STATS_FILE_ERROR_NOT_LOADED:
+            return "stats were reset meanwhile";
         case CELL_FS_ENOENT:
             return "file not found";
         case CELL_FS_ENOSPC:

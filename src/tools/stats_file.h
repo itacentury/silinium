@@ -44,7 +44,8 @@ typedef struct StatsFileProfile {
 #define STATS_FILE_ERROR_INVALID_NAME -1
 /** Neither an intact stats file of a known version nor an Inphect file of its size. */
 #define STATS_FILE_ERROR_FORMAT -2
-#define STATS_FILE_ERROR_FOREIGN -3  ///< Inphect's own file, which is not deleted
+#define STATS_FILE_ERROR_FOREIGN -3     ///< Inphect's own file, which is not deleted
+#define STATS_FILE_ERROR_NOT_LOADED -4  ///< the game reset the stats during the save
 
 /**
  * Turns text into a file name: lowercase, anything but a-z 0-9 _ - becomes _, at most
