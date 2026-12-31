@@ -263,7 +263,7 @@ static void terminate_profile(StatsFileProfile* profile) {
 }
 
 static bool valid_header(const StatsFileHeader* header);
-static void recover_temp_file(const char* name);
+static int recover_temp_file(const char* name);
 
 /** Reuses file.stats for the Combat Training stats, once the normal ones are written. */
 static int write_stats_file(int fd) {
@@ -289,11 +289,14 @@ static int write_stats_file(int fd) {
 static int check_replaceable(const char* name) {
     // The only copy of an interrupted save can be its temporary file, which this save
     // would overwrite.
-    recover_temp_file(name);
+    int err = recover_temp_file(name);
+    if (err) {
+        return err;
+    }
     char path[CELL_FS_MAX_FS_PATH_LENGTH];
     file_path(name, path);
     int fd;
-    int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
+    err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
     if (err == CELL_FS_ENOENT) {
         return 0;
     }
@@ -661,27 +664,31 @@ static void remove_temp_file(const char* tempPath, const char* reason) {
     printf(T5WARNING "Stats: removed leftover '%s' (%s).", tempPath, reason);
 }
 
-static void recover_temp_file(const char* name) {
+/**
+ * @return 0 if no temporary file is left to recover, otherwise the file system error
+ */
+static int recover_temp_file(const char* name) {
     char path[CELL_FS_MAX_FS_PATH_LENGTH];
     char tempPath[CELL_FS_MAX_FS_PATH_LENGTH];
     file_path(name, path);
     temp_file_path(name, tempPath);
     CellFsStat status;
-    if (cellFsStat(tempPath, &status) != CELL_FS_SUCCEEDED) {
-        return;
+    int err = cellFsStat(tempPath, &status);
+    if (err != CELL_FS_SUCCEEDED) {
+        return err == CELL_FS_ENOENT ? 0 : err;
     }
     // Power lost before the fsync in stats_file_save. The size can be on disk before all
     // of the data, so only the CRC shows the file is complete.
-    int err = check_file(tempPath, status.st_size);
+    err = check_file(tempPath, status.st_size);
     if (err == STATS_FILE_ERROR_FORMAT) {
         remove_temp_file(tempPath, "incomplete");
-        return;
+        return 0;
     }
     // A read error says nothing about the file, and it may be the only copy of the save:
     // kept for the next listing.
     if (err) {
         printf(T5ERROR "Stats: cannot read '%s' (0x%08X).", tempPath, err);
-        return;
+        return err;
     }
     // Complete, so the fsync finished: power was lost before the rename, or the rename or
     // unlink failed. Finished like stats_file_save does, replacing an older save with
@@ -690,9 +697,10 @@ static void recover_temp_file(const char* name) {
     err = replace_file(tempPath, path);
     if (err != CELL_FS_SUCCEEDED) {
         printf(T5ERROR "Stats: cannot recover '%s' (0x%08X).", tempPath, err);
-        return;
+        return err;
     }
     printf(T5INFO "Stats: recovered '%s'.", path);
+    return 0;
 }
 
 /**
