@@ -148,12 +148,15 @@ static void run_save_stats() {
  * Prestige Unlocks is taken over as saved: stats with prestige items picked through it
  * lose them on the next lobby join without it (see DDL_SetFromString_Hook). An Inphect
  * file doesn't hold it, so it stays as it is.
+ *
+ * @return whether the Combat Training stats have to be loaded next, which then reports
+ *         the result
  */
-static void run_load_stats() {
+static bool run_load_stats() {
     const char* error = player_stats_change_error(STATS_KIND_NORMAL);
     if (error) {
         report_result(error, false);
-        return;
+        return false;
     }
     char text[64];
     uint32_t flags;
@@ -161,7 +164,7 @@ static void run_load_stats() {
     if (err) {
         snprintf(text, sizeof(text), "Load failed: %s", stats_file_error_text(err));
         report_result(text, false);
-        return;
+        return false;
     }
     hostMenu.loadedHasProfile = !(flags & STATS_FILE_NO_PROFILE);
     // Stats and clan tag have to be visible before the flag that marks them ready.
@@ -171,6 +174,29 @@ static void run_load_stats() {
         hostMenu.prestigeUnlocks = flags & STATS_FILE_PRESTIGE_UNLOCKS;
         prestige_unlocks();
     }
+    if (flags & STATS_FILE_COMBAT_TRAINING) {
+        return true;
+    }
+    snprintf(text, sizeof(text), "Stats '%s' loaded", hostMenu.statsActionName);
+    report_result(text, true);
+    return false;
+}
+
+/** Runs once the normal stats are applied, because both use the same file buffer. */
+static void run_load_combat_training(bool inGame) {
+    char text[80];
+    if (inGame || player_stats_change_error(STATS_KIND_COMBAT_TRAINING) ||
+        stats_file_load_combat_training(hostMenu.statsActionName)) {
+        snprintf(text, sizeof(text), "Stats '%s' loaded without Combat Training",
+                 hostMenu.statsActionName);
+        report_result(text, false);
+        return;
+    }
+    // The clan tag and class names were applied with the normal stats.
+    hostMenu.loadedHasProfile = false;
+    // The stats have to be visible before the flag that marks them ready.
+    __lwsync();
+    hostMenu.statsLoadPending = true;
     snprintf(text, sizeof(text), "Stats '%s' loaded", hostMenu.statsActionName);
     report_result(text, true);
 }
@@ -196,6 +222,12 @@ void host_menu_ui_run_stats_actions(bool inGame) {
     if (hostMenu.statsLoadPending) {
         return;
     }
+    // Before a pending save, so that never saves a half loaded state.
+    if (hostMenu.statsAction == HOST_MENU_STATS_LOAD_COMBAT_TRAINING) {
+        run_load_combat_training(inGame);
+        hostMenu.statsAction = HOST_MENU_STATS_NONE;
+        return;
+    }
     if (hostMenu.saveStatsPending) {
         // Pairs with the one in the keyboard callback: name and clan tag are ready.
         __lwsync();
@@ -204,8 +236,11 @@ void host_menu_ui_run_stats_actions(bool inGame) {
     }
     // Only the menu thread queues and runs these, so no barrier is needed.
     HostMenuStatsAction action = hostMenu.statsAction;
+    HostMenuStatsAction next = HOST_MENU_STATS_NONE;
     if (action == HOST_MENU_STATS_LOAD && !inGame) {
-        run_load_stats();
+        if (run_load_stats()) {
+            next = HOST_MENU_STATS_LOAD_COMBAT_TRAINING;
+        }
     } else if (action == HOST_MENU_STATS_LOAD) {
         report_result("Load skipped: stats can only be loaded in the lobby", false);
     } else if (action == HOST_MENU_STATS_DELETE) {
@@ -215,5 +250,5 @@ void host_menu_ui_run_stats_actions(bool inGame) {
         // The file access takes a moment, a press meanwhile was meant for the old list.
         drop_cross_press();
     }
-    hostMenu.statsAction = HOST_MENU_STATS_NONE;
+    hostMenu.statsAction = next;
 }

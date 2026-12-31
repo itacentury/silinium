@@ -14,7 +14,9 @@
 #define STATS_DIR SCRIPTS_PATH "/stats"
 #define STATS_FILE_EXTENSION ".bin"
 #define STATS_FILE_TEMP_EXTENSION ".tmp"
-#define STATS_FILE_VERSION 2      ///< 2: class names in the header
+#define STATS_FILE_VERSION_NORMAL 2  ///< only the normal stats, the first released format
+/** Version 2 with the CRC-32 of the Combat Training stats and these stats appended. */
+#define STATS_FILE_VERSION_COMBAT_TRAINING 3
 #define STATS_FILE_RECOVER_MAX 8  ///< orphaned temporary files handled per listing
 
 // The Inphect Package's Save Stats writes INPHECT_STATS_SIZE bytes of the stats buffer
@@ -27,15 +29,16 @@
 #define INPHECT_STATS_PATH "/dev_hdd0/tmp/inphect/assets/BO1/stats.bin"
 
 /**
- * Big endian like the PPU writes it. A later version can append the emblem after the
- * stats.
+ * Big endian like the PPU writes it. Every released version keeps loading, so a new one
+ * must not change what an earlier one means. A later version can append the emblem after
+ * the stats.
  */
 typedef struct StatsFileHeader {
     char magic[4];  ///< "SLST"
     uint32_t version;
     uint32_t statsSize;  ///< T5_StatsSize
     uint32_t flags;      ///< STATS_FILE_*
-    uint32_t crc;        ///< CRC-32 of the header with crc 0, then the stats
+    uint32_t crc;        ///< CRC-32 of the header with crc 0, then the normal stats
     StatsFileProfile profile;
 } StatsFileHeader;
 
@@ -54,6 +57,7 @@ static StatsFile file;
 // The part of file.stats the last load filled, copied by stats_file_apply_loaded.
 static size_t loadedStart;
 static size_t loadedEnd;
+static int loadedKind;  // STATS_KIND_* of the live stats they belong to
 
 typedef struct DdlField {
     int bit;  ///< from the DDL start, like the T5_Stats_*Bit offsets
@@ -86,10 +90,6 @@ static const DdlField protectedFields[] = {
     {T5_Stats_PlayerStatBit(T5_PlayerStat_Version), T5_Stats_PlayerStatBits},
     {T5_Stats_PlayerStatBit(T5_PlayerStat_WeeklyTimestamp), T5_Stats_PlayerStatBits},
 };
-
-static uint8_t* stats_buffer(int controller) {
-    return (uint8_t*)(T5_Stats_Base + controller * T5_LocalStatsSize);
-}
 
 void stats_file_sanitize_name(const char* text, char* out) {
     int length = 0;
@@ -252,6 +252,18 @@ static void terminate_profile(StatsFileProfile* profile) {
     }
 }
 
+/** Reuses file.stats for the Combat Training stats, once the normal ones are written. */
+static int write_stats_file(int fd) {
+    int err = write_all(fd, &file, sizeof(file));
+    if (err || file.header.version != STATS_FILE_VERSION_COMBAT_TRAINING) {
+        return err;
+    }
+    snapshot_stats(LiveStats_GetStatsBuffer(0, STATS_KIND_COMBAT_TRAINING, 0));
+    uint32_t crc = crc32_update(0, file.stats, sizeof(file.stats));
+    err = write_all(fd, &crc, sizeof(crc));
+    return err ? err : write_all(fd, file.stats, sizeof(file.stats));
+}
+
 int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t flags) {
     if (!valid_name(name)) {
         return STATS_FILE_ERROR_INVALID_NAME;
@@ -264,12 +276,14 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
 
     memset(&file.header, 0, sizeof(file.header));
     memcpy(file.header.magic, statsFileMagic, sizeof(file.header.magic));
-    file.header.version = STATS_FILE_VERSION;
+    file.header.version = player_stats_read_error(STATS_KIND_COMBAT_TRAINING)
+                              ? STATS_FILE_VERSION_NORMAL
+                              : STATS_FILE_VERSION_COMBAT_TRAINING;
     file.header.statsSize = T5_StatsSize;
     file.header.flags = flags;
     file.header.profile = *profile;
     terminate_profile(&file.header.profile);
-    snapshot_stats(stats_buffer(0));
+    snapshot_stats(LiveStats_GetStatsBuffer(0, STATS_KIND_NORMAL, 0));
     file.header.crc =
         crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats));
 
@@ -284,7 +298,7 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
         printf(T5ERROR "Save Stats: cannot open '%s' (0x%08X).", tempPath, err);
         return err;
     }
-    err = write_all(fd, &file, sizeof(file));
+    err = write_stats_file(fd);
     if (!err) {
         // On disk before the rename, so the renamed file is never a partial one.
         err = cellFsFsync(fd);
@@ -309,7 +323,9 @@ int stats_file_save(const char* name, const StatsFileProfile* profile, uint32_t 
 
 static bool valid_header(const StatsFileHeader* header) {
     return memcmp(header->magic, statsFileMagic, sizeof(header->magic)) == 0 &&
-           header->version == STATS_FILE_VERSION && header->statsSize == T5_StatsSize;
+           (header->version == STATS_FILE_VERSION_NORMAL ||
+            header->version == STATS_FILE_VERSION_COMBAT_TRAINING) &&
+           header->statsSize == T5_StatsSize;
 }
 
 /**
@@ -334,6 +350,13 @@ static int check_stats(int fd, uint32_t crc, uint32_t expectedCrc) {
     return crc == expectedCrc ? 0 : STATS_FILE_ERROR_FORMAT;
 }
 
+/** Checks the Combat Training stats, fd is right behind the normal ones. */
+static int check_combat_training(int fd) {
+    uint32_t crc;
+    int err = read_all(fd, &crc, sizeof(crc));
+    return err ? err : check_stats(fd, 0, crc);
+}
+
 static int read_silinium_file(int fd) {
     int err = read_all(fd, &file.header, sizeof(file.header));
     if (err) {
@@ -347,12 +370,19 @@ static int read_silinium_file(int fd) {
         return err;
     }
     uint32_t crc = crc32_update(header_crc(&file.header), file.stats, sizeof(file.stats));
-    return crc == file.header.crc ? 0 : STATS_FILE_ERROR_FORMAT;
+    if (crc != file.header.crc) {
+        return STATS_FILE_ERROR_FORMAT;
+    }
+    // Checked before the normal stats are applied, so a damaged file changes nothing.
+    return file.header.version == STATS_FILE_VERSION_COMBAT_TRAINING
+               ? check_combat_training(fd)
+               : 0;
 }
 
 /** An Inphect file has no header or checksum, only its size tells it apart. */
 static int read_stats_file(int fd, uint64_t size, StatsFileProfile* profile,
                            uint32_t* flags) {
+    loadedKind = STATS_KIND_NORMAL;
     if (size == INPHECT_STATS_SIZE) {
         int err = read_all(fd, file.stats + INPHECT_STATS_OFFSET, INPHECT_STATS_SIZE);
         if (err) {
@@ -370,7 +400,10 @@ static int read_stats_file(int fd, uint64_t size, StatsFileProfile* profile,
     }
     *profile = file.header.profile;
     terminate_profile(profile);
-    *flags = file.header.flags;
+    *flags = file.header.flags & STATS_FILE_PRESTIGE_UNLOCKS;
+    if (file.header.version == STATS_FILE_VERSION_COMBAT_TRAINING) {
+        *flags |= STATS_FILE_COMBAT_TRAINING;
+    }
     loadedStart = T5_StatsHeaderSize;
     loadedEnd = T5_StatsSize;
     return 0;
@@ -405,10 +438,49 @@ int stats_file_load(const char* name, StatsFileProfile* profile, uint32_t* flags
     return 0;
 }
 
+static int read_combat_training(int fd) {
+    uint64_t position;
+    int err = cellFsLseek(fd, sizeof(StatsFile), CELL_FS_SEEK_SET, &position);
+    if (err != CELL_FS_SUCCEEDED) {
+        return err;
+    }
+    uint32_t crc;
+    if ((err = read_all(fd, &crc, sizeof(crc))) ||
+        (err = read_all(fd, file.stats, sizeof(file.stats)))) {
+        return err;
+    }
+    return crc32_update(0, file.stats, sizeof(file.stats)) == crc
+               ? 0
+               : STATS_FILE_ERROR_FORMAT;
+}
+
+int stats_file_load_combat_training(const char* name) {
+    char path[CELL_FS_MAX_FS_PATH_LENGTH];
+    if (!load_path(name, path)) {
+        return STATS_FILE_ERROR_INVALID_NAME;
+    }
+    int fd;
+    int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
+    if (err == CELL_FS_SUCCEEDED) {
+        err = read_combat_training(fd);
+        cellFsClose(fd);
+    }
+    if (err) {
+        printf(T5ERROR "Load Stats: cannot read Combat Training from '%s' (0x%08X).",
+               path, err);
+        return err;
+    }
+    loadedStart = T5_StatsHeaderSize;
+    loadedEnd = T5_StatsSize;
+    loadedKind = STATS_KIND_COMBAT_TRAINING;
+    printf(T5INFO "Load Stats: loaded Combat Training from '%s'.", path);
+    return 0;
+}
+
 static void apply_loaded(int controller) {
     // Only the loaded part is taken over: the DDL data, or the range of an Inphect file.
     // The game's header stays.
-    uint8_t* stats = stats_buffer(controller);
+    uint8_t* stats = LiveStats_GetStatsBuffer(controller, loadedKind, 0);
     // The file's own protected fields are replaced with the live ones right before the
     // copy, on the thread the game updates them on, so no value changed since the load is
     // written back and the live stats change in a single copy.
@@ -481,14 +553,20 @@ static bool strip_extension(CellFsDirent* entry, const char* extension) {
     return valid_name(entry->d_name);
 }
 
+static uint64_t file_size(uint32_t version) {
+    return version == STATS_FILE_VERSION_COMBAT_TRAINING
+               ? sizeof(StatsFile) + sizeof(uint32_t) + T5_StatsSize
+               : sizeof(StatsFile);
+}
+
 /**
  * Doesn't touch the shared file buffer, which may still hold a load waiting for
  * stats_file_apply_loaded.
  *
  * @return 0 if the file is intact, STATS_FILE_ERROR_FORMAT if it is not a complete stats
- *         file, otherwise the file system error
+ *         file of size fileSize, otherwise the file system error
  */
-static int check_file(const char* path) {
+static int check_file(const char* path, uint64_t fileSize) {
     int fd;
     int err = cellFsOpen(path, CELL_FS_O_RDONLY, &fd, NULL, 0);
     if (err != CELL_FS_SUCCEEDED) {
@@ -496,11 +574,14 @@ static int check_file(const char* path) {
     }
     StatsFileHeader header;
     err = read_all(fd, &header, sizeof(header));
-    if (!err && !valid_header(&header)) {
+    if (!err && (!valid_header(&header) || fileSize != file_size(header.version))) {
         err = STATS_FILE_ERROR_FORMAT;
     }
     if (!err) {
         err = check_stats(fd, header_crc(&header), header.crc);
+    }
+    if (!err && header.version == STATS_FILE_VERSION_COMBAT_TRAINING) {
+        err = check_combat_training(fd);
     }
     cellFsClose(fd);
     return err;
@@ -530,8 +611,7 @@ static void recover_temp_file(const char* name) {
     }
     // Power lost before the fsync in stats_file_save. The size can be on disk before all
     // of the data, so only the CRC shows the file is complete.
-    int err = status.st_size == sizeof(StatsFile) ? check_file(tempPath)
-                                                  : STATS_FILE_ERROR_FORMAT;
+    int err = check_file(tempPath, status.st_size);
     if (err == STATS_FILE_ERROR_FORMAT) {
         remove_temp_file(tempPath, "incomplete");
         return;

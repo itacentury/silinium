@@ -43,6 +43,7 @@ typedef enum HostMenuId {
 typedef enum HostMenuStatsAction {
     HOST_MENU_STATS_NONE,
     HOST_MENU_STATS_LOAD,
+    HOST_MENU_STATS_LOAD_COMBAT_TRAINING,  ///< second step of a load, queued by the first
     HOST_MENU_STATS_DELETE
 } HostMenuStatsAction;
 
