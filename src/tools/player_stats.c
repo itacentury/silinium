@@ -15,8 +15,10 @@ static uint8_t* active_stats_buffer(int controller) {
     return LiveStats_GetStatsBuffer(controller, 0, 0);
 }
 
-/** The game only uploads a buffer that is marked as changed. */
-static void mark_changed(uint8_t* stats) {
+void player_stats_mark_changed(int controller, uint8_t* stats) {
+    if (LOCAL_USER_GUEST(controller)) {
+        return;
+    }
     stats[T5_StatsDirtyOffset] |= T5_StatsDirtyFlag;
 }
 
@@ -37,7 +39,7 @@ void player_stats_write_recovery() {
             int bit = T5_Stats_ItemStatsBit + item * T5_Stats_ItemStatsBits;
             ddl_write_bits(stats + T5_Stats_ItemStatsOffset, bit, 3, 0x7);
         }
-        mark_changed(stats);
+        player_stats_mark_changed(i, stats);
     }
 }
 
@@ -48,7 +50,7 @@ void player_stats_write_prestige(int prestige) {
         }
         uint8_t* stats = active_stats_buffer(i);
         stats[T5_Stats_PrestigeOffset] = prestige;
-        mark_changed(stats);
+        player_stats_mark_changed(i, stats);
     }
 }
 

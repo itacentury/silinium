@@ -519,6 +519,7 @@
 #define T5_LocalUserSize 0x48
 #define T5_LocalUserNameOffset 0x4
 #define T5_LocalUserNameSize 0x24 // next field at +0x28
+#define T5_LocalUserGuestOffset 0x41 // byte, set for a split screen guest (0x68D5E8), cleared by a PSN sign-in (0x693E08)
 // dvar_modifiedFlags: Dvar_SetVariant ORs the flags of a changed dvar in (0x4C8788). While connected the client frame
 // (0x1CDE70) sends its userinfo to the server when DVAR_USERINFO is set. It runs for all four local clients before the
 // flag is cleared (0x3A44B8), so one flag covers every split screen player.
