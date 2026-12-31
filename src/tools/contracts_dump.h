@@ -7,8 +7,8 @@
  * SCRIPTS_PATH "/contracts.info" (MP only).
  *
  * Debug builds only. The stats only store contract indices, the names come from this
- * file. The game parses it once per start, usually before the menu can be opened, so the
- * dump inflates it again from the WAD instead of hooking the parser.
+ * file. The game parses it once per download, usually before the menu can be opened, so
+ * the dump inflates it again from the WAD instead of hooking the parser.
  */
 
 #ifdef SILINIUM_DEBUG

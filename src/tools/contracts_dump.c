@@ -37,7 +37,11 @@
 #define Z_OK 0
 #define Z_STREAM_END 1
 
-/** The game's z_stream: 32-bit pointers, and without adler and reserved at the end. */
+/**
+ * The game's z_stream: 32-bit pointers, and without adler and reserved at the end.
+ * Inferred, not tried on a console: the names and types are zlib 1.2.3's, their order
+ * matches how inflateInit2_, inflate and their caller 0x6BCCF0 access the fields.
+ */
 typedef struct ZStream {
     const uint8_t* nextIn;
     uint32_t availIn;
@@ -53,7 +57,8 @@ typedef struct ZStream {
     int dataType;
 } ZStream;
 
-/** inflateInit2_ only accepts this size: a wrong layout must not compile. */
+/** inflateInit2_ only accepts this size. It says nothing about the order of the fields.
+ */
 typedef char ZStreamSizeCheck[sizeof(ZStream) == 0x30 ? 1 : -1];
 
 t5nd(int, inflateInit2_,

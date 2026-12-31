@@ -1270,8 +1270,9 @@
 #define T5_PsWeapAnimLeftOffset 0x55C // int, the left hand of dual wield weapons
 
 // Online WAD (MP only), the game's downloaded data. 0x6BCCF0 inflates each entry into a 0x40000-byte buffer and passes it
-// to a parser by its name (contracts.info, playlists_mp.info, motd-mp.txt, ...), once per start. Traced statically: that
-// the compressed data stays in its static buffer afterwards is unverified. Names inferred.
+// to a parser by its name (contracts.info, playlists_mp.info, motd-mp.txt, ...), once per download. Traced statically: the
+// only writer found is the download itself (target set at 0x6BC8F8), and refetchWAD (0x6BC2C0) clears the done flag before
+// a new one. That the compressed data really stays in the buffer until then is unverified. Names inferred.
 #define T5_OnlineWad 0x2141908
 #define T5_OnlineWadSize 0x10000 // the done flag follows
 #define T5_OnlineWadDone 0x2151908 // bool, also set if the magic is wrong
