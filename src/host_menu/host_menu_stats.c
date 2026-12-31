@@ -185,11 +185,22 @@ static bool run_load_stats() {
     return false;
 }
 
+/** Logs why it failed, the reason doesn't fit into the menu text next to a long name. */
+static bool load_combat_training(bool inGame) {
+    const char* error = inGame ? "a match started"
+                               : player_stats_change_error(STATS_KIND_COMBAT_TRAINING);
+    if (error) {
+        printf(T5WARNING "Load Stats: Combat Training left out (%s).", error);
+        return false;
+    }
+    // Logs its own errors.
+    return stats_file_load_combat_training(hostMenu.statsActionName) == 0;
+}
+
 /** Runs once the normal stats are applied, because both use the same file buffer. */
 static void run_load_combat_training(bool inGame) {
     char text[80];
-    if (inGame || player_stats_change_error(STATS_KIND_COMBAT_TRAINING) ||
-        stats_file_load_combat_training(hostMenu.statsActionName)) {
+    if (!load_combat_training(inGame)) {
         snprintf(text, sizeof(text), "Stats '%s' loaded without Combat Training",
                  hostMenu.statsActionName);
         report_result(text, false);
