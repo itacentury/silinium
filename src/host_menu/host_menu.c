@@ -788,7 +788,7 @@ static void apply_loaded_stats() {
     }
     __lwsync();
     stats_file_apply_loaded();
-    hostMenu.prestige = *(uint8_t*)T5_Stats_Prestige;
+    hostMenu.prestige = *(uint8_t*)(T5_Stats_Base + T5_Stats_PrestigeOffset);
     if (hostMenu.loadedHasProfile) {
         apply_loaded_profile_names(&hostMenu.loadedProfile);
     }

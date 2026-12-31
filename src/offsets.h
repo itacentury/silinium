@@ -549,17 +549,18 @@
 // A guest gets a copy of the first user's stats when they sign in (0x6ABCC0).
 #define T5_LocalStatsSize 0x26694
 #define T5_Stats_Base 0x208B600 // start of the live stats buffer (T5_StatsSize bytes), used 50x by the live stats code from 0x6AF784
-#define T5_Stats_CodPoints 0x20942D1 // little endian
-#define T5_Stats_RankXp 0x20946E5 // little endian, the rank follows from it
-#define T5_Stats_Prestige 0x20946DD
-#define T5_Stats_Rank 0x20946E1 // little endian, rank id (level - 1), what the menus show
+// Fields as offsets from the start of a stats buffer
+#define T5_Stats_CodPointsOffset 0x8CD1 // little endian
+#define T5_Stats_RankXpOffset 0x90E5 // little endian, the rank follows from it
+#define T5_Stats_PrestigeOffset 0x90DD
+#define T5_Stats_RankOffset 0x90E1 // little endian, rank id (level - 1), what the menus show
 #define T5_StatsSize 0x9968
 #define T5_StatsSize_ZM 0x400 // static, unverified
 #define T5_StatsDataOffset 0x28 // same in ZM
 // The DDL data starts at T5_Stats_Base + 0x28, the layout is in data/mp/stats_ddl.txt
 // in bo1-re. itemstats: 256 items of 671 bits from bit 4, the first 3 bits of an item
 // are isproversionunlocked (then new, purchased), bits packed from the lowest one.
-#define T5_Stats_ItemStats 0x208D898
+#define T5_Stats_ItemStatsOffset 0x2298
 #define T5_Stats_ItemStatsBit 4
 #define T5_Stats_ItemStatsCount 256
 #define T5_Stats_ItemStatsBits 671

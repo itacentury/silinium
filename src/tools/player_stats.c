@@ -10,22 +10,26 @@
 #include "host_menu/host_menu_ui.h"
 #include "utils.h"
 
+static uint8_t* stats_buffer(int controller) {
+    return (uint8_t*)(T5_Stats_Base + controller * T5_LocalStatsSize);
+}
+
 void player_stats_write_recovery() {
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (!LOCAL_USER_ACTIVE(i)) {
             continue;
         }
-        int offset = i * T5_LocalStatsSize;
-        *(uint32_t*)(T5_Stats_CodPoints + offset) = 0x00E1F505;  // 100000000
-        *(uint32_t*)(T5_Stats_RankXp + offset) = 0x7F969800;     // 9999999, level 50
+        uint8_t* stats = stats_buffer(i);
+        *(uint32_t*)(stats + T5_Stats_CodPointsOffset) = 0x00E1F505;  // 100000000
+        *(uint32_t*)(stats + T5_Stats_RankXpOffset) = 0x7F969800;     // 9999999, level 50
         // 49, the menus show the level from it
-        *(uint32_t*)(T5_Stats_Rank + offset) = 0x31000000;
+        *(uint32_t*)(stats + T5_Stats_RankOffset) = 0x31000000;
 
         // Which items are perks is only in the stats table, so every item gets the pro
         // bits.
         for (int item = 0; item < T5_Stats_ItemStatsCount; item++) {
             int bit = T5_Stats_ItemStatsBit + item * T5_Stats_ItemStatsBits;
-            ddl_write_bits((uint8_t*)(T5_Stats_ItemStats + offset), bit, 3, 0x7);
+            ddl_write_bits(stats + T5_Stats_ItemStatsOffset, bit, 3, 0x7);
         }
     }
 }
@@ -33,14 +37,14 @@ void player_stats_write_recovery() {
 void player_stats_write_prestige(int prestige) {
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
         if (LOCAL_USER_ACTIVE(i)) {
-            *(uint8_t*)(T5_Stats_Prestige + i * T5_LocalStatsSize) = prestige;
+            stats_buffer(i)[T5_Stats_PrestigeOffset] = prestige;
         }
     }
 }
 
-static bool is_local_stats_buffer(int buffer) {
+static bool is_local_stats_buffer(const void* buffer) {
     for (int i = 0; i < MAX_LOCAL_CLIENTS; i++) {
-        if (buffer == T5_Stats_Base + i * T5_LocalStatsSize) {
+        if (buffer == stats_buffer(i)) {
             return true;
         }
     }
@@ -80,7 +84,7 @@ static int prestige_unlock_field(int bit) {
 
 int DDL_SetFromString_Hook(void* state, const char* value, void* buffer) {
     static int logged;  // fields already logged, one bit each
-    if (hostMenu.prestigeUnlocks && is_local_stats_buffer((int)buffer) && value &&
+    if (hostMenu.prestigeUnlocks && is_local_stats_buffer(buffer) && value &&
         strcmp(value, "0") == 0) {
         int field = prestige_unlock_field(*(int*)state);
         if (field >= 0) {
